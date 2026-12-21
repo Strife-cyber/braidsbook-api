@@ -53,7 +53,7 @@ Nothing here is an endpoint, but every contract needs it. Each item is its own s
 - [x] i18n: fr and en catalogs with typed keys, language resolution (profile, `Accept-Language`, `fr`).
 - [x] `Clock` service; money helper (`Money`, `Intl` formatting per language and currency).
 - [x] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
-- [ ] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator.
+- [x] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator. Every route requires a user unless marked `@Public()`.
 - [ ] Throttler with limits read from the `settings` table.
 - [ ] Logging (pino, request ids, redaction), Sentry, OpenTelemetry.
 - [ ] Dockerfile for the API, `docker-compose` for a VPS (API, Postgres/PostGIS, reverse proxy), health checks.
@@ -298,7 +298,8 @@ until you decide (schema changes need your yes).
    requests): the schema has none. Drop, or add categories and a submission/approval table.
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
-6. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+6. **Refresh token reuse (A6):** `login_sessions` has no token-family column, so a rotated-out token is simply unknown and the session cannot be revoked on reuse. Add a column (or a table of used hashes) before A6, or accept rotation without reuse detection.
+7. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
 
 ## 8. Status
 

@@ -9,6 +9,7 @@ let container: StartedPostgreSqlContainer;
 export async function setup() {
   container = await new PostgreSqlContainer('postgis/postgis:17-3.5').start();
   process.env.DATABASE_URL = container.getConnectionUri();
+  process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-123';
   const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
   try {
     await migrate(drizzle(sql), { migrationsFolder: './drizzle' });

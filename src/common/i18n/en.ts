@@ -3,6 +3,8 @@ import type { MessageKey } from './fr.js';
 export const en = {
   'problem.auth.invalid_credentials.title': 'Sign-in failed',
   'problem.auth.invalid_credentials.detail': 'The provided credentials are incorrect.',
+  'problem.auth.unauthenticated.title': 'Sign-in required',
+  'problem.auth.unauthenticated.detail': 'Sign in to continue.',
   'problem.auth.forbidden.title': 'Access forbidden',
   'problem.auth.forbidden.detail': 'You are not allowed to perform this action.',
   'problem.common.not_found.title': 'Resource not found',

@@ -3,12 +3,14 @@ import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { sql } from 'drizzle-orm';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { Public } from '../auth/auth.decorators.js';
 import { DB, type Db } from '../db/db.module.js';
 
 class HealthDto extends createZodDto(
   z.object({ status: z.literal('ok'), database: z.literal('up') }),
 ) {}
 
+@Public()
 @ApiTags('health')
 @Controller('health')
 export class HealthController {

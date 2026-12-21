@@ -1,6 +1,8 @@
 export const fr = {
   'problem.auth.invalid_credentials.title': 'Authentification impossible',
   'problem.auth.invalid_credentials.detail': 'Les identifiants fournis sont incorrects.',
+  'problem.auth.unauthenticated.title': 'Connexion requise',
+  'problem.auth.unauthenticated.detail': 'Connectez-vous pour continuer.',
   'problem.auth.forbidden.title': 'Accès refusé',
   'problem.auth.forbidden.detail': 'Vous n’êtes pas autorisé à effectuer cette action.',
   'problem.common.not_found.title': 'Ressource introuvable',

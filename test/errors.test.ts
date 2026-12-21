@@ -16,6 +16,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { z } from 'zod';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
+import { Public } from '../src/auth/auth.decorators.js';
 import { AppError } from '../src/common/errors/app-error.js';
 import { ERROR_CODES } from '../src/common/errors/error-codes.js';
 
@@ -26,6 +27,7 @@ class ValidationDto extends createZodDto(
   }),
 ) {}
 
+@Public()
 @Controller('problem-test')
 class ProblemTestController {
   @Get('app-error')
@@ -78,6 +80,7 @@ afterAll(async () => {
 test('error codes carry their HTTP statuses', () => {
   expect(ERROR_CODES).toEqual({
     'auth.invalid_credentials': { status: 401 },
+    'auth.unauthenticated': { status: 401 },
     'auth.forbidden': { status: 403 },
     'common.not_found': { status: 404 },
     'common.validation_failed': { status: 422 },
