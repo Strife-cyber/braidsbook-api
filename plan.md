@@ -51,8 +51,8 @@ Nothing here is an endpoint, but every contract needs it. Each item is its own s
 - [x] Route prefix `/api/v2` (the scaffold still uses `/v1`); health at `/api/v2/health`.
 - [x] `AppError`, the error code list, the problem+json filter, validation errors as per-field problems.
 - [ ] i18n: fr and en catalogs with typed keys, language resolution (profile, `Accept-Language`, `fr`).
-- [ ] `Clock` service; money helper (`Money`, `Intl` formatting per language and currency).
-- [ ] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
+- [x] `Clock` service; money helper (`Money`, `Intl` formatting per language and currency).
+- [x] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
 - [ ] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator.
 - [ ] Throttler with limits read from the `settings` table.
 - [ ] Logging (pino, request ids, redaction), Sentry, OpenTelemetry.
