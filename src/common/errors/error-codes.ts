@@ -1,5 +1,6 @@
 export const ERROR_CODES = {
   'auth.invalid_credentials': { status: 401 },
+  'auth.unauthenticated': { status: 401 },
   'auth.forbidden': { status: 403 },
   'common.not_found': { status: 404 },
   'common.validation_failed': { status: 422 },
