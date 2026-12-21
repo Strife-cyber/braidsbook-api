@@ -54,7 +54,7 @@ Nothing here is an endpoint, but every contract needs it. Each item is its own s
 - [x] `Clock` service; money helper (`Money`, `Intl` formatting per language and currency).
 - [x] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
 - [x] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator. Every route requires a user unless marked `@Public()`.
-- [ ] Throttler with limits read from the `settings` table.
+- [x] Throttler with limits read from the `settings` table.
 - [ ] Logging (pino, request ids, redaction), Sentry, OpenTelemetry.
 - [ ] Dockerfile for the API, `docker-compose` for a VPS (API, Postgres/PostGIS, reverse proxy), health checks.
 - [ ] CI: add the build, the openapi diff and the Dart client generation check.

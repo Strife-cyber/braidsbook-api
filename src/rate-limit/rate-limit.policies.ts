@@ -1,0 +1,27 @@
+import { z } from 'zod';
+
+export const RATE_LIMIT_POLICIES = [
+  'default',
+  'login',
+  'register',
+  'password_reset',
+  'verification_code',
+] as const;
+export type RateLimitPolicy = (typeof RATE_LIMIT_POLICIES)[number];
+
+export const limitSchema = z.object({
+  limit: z.number().int().positive(),
+  windowSeconds: z.number().int().positive(),
+});
+export type Limit = z.infer<typeof limitSchema>;
+
+// Used only while the settings table has no row for the policy.
+export const FALLBACK_LIMITS: Record<RateLimitPolicy, Limit> = {
+  default: { limit: 120, windowSeconds: 60 },
+  login: { limit: 5, windowSeconds: 60 },
+  register: { limit: 5, windowSeconds: 600 },
+  password_reset: { limit: 3, windowSeconds: 900 },
+  verification_code: { limit: 5, windowSeconds: 900 },
+};
+
+export const settingKey = (policy: RateLimitPolicy) => `rate_limit.${policy}`;
