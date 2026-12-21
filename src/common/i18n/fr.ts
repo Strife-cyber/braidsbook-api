@@ -27,6 +27,11 @@ export const fr = {
   'problem.auth.email_already_verified.detail': 'Votre adresse e-mail est déjà confirmée.',
   'problem.auth.verification_code_invalid.title': 'Code invalide',
   'problem.auth.verification_code_invalid.detail': 'Le code est incorrect ou expiré.',
+  'problem.auth.password_incorrect.title': 'Mot de passe incorrect',
+  'problem.auth.password_incorrect.detail': 'Le mot de passe saisi est incorrect.',
+  'problem.account.deletion_blocked.title': 'Suppression impossible',
+  'problem.account.deletion_blocked.detail':
+    'Terminez ou annulez d’abord vos rendez-vous à venir, commandes en cours, abonnement et salon actif.',
   'problem.auth.email_taken.title': 'Adresse déjà utilisée',
   'problem.auth.email_taken.detail': 'Un compte existe déjà avec cette adresse e-mail.',
   'problem.registration.country_unsupported.title': 'Pays non disponible',

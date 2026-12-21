@@ -431,6 +431,51 @@
           "auth"
         ]
       }
+    },
+    "/api/v2/users/me/deletion-check": {
+      "get": {
+        "operationId": "AccountDeletionController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v2/users/me": {
+      "delete": {
+        "operationId": "AccountDeletionController_delete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "users"
+        ]
+      }
     }
   },
   "info": {
@@ -1518,6 +1563,80 @@
           "email",
           "code",
           "newPassword"
+        ]
+      },
+      "DeletionCheckDto": {
+        "type": "object",
+        "properties": {
+          "upcomingReservations": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "openOrders": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "liveSubscription": {
+            "type": "boolean"
+          },
+          "activeSalon": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "requiresPassword": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "upcomingReservations",
+          "openOrders",
+          "liveSubscription",
+          "activeSalon",
+          "canDelete",
+          "requiresPassword"
+        ]
+      },
+      "DeleteAccountDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "confirmDeletion": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_need",
+              "expensive",
+              "hard_to_use",
+              "no_hairdresser_nearby",
+              "bad_experience",
+              "too_many_notifications",
+              "few_bookings",
+              "other_tool",
+              "stop_activity",
+              "salon_closing",
+              "other"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "confirmDeletion"
         ]
       }
     }

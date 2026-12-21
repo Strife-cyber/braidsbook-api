@@ -143,8 +143,26 @@ newPassword }` returns `204`. The old backend sent a link to a web page; the app
 code (15 minutes, same five-attempt rule). A reset **signs the user out everywhere** (`revokeAll`).
 Also works for a social account: it gains a password.
 
-**A9. Delete the account** (`POST /auth/delete-account` -> `DELETE /users/me`). Notes: waits for the
-compliance contract (I3) for the full erasure rules; until then it blocks sign-in and keeps the data.
+**A9. Delete the account** (built): `DELETE /api/v2/users/me` with `{ password, confirmDeletion: true, reason?,
+details? }` returns `204`; social accounts (no password) send only `confirmDeletion`.
+`GET /users/me/deletion-check` (was `GET /auth/deletion-check`) returns `{ upcomingReservations,
+openOrders, liveSubscription, activeSalon, canDelete, requiresPassword }`. `POST /auth/request-deletion`
+(deletion without signing in) is **dropped**: use password reset, sign in, then delete.
+- **Blocked (`409 account.deletion_blocked`)** while the user has an upcoming open reservation (as client,
+  hairdresser or salon owner), an open shop order (as buyer or seller), a live subscription, or a salon
+  that is not closed. The old backend blocked on reservations and orders and cancelled subscriptions
+  itself; subscriptions and salons now have to be ended first.
+- **Decision (2026-12-21): anonymise in place.** The user row stays (reservations, reviews and messages
+  point at it) with status `deleted` (new value, migration `0004`). Email becomes
+  `deleted-<id>@deleted.invalid` (the real email can register again), password, name and phone are
+  emptied, and sessions, social links, codes, devices, notifications, reminders, favourites, referral
+  code, unredeemed coupons, client home, hairdresser photos and bio, salon membership and avatar are
+  deleted. The deleted user's active products are archived. Past reservations stay. A confirmation email
+  goes to the old address. The reason is stored in `audit_log` (`account.deleted`).
+- **Left for I3:** deleting the stored files from S3 (only the database rows go for now), the hairdresser's
+  place (it may be their home), message content, the audit rows, and retention rules.
+- Wrong password is `403 auth.password_incorrect` (not 401, so the app does not read it as an expired
+  session). A deleted user's current access token keeps working until it expires (15 minutes).
 
 #### Registration and account: old shapes (captured 2026-12-21)
 
@@ -384,7 +402,7 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | A1 to A8 built; A9 [ ] |
+| A | A1 to A9 | A1 to A9 built (wave A done) |
 | B | B1 to B8 | [ ] |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |

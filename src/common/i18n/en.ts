@@ -29,6 +29,11 @@ export const en = {
   'problem.auth.email_already_verified.detail': 'Your email address is already verified.',
   'problem.auth.verification_code_invalid.title': 'Invalid code',
   'problem.auth.verification_code_invalid.detail': 'The code is incorrect or has expired.',
+  'problem.auth.password_incorrect.title': 'Incorrect password',
+  'problem.auth.password_incorrect.detail': 'The password you entered is incorrect.',
+  'problem.account.deletion_blocked.title': 'Deletion not possible',
+  'problem.account.deletion_blocked.detail':
+    'First finish or cancel your upcoming appointments, open orders, subscription and active salon.',
   'problem.auth.email_taken.title': 'Email already in use',
   'problem.auth.email_taken.detail': 'An account already exists with this email address.',
   'problem.registration.country_unsupported.title': 'Country not available',
