@@ -23,6 +23,7 @@ export async function findAuthUser(db: Db, condition: SQL): Promise<AuthUser | u
 }
 
 export function assertCanSignIn({ user }: AuthUser, now: Date): void {
+  if (user.status === 'deleted') throw new AppError('auth.invalid_credentials');
   if (user.status === 'blocked') throw new AppError('auth.account_blocked');
   if (user.status === 'suspended' && (!user.suspendedUntil || user.suspendedUntil > now)) {
     throw new AppError('auth.account_suspended');

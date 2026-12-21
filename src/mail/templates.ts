@@ -56,3 +56,13 @@ export const verificationEmail = (language: Language, p: CodeMail) =>
   codeMail('verification', language, p);
 export const passwordResetEmail = (language: Language, p: CodeMail) =>
   codeMail('passwordReset', language, p);
+
+export function accountDeletedEmail(language: Language, firstName: string): MailContent {
+  const subject =
+    language === 'fr' ? 'Votre compte a été supprimé' : 'Your account has been deleted';
+  const text =
+    language === 'fr'
+      ? `Bonjour ${firstName}, votre compte Braidsbook a été supprimé et vos informations personnelles effacées. Merci d’avoir utilisé Braidsbook.`
+      : `Hello ${firstName}, your Braidsbook account has been deleted and your personal information erased. Thank you for using Braidsbook.`;
+  return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+}

@@ -3,6 +3,8 @@ import { FirebaseTokenVerifier, SocialTokenVerifier } from '../firebase/social-t
 import { PlaceService } from '../geography/place.service.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { AccountCodesController } from './account-codes.controller.js';
+import { AccountDeletionController } from './account-deletion.controller.js';
+import { AccountDeletionService } from './account-deletion.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { LoginController } from './login.controller.js';
 import { LoginService } from './login.service.js';
@@ -21,6 +23,7 @@ import { VerificationCodesService } from './verification-codes.service.js';
     LoginController,
     SocialAuthController,
     AccountCodesController,
+    AccountDeletionController,
   ],
   providers: [
     RegistrationService,
@@ -30,6 +33,7 @@ import { VerificationCodesService } from './verification-codes.service.js';
     VerificationCodesService,
     EmailVerificationService,
     PasswordResetService,
+    AccountDeletionService,
     PlaceService,
     { provide: SocialTokenVerifier, useClass: FirebaseTokenVerifier },
   ],

@@ -5,7 +5,7 @@ import { pgEnum } from 'drizzle-orm/pg-core';
 // 01-identity
 export const language = pgEnum('language', ['fr', 'en']);
 export const socialProvider = pgEnum('social_provider', ['google', 'apple', 'facebook']);
-export const userStatus = pgEnum('user_status', ['active', 'suspended', 'blocked']);
+export const userStatus = pgEnum('user_status', ['active', 'suspended', 'blocked', 'deleted']);
 export const verificationPurpose = pgEnum('verification_purpose', [
   'email_confirmation',
   'password_reset',

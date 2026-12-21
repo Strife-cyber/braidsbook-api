@@ -82,6 +82,8 @@ test('error codes carry their HTTP statuses', () => {
     'auth.invalid_credentials': { status: 401 },
     'auth.unauthenticated': { status: 401 },
     'auth.email_taken': { status: 409 },
+    'auth.password_incorrect': { status: 403 },
+    'account.deletion_blocked': { status: 409 },
     'auth.email_already_verified': { status: 409 },
     'auth.verification_code_invalid': { status: 422 },
     'auth.invalid_social_token': { status: 401 },
