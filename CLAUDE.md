@@ -116,10 +116,9 @@ A contract is done only when all of this passes:
 
 ## Known gaps against these standards
 
-The scaffold predates this file. Fix when the first contract is built: the route prefix is still `v1`
-(must be `api/v2`), and there is no `AppError`/problem+json filter, i18n catalog, `Clock`, money
-helper, pagination helper, throttler, pino/Sentry/OpenTelemetry setup, or Dockerfile yet. The
-`import/` folder is the one-time migration of the old data and is parked.
+The route prefix, `AppError`/problem+json filter, i18n catalog, `Clock`, money helper and
+pagination helper are in place. There is no throttler, pino/Sentry/OpenTelemetry setup, or
+Dockerfile yet. The `import/` folder is the one-time migration of the old data and is parked.
 
 ## Still open
 

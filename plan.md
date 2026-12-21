@@ -48,9 +48,9 @@ A contract is not started while an earlier one in its wave is open, except where
 
 Nothing here is an endpoint, but every contract needs it. Each item is its own small PR.
 
-- [x] Route prefix `/api/v2` (the scaffold still uses `/v1`); health at `/api/v2/health`.
+- [x] Route prefix `/api/v2`; health at `/api/v2/health`.
 - [x] `AppError`, the error code list, the problem+json filter, validation errors as per-field problems.
-- [ ] i18n: fr and en catalogs with typed keys, language resolution (profile, `Accept-Language`, `fr`).
+- [x] i18n: fr and en catalogs with typed keys, language resolution (profile, `Accept-Language`, `fr`).
 - [x] `Clock` service; money helper (`Money`, `Intl` formatting per language and currency).
 - [x] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
 - [ ] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator.

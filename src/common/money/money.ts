@@ -1,37 +1,52 @@
 import { z } from 'zod';
-import type { Language } from '../errors/messages.js';
+import { AppError } from '../errors/app-error.js';
+import type { Language } from '../i18n/language.js';
 
-// Minor-unit digits per currency: XAF has none, CAD and EUR have two.
-export const CURRENCY_DIGITS = { XAF: 0, CAD: 2, EUR: 2 } as const;
-export type Currency = keyof typeof CURRENCY_DIGITS;
-
-export const currencySchema = z.enum(['XAF', 'CAD', 'EUR']);
+export type Currency = 'XAF' | 'CAD' | 'EUR';
+export type Money = { amount: number; currency: Currency };
 
 export const moneySchema = z.object({
   amount: z.number().int(),
-  currency: currencySchema,
+  currency: z.enum(['XAF', 'CAD', 'EUR']),
 });
-export type Money = z.infer<typeof moneySchema>;
 
-export function money(amount: number, currency: Currency): Money {
-  if (!Number.isInteger(amount)) throw new RangeError('Money amount must be an integer');
-  return { amount, currency };
+const MINOR_UNIT_DIGITS = { XAF: 0, CAD: 2, EUR: 2 } as const;
+const LOCALES: Record<Language, string> = { fr: 'fr-FR', en: 'en-CA' };
+
+export function minorUnitDigits(currency: Currency): number {
+  return MINOR_UNIT_DIGITS[currency];
 }
 
-export function addMoney(a: Money, b: Money): Money {
-  if (a.currency !== b.currency) throw new RangeError('Cannot add different currencies');
-  return money(a.amount + b.amount, a.currency);
+function invalidAmount(): never {
+  throw new AppError('common.validation_failed', { field: 'amount' });
 }
 
-const LOCALES: Record<Language, string> = { fr: 'fr-CA', en: 'en-CA' };
+export function toMinor(decimal: string | number, currency: Currency): number {
+  if (typeof decimal === 'number' && !Number.isFinite(decimal)) invalidAmount();
+  const text = typeof decimal === 'number' ? decimal.toString() : decimal.trim();
+  const negative = text.startsWith('-');
+  const unsigned = negative ? text.slice(1) : text;
+  if (!/^\d+(?:\.\d+)?$/.test(unsigned)) invalidAmount();
 
-export function formatMoney(value: Money, language: Language): string {
-  const digits = CURRENCY_DIGITS[value.currency];
+  const parts = unsigned.split('.');
+  const whole = parts[0] ?? '0';
+  const fraction = parts[1] ?? '';
+  const digits = minorUnitDigits(currency);
+  if (fraction.length > digits) invalidAmount();
+
+  const minor = Number.parseInt(`${whole}${fraction.padEnd(digits, '0')}`, 10);
+  if (!Number.isSafeInteger(minor)) invalidAmount();
+  if (minor === 0) return 0;
+  return negative ? -minor : minor;
+}
+
+export function formatMoney(money: Money, language: Language): string {
+  const digits = minorUnitDigits(money.currency);
   return new Intl.NumberFormat(LOCALES[language], {
     style: 'currency',
-    currency: value.currency,
-    currencyDisplay: value.currency === 'CAD' ? 'narrowSymbol' : 'symbol',
+    currency: money.currency,
+    currencyDisplay: 'narrowSymbol',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(value.amount / 10 ** digits);
+  }).format(money.amount / 10 ** digits);
 }
