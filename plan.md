@@ -100,7 +100,7 @@ Paths below are the *new* ones. "Old" lists the old routes the app calls. "Schem
 **A3. Register a salon owner** (built: `POST /salons` called from the auth flow -> `POST /api/v2/auth/register/salon-owner`)
 - Schema: `users`, `salons`, `calendars`, `places`.
 
-**A4. Sign in:** `POST /auth/login` (same path). Schema: `users`, `login_sessions`. Notes: wrong
+**A4. Sign in** (built): `POST /api/v2/auth/login` with `{ email, password }`, replies `200` with the same `{ user, accessToken, refreshToken, expiresIn }` as registration. **Phone sign-in is dropped** (decided 2026-12-21): the old `phone` field no longer works, and the phone number is no longer unique. Failures per email are limited on top of the per-IP limit. Codes: `auth.invalid_credentials`, `auth.account_suspended`, `auth.account_blocked` (checked only after a correct password). Schema: `users`, `login_sessions`. Notes: wrong
 password and unknown email return the same problem code; locked or blocked users get their own codes.
 
 **A5. Social sign in** (`POST /auth/social`): the app sends the Firebase ID token; the API verifies it
@@ -159,7 +159,7 @@ policy `register`):
   startTime, endTime }]`, `services [{ hairstyleId, price (Money), durationMinutes }]`.
 - **Salon owner:** the client fields plus `salon { name, description?, phone, email, place,
   openingHours [{ weekday, startTime, endTime }] }`.
-- Errors: `auth.email_taken` and `auth.phone_taken` (409), `registration.country_unsupported`,
+- Errors: `auth.email_taken` (409), `registration.country_unsupported`,
   `registration.unknown_hairstyle`, `registration.currency_mismatch` (422), `common.validation_failed`
   with per-field errors (422), `common.too_many_requests` (429).
 - Everything is written in one transaction. The timezone of a place is computed from its coordinates.
@@ -350,8 +350,7 @@ until you decide (schema changes need your yes).
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
 6. **Refresh token reuse (A6):** `login_sessions` has no token-family column, so a rotated-out token is simply unknown and the session cannot be revoked on reuse. Add a column (or a table of used hashes) before A6, or accept rotation without reuse detection.
-7. **Phone uniqueness:** the old backend allowed sign-in by phone and refused a phone used twice. `user_profiles.phone` has no unique index, so registration checks it in the transaction, which a race can beat. Add a unique index, or drop phone sign-in.
-8. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+7. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
 
 ## 8. Status
 
@@ -360,7 +359,7 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | A1, A2, A3 built; A4 to A9 [ ] |
+| A | A1 to A9 | A1 to A4 built; A5 to A9 [ ] |
 | B | B1 to B8 | [ ] |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |

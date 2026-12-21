@@ -105,20 +105,20 @@ test('invalid input is a validation problem with per-field errors', async () => 
   );
 });
 
-test('a taken email or phone is refused with its own code, in the requested language', async () => {
+test('a taken email is refused, in the requested language', async () => {
   const first = person();
   expect((await post('client', first)).statusCode).toBe(201);
-  const sameEmail = await post('client', person({ email: first.email.toUpperCase() }));
-  expect(sameEmail.statusCode).toBe(409);
-  expect(sameEmail.json().code).toBe('auth.email_taken');
-  const samePhone = await post('client', person({ phone: first.phone }), {
+  const res = await post('client', person({ email: first.email.toUpperCase() }), {
     'accept-language': 'en',
   });
-  expect(samePhone.statusCode).toBe(409);
-  expect(samePhone.json()).toMatchObject({
-    code: 'auth.phone_taken',
-    title: 'Phone number already in use',
-  });
+  expect(res.statusCode).toBe(409);
+  expect(res.json()).toMatchObject({ code: 'auth.email_taken', title: 'Email already in use' });
+});
+
+test('the same phone number can be used by two accounts', async () => {
+  const first = person();
+  expect((await post('client', first)).statusCode).toBe(201);
+  expect((await post('client', person({ phone: first.phone }))).statusCode).toBe(201);
 });
 
 test('an unsupported country is refused and nothing is created', async () => {

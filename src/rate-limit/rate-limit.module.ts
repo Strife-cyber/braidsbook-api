@@ -10,5 +10,6 @@ import { RateLimitStore } from './rate-limit.store.js';
     RateLimitStore,
     { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
+  exports: [LimitSettingsService, RateLimitStore],
 })
 export class RateLimitModule {}
