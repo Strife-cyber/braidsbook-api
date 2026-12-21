@@ -85,19 +85,19 @@ Paths below are the *new* ones. "Old" lists the old routes the app calls. "Schem
 
 ### Wave A. Access
 
-**A1. Register a client**
+**A1. Register a client** (built: `POST /api/v2/auth/register/client`)
 - Old: `POST /auth/register`. New: `POST /api/v2/auth/register`.
 - Schema: `users`, `user_profiles`, `verification_codes`, `login_sessions`, `referrals` (if a code is given).
 - Notes: country and language are required (they drive currency and message language); the old
   `address` text is no longer part of registration (addresses become places, see C1). Response
   returns the session (access + refresh token) so the app does not need a second login call.
 
-**A2. Register a hairdresser** (`POST /auth/register/hdrs` -> `POST /auth/register/hairdresser`)
+**A2. Register a hairdresser** (built: `POST /auth/register/hdrs` -> `POST /api/v2/auth/register/hairdresser`)
 - Schema: as A1 plus `hairdressers`, `calendars`, `places`.
 - Notes: the position becomes a `place` with coordinates and timezone; the service mode
   (`client_home`, `pro_place`, `both`) replaces `moblt` (`dom_utlr`, `dom_coifr`, `everywhere`).
 
-**A3. Register a salon owner** (`POST /salons` called from the auth flow -> `POST /auth/register/salon-owner`)
+**A3. Register a salon owner** (built: `POST /salons` called from the auth flow -> `POST /api/v2/auth/register/salon-owner`)
 - Schema: `users`, `salons`, `calendars`, `places`.
 
 **A4. Sign in:** `POST /auth/login` (same path). Schema: `users`, `login_sessions`. Notes: wrong
@@ -119,6 +119,57 @@ plus `POST /auth/password-reset/confirm`, which the old backend does through a w
 
 **A9. Delete the account** (`POST /auth/delete-account` -> `DELETE /users/me`). Notes: waits for the
 compliance contract (I3) for the full erasure rules; until then it blocks sign-in and keeps the data.
+
+#### Registration and account: old shapes (captured 2026-12-21)
+
+Read from `../braidsbook-backend` (`routes/auth.router.js`, `controllers/users.controller.js`,
+`middleware/checkFormat.js`, `controllers/salon.controller.js`) and the app's
+`modules/auth/data/http/http_auth_repository.dart`.
+
+| Old route | What it does | New |
+|---|---|---|
+| `POST /auth/register` | Client account. Body: `firstname`, `lastname`, `email`, `phone`, `password`, `address` (text, geocoded by Google), optional `username`, `bird_date`, `sex`, `referralCode`, `mobile {deviceToken, device_id, platform}`. Replies `{ value, message }`, **no tokens**: the app signs in afterwards. | A1 |
+| `POST /auth/register/hdrs` | Hairdresser. Same as client plus `langue`, `moblt`, `dispo`, `montant_deplacement`, `descrt`, `activity_area`, `selectedHairstyles` (ids), `days_of_week`, `lat`/`lng`. Gives the free plan, copies the chosen hairstyles into the personal catalogue (capped by plan), writes weekly hours (default 08:00 to 18:00). | A2 |
+| `POST /salons` (optional auth) | Salon owner. Body: owner (`firstname`, `lastname`, `email`, `password`) + salon (`name`, `description`, `address`, `phone`, `neq`, `openingHours[]`). If an owner without a salon is signed in or proves the password, the salon is attached to the existing account. Replies `{ data: salon }`. | A3 (new account) and F1 (existing owner) |
+| `POST /auth/login` | Email **or** phone + password. | A4 |
+| `POST /auth/social` | Body `{ idToken, user_type }`. Creates or finds the account. | A5 |
+| `POST /auth/refresh-token`, `POST /auth/logout` | Refresh, sign out (the app also sends `deviceToken` to unregister it). | A6 |
+| `GET /auth/verification-status`, `GET/POST /auth/email-verification/...` | Email verification. | A7 |
+| `POST /users/reset-password-request`, `POST /users/reset-password` | Password reset. | A8 |
+| `DELETE /auth/delete-account`, `GET /auth/deletion-check`, `POST /auth/request-deletion` | Delete the account, list what blocks it, ask for deletion without signing in. | A9 and I3 |
+| `POST /users/hairdressers/setup` | Finishes a hairdresser created by Google or Apple (hairstyles, weekdays). | A5 follow-up: `PUT /me/hairdresser/setup` |
+| `POST /auth/simplified-client-create` | Creates a client from name and email only, with a temporary password, for a booking without an account. | Not planned; decide with C3 |
+| `GET /users/check-username` | Username availability. | Dropped: no usernames |
+| `GET/PUT /users/me/tours`, `/users/:id/identity...` | Onboarding tours and identity documents. | Not in the schema; decide before use |
+
+Changes for the app in registration (beyond G1 to G10):
+- Registration replies with the session (`accessToken`, `refreshToken`, `user`) so the app does not sign in again.
+- `username`, `sex`, `bird_date`, `pp_link`, `cover_link`, `activity_area`, `debut_exp`/`fin_exp` are gone: the schema has no column for them.
+- `address` text becomes a `place` the app picked from search (label, coordinates, country); the API no longer geocodes.
+- `mobile {deviceToken...}` leaves registration; the app calls `PUT /me/devices` (E2) after it.
+- NEQ is no longer stored on a salon.
+- `referralCode` stays, an invalid code never blocks registration.
+
+Built shapes (camelCase, all return `201 { user, accessToken, refreshToken, expiresIn }`, rate limit
+policy `register`):
+- **Client:** `email`, `password` (8 to 128), `firstName`, `lastName`, `phone` (E.164), `countryCode`
+  (must exist in `countries`), `language` (`fr` or `en`), optional `referralCode`.
+- **Hairdresser:** the client fields plus `serviceMode`, `place { label, latitude, longitude,
+  countryCode, googlePlaceId? }`, optional `travelFee` (Money), `bio`, `weeklyHours [{ weekday,
+  startTime, endTime }]`, `services [{ hairstyleId, price (Money), durationMinutes }]`.
+- **Salon owner:** the client fields plus `salon { name, description?, phone, email, place,
+  openingHours [{ weekday, startTime, endTime }] }`.
+- Errors: `auth.email_taken` and `auth.phone_taken` (409), `registration.country_unsupported`,
+  `registration.unknown_hairstyle`, `registration.currency_mismatch` (422), `common.validation_failed`
+  with per-field errors (422), `common.too_many_requests` (429).
+- Everything is written in one transaction. The timezone of a place is computed from its coordinates.
+- More changes for the app: `selectedHairstyles` (ids) becomes `services` with a price and a
+  duration, because the new hairstyle catalogue has no average price or time to copy; `selectedDays`
+  (ints) and `days_of_week` become `weeklyHours` with weekday names; the minimum password is 8, not 6;
+  prices must use the currency of the place's country; the hairdresser starts on the free plan
+  without any row (there is no subscription until they pay).
+- Not done yet in registration: the welcome email and the email-confirmation code (A7, needs the
+  email provider), loyalty points for registering and the referral reward (C7 and C8).
 
 ### Wave B. Browse
 
@@ -299,7 +350,8 @@ until you decide (schema changes need your yes).
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
 6. **Refresh token reuse (A6):** `login_sessions` has no token-family column, so a rotated-out token is simply unknown and the session cannot be revoked on reuse. Add a column (or a table of used hashes) before A6, or accept rotation without reuse detection.
-7. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+7. **Phone uniqueness:** the old backend allowed sign-in by phone and refused a phone used twice. `user_profiles.phone` has no unique index, so registration checks it in the transaction, which a race can beat. Add a unique index, or drop phone sign-in.
+8. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
 
 ## 8. Status
 
@@ -308,7 +360,7 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | [ ] |
+| A | A1 to A9 | A1, A2, A3 built; A4 to A9 [ ] |
 | B | B1 to B8 | [ ] |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |

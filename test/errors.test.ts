@@ -81,6 +81,11 @@ test('error codes carry their HTTP statuses', () => {
   expect(ERROR_CODES).toEqual({
     'auth.invalid_credentials': { status: 401 },
     'auth.unauthenticated': { status: 401 },
+    'auth.email_taken': { status: 409 },
+    'auth.phone_taken': { status: 409 },
+    'registration.country_unsupported': { status: 422 },
+    'registration.unknown_hairstyle': { status: 422 },
+    'registration.currency_mismatch': { status: 422 },
     'auth.forbidden': { status: 403 },
     'common.not_found': { status: 404 },
     'common.validation_failed': { status: 422 },

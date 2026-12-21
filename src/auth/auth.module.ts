@@ -4,6 +4,7 @@ import { AccessTokenService } from './access-token.service.js';
 import { AuthGuard } from './auth.guard.js';
 import { PasswordService } from './password.service.js';
 import { RefreshTokenService } from './refresh-token.service.js';
+import { SessionService } from './session.service.js';
 
 @Global()
 @Module({
@@ -11,8 +12,9 @@ import { RefreshTokenService } from './refresh-token.service.js';
     AccessTokenService,
     RefreshTokenService,
     PasswordService,
+    SessionService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [AccessTokenService, RefreshTokenService, PasswordService],
+  exports: [AccessTokenService, RefreshTokenService, PasswordService, SessionService],
 })
 export class AuthModule {}
