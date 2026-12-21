@@ -6,10 +6,11 @@ import { CommonModule } from './common/common.module.js';
 import { ProblemFilter } from './common/errors/problem.filter.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
+import { IdentityModule } from './identity/identity.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 
 @Module({
-  imports: [CommonModule, DbModule, AuthModule, RateLimitModule],
+  imports: [CommonModule, DbModule, AuthModule, RateLimitModule, IdentityModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
