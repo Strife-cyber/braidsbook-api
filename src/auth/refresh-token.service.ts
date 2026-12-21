@@ -52,7 +52,15 @@ export class RefreshTokenService {
     return row ? { userId: row.userId, token: next } : undefined;
   }
 
-  async revoke(token: string): Promise<void> {
-    await this.db.delete(loginSessions).where(eq(loginSessions.tokenHash, hashToken(token)));
+  // With userId, only that user's session can be ended by this token.
+  async revoke(token: string, userId?: string): Promise<void> {
+    const sameToken = eq(loginSessions.tokenHash, hashToken(token));
+    await this.db
+      .delete(loginSessions)
+      .where(userId ? and(sameToken, eq(loginSessions.userId, userId)) : sameToken);
+  }
+
+  async revokeAll(userId: string): Promise<void> {
+    await this.db.delete(loginSessions).where(eq(loginSessions.userId, userId));
   }
 }

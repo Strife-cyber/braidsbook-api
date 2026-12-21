@@ -11,7 +11,8 @@ export type CurrentUserData = AccessClaims;
 export type AuthenticatedRequest = FastifyRequest & { [REQUEST_USER]?: CurrentUserData };
 
 // Every route needs a signed-in user unless it says otherwise.
-export const Public = () => SetMetadata(IS_PUBLIC, true);
+// Public(false) on a method undoes a class-level @Public().
+export const Public = (enabled = true) => SetMetadata(IS_PUBLIC, enabled);
 export const Roles = (...roles: RoleName[]) => SetMetadata(ROLES, roles);
 
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
