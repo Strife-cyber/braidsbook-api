@@ -1,0 +1,88 @@
+import {
+  boolean,
+  char,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { citext } from '../types.js';
+import { language, socialProvider, userStatus, verificationPurpose } from './enums.js';
+
+export const roles = pgTable('roles', {
+  id: smallint().primaryKey(),
+  name: text().notNull().unique(),
+});
+
+export const users = pgTable('users', {
+  id: uuid().primaryKey(),
+  email: citext('email').notNull().unique(),
+  roleId: smallint('role_id')
+    .notNull()
+    .references(() => roles.id, { onDelete: 'restrict' }),
+  emailVerified: boolean('email_verified').default(false).notNull(),
+  passwordHash: text('password_hash'),
+  status: userStatus().default('active').notNull(),
+  suspendedUntil: timestamp('suspended_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const userProfiles = pgTable('user_profiles', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
+  phone: text().notNull(),
+  countryCode: char('country_code', { length: 2 }).notNull(),
+  language: language().default('fr').notNull(),
+  avatarFileId: uuid('avatar_file_id').references(() => files.id, { onDelete: 'set null' }),
+});
+
+export const files = pgTable('files', {
+  id: uuid().primaryKey(),
+  storageKey: text('storage_key').notNull().unique(),
+  mimeType: text('mime_type').notNull(),
+  uploadedAt: timestamp('uploaded_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const loginSessions = pgTable('login_sessions', {
+  id: uuid().primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+export const socialLogins = pgTable(
+  'social_logins',
+  {
+    provider: socialProvider().notNull(),
+    providerUserId: text('provider_user_id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.provider, table.providerUserId], name: 'social_logins_pkey' }),
+  ],
+);
+
+export const verificationCodes = pgTable(
+  'verification_codes',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: verificationPurpose().notNull(),
+    secretHash: text('secret_hash').notNull(),
+    wrongAttempts: smallint('wrong_attempts').default(0).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.purpose], name: 'verification_codes_pkey' }),
+  ],
+);

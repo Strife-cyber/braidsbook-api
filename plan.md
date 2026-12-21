@@ -1,0 +1,324 @@
+# Plan: moving the old backend to /api/v2, contract by contract
+
+Rules for this plan are in [`CLAUDE.md`](CLAUDE.md). Short version: one API at `/api/v2`, no adapter,
+no proxy, no legacy ids; each contract keeps what the new schema allows of the old shape and
+changes only what the new design forces; the Flutter app is never edited from here, so every
+change is written down in this file for the app's owner.
+
+*Source of the contract list:* the endpoints the Flutter app calls today (about 175 call sites in
+`../braidsbook_mobile/lib`, read on 2026-12-21) checked against the old routes
+(`../braidsbook-backend/routes`, mounted at `/api/` and again at `/api/app-mobile/`). Before each
+contract starts, re-read the old controller and the app's model for it: this plan names the
+contracts, the exact old shape is captured then.
+
+## 1. What changes in every contract
+
+These are the same everywhere, so they are listed once and not repeated per contract.
+
+| # | Old | New (`/api/v2`) |
+|---|---|---|
+| G1 | Integer ids (`id_coifr`, `id_client`, `id`) | UUIDv7 strings. A `hairdresserId` is the hairdresser's user id. |
+| G2 | One user table split in `Utilisateur`, `Client`, `Coiffeur`, `Salon` ids that overlap | One `userId`. A client, hairdresser or salon owner is a role on it. The old trap (`id_client` was the client row id, not the user id) disappears. |
+| G3 | French states (`attente`, `accepte`, `annule`, `termine`, ...) | English enums from the schema (`pending`, `accepted`, `cancelled`, `completed`, ...). Lists are documented in OpenAPI. |
+| G4 | Money as bare numbers, sometimes decimals, currency in a side field | `{ amount, currency }` with integer minor units. XAF has no decimals; CAD and EUR have two. |
+| G5 | Date and time as separate `date_dispo` + `h_rdv` strings in local time | One ISO 8601 UTC `startsAt` plus the place's `timezone` for display. |
+| G6 | Mixed French/English snake_case field names | camelCase English names (`hairdresserId`, `startsAt`, `durationMinutes`). |
+| G7 | Free-text errors in mixed wording, different shapes per route | RFC 9457 `problem+json` with a stable `code`, per-field errors, text in the user's language. |
+| G8 | Lists sometimes bare arrays, sometimes `{ data }`, some paged | Paged lists are `{ items, total, hasNext }` with `offset` and `limit` (cap 200). Short fixed lists stay arrays. |
+| G9 | Addresses as text; coordinates only for hairdressers | A `place` object `{ id, label, latitude, longitude, timezone, countryCode }`. |
+| G10 | Old path names such as `/tools/dispo`, `/users/hdrs`, `/users/list/hdrs/hstl`, `/note-coment`, `galery` | Plain nouns (`/availability`, `/hairdressers`, `/reviews`, `/gallery`). Every rename is listed in its contract; each is one line for the app. |
+
+## 2. How one contract moves
+
+1. **Capture.** Read the old controller and service, the app's repository and model for it. Write the old
+   request and response into the contract's section below (field by field, only what the app uses).
+2. **Design.** Write the new zod request and response schemas. Keep names and structure that the
+   schema allows; for each difference, add a line to the contract's "changes for the app" list and say
+   whether it comes from G1 to G10 or from a schema difference.
+3. **Build.** Branch `contract/<name>`; service on Drizzle; controller; `AppError` codes; fr/en
+   messages; tests (integration per endpoint, unit for rules).
+4. **Prove.** `pnpm lint`, `typecheck`, `test`, `build`, `openapi` with no diff, as in `CLAUDE.md`.
+   Re-run the staging import only for the tables the contract touches.
+5. **Hand over.** Merge, tick the box in section 8, and give the app's owner the changes list and the
+   regenerated Dart client (in `generated/dart/`, kept in this repo).
+
+A contract is not started while an earlier one in its wave is open, except where this plan says so.
+
+## 3. Phase 0: foundations (before the first contract)
+
+Nothing here is an endpoint, but every contract needs it. Each item is its own small PR.
+
+- [ ] Route prefix `/api/v2` (the scaffold still uses `/v1`); health at `/api/v2/health`.
+- [ ] `AppError`, the error code list, the problem+json filter, validation errors as per-field problems.
+- [ ] i18n: fr and en catalogs with typed keys, language resolution (profile, `Accept-Language`, `fr`).
+- [ ] `Clock` service; money helper (`Money`, `Intl` formatting per language and currency).
+- [ ] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
+- [ ] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator.
+- [ ] Throttler with limits read from the `settings` table.
+- [ ] Logging (pino, request ids, redaction), Sentry, OpenTelemetry.
+- [ ] Dockerfile for the API, `docker-compose` for a VPS (API, Postgres/PostGIS, reverse proxy), health checks.
+- [ ] CI: add the build, the openapi diff and the Dart client generation check.
+- [ ] Seed script for development data (not the import: a tiny fixed set for tests and demos).
+- [ ] Decide email provider (Resend or Postmark), S3 bucket layout, Firebase project and App Check handling.
+
+## 4. Order of work (by app flow)
+
+A user can do these things in this order in the app, so the contracts follow that order and the app
+works end to end early. Wave letters are used in the table in section 8.
+
+| Wave | What the user can do afterwards |
+|---|---|
+| A. Access | Register, sign in (password or social), stay signed in, verify email, reset password, delete the account |
+| B. Browse | See hairstyles, hairdressers, salons, their photos and reviews; favourite |
+| C. Book | Pick a time, book, see and change a booking, rate it, get coupons and referral credit |
+| D. Work as a hairdresser | Manage own services, hours, photos and bookings |
+| E. Talk and be told | Chat, push notifications, search for another hairdresser when nobody answers |
+| F. Run a salon | Team, invitations, services, hours, time off, clients, dashboard |
+| G. Pay for the app | Plans, subscription, promo codes |
+| H. Shop | Products, orders, favourites, reviews |
+| I. Later | Calls (LiveKit), admin panel, compliance and data erasure |
+
+## 5. The contracts
+
+Paths below are the *new* ones. "Old" lists the old routes the app calls. "Schema" names the tables
+(from `src/db/schema/`). "Notes" lists what the app's owner must change beyond G1 to G10.
+
+### Wave A. Access
+
+**A1. Register a client**
+- Old: `POST /auth/register`. New: `POST /api/v2/auth/register`.
+- Schema: `users`, `user_profiles`, `verification_codes`, `login_sessions`, `referrals` (if a code is given).
+- Notes: country and language are required (they drive currency and message language); the old
+  `address` text is no longer part of registration (addresses become places, see C1). Response
+  returns the session (access + refresh token) so the app does not need a second login call.
+
+**A2. Register a hairdresser** (`POST /auth/register/hdrs` -> `POST /auth/register/hairdresser`)
+- Schema: as A1 plus `hairdressers`, `calendars`, `places`.
+- Notes: the position becomes a `place` with coordinates and timezone; the service mode
+  (`client_home`, `pro_place`, `both`) replaces `moblt` (`dom_utlr`, `dom_coifr`, `everywhere`).
+
+**A3. Register a salon owner** (`POST /salons` called from the auth flow -> `POST /auth/register/salon-owner`)
+- Schema: `users`, `salons`, `calendars`, `places`.
+
+**A4. Sign in:** `POST /auth/login` (same path). Schema: `users`, `login_sessions`. Notes: wrong
+password and unknown email return the same problem code; locked or blocked users get their own codes.
+
+**A5. Social sign in** (`POST /auth/social`): the app sends the Firebase ID token; the API verifies it
+(Firebase Admin), links or creates `social_logins`. Notes: provider names are `google`, `apple`,
+`facebook`.
+
+**A6. Refresh and sign out** (`POST /auth/refresh`, `POST /auth/logout`): rotating refresh tokens;
+reuse of an old refresh token revokes the whole session.
+
+**A7. Email verification** (`GET /auth/email-verification/request` -> `POST /auth/email-verification/request`,
+`POST /auth/email-verification/verify`, `GET /auth/verification-status` -> `GET /auth/me/verification`):
+the request is a POST because it sends an email. Codes expire and are rate limited.
+
+**A8. Password reset** (`POST /users/reset-password-request` -> `POST /auth/password-reset/request`,
+plus `POST /auth/password-reset/confirm`, which the old backend does through a web page).
+
+**A9. Delete the account** (`POST /auth/delete-account` -> `DELETE /users/me`). Notes: waits for the
+compliance contract (I3) for the full erasure rules; until then it blocks sign-in and keeps the data.
+
+### Wave B. Browse
+
+**B1. Reference data:** `GET /hairstyles` (official catalogue with photos), countries and cities
+(`/api/cities`, `/api/autocomplete`) -> `GET /hairstyles`, `GET /countries`, `GET /places/search`.
+- Schema: `hairstyles`, `hairstyle_images`, `countries`, `places`.
+- Notes: a hairstyle's type is `braided`, `unbraided` or `other` (was `TypeCoiffure`).
+
+**B2. Hairdressers list and search** (`GET /users/hairdressers`, `/users/hdrs`, `/users/list/hdrs`,
+`/users/list/hdrs/hstl` -> one `GET /hairdressers` with filters: hairstyle, near a point, service
+mode, rating, salon).
+- Schema: `hairdressers`, `user_profiles`, `places`, `hairdresser_services`, `salon_service_hairdressers`, `reviews`.
+- Notes: four old routes become one. Distance is computed from places (PostGIS), not stored. Rating
+  average and review count are computed on read.
+
+**B3. Hairdresser profile** (`GET /users/hairdressers/{username}` -> `GET /hairdressers/{hairdresserId}`;
+`GET /users/hairdressers/{id}/hairstyles/{styleId}` -> `GET /hairdressers/{id}/services/{serviceId}`).
+- Notes: lookup by username disappears (there is no username in the schema).
+
+**B4. Gallery** (`GET /users/hairdressers/{id}/galery`, `DELETE .../galery/{mediaId}`,
+`GET/DELETE /salons/{id}/gallery...` -> `GET /hairdressers/{id}/gallery`, `GET /salons/{id}/gallery`,
+and the owner's delete). Schema: `hairdresser_photos`, `salon_photos`, `files`. Uploading is the S3
+presigned flow (see D4).
+
+**B5. Salons** (`GET /salons`, `GET /salons/{id}/public`, `GET /salons/{id}/catalog`).
+Schema: `salons`, `salon_services`, `salon_service_hairdressers`, `salon_photos`.
+
+**B6. Reviews, read side** (`GET /note-coment/hairdresser`, `GET /salons/{id}/reviews`,
+`.../reviews/summary` -> `GET /hairdressers/{id}/reviews`, `GET /salons/{id}/reviews`,
+`GET /salons/{id}/reviews/summary`). Schema: `reviews`, `review_replies`.
+- Notes: a review belongs to one finished reservation; the old data had many reviews with no booking
+  (not imported), and the new API never allows one without a booking.
+
+**B7. Favourites** (`GET /tools/favorite`, `PUT /tools/favorite/add`, `PUT /tools/favorite/remove` ->
+`GET /me/favorites`, `PUT /me/favorites/{hairdresserId}`, `DELETE /me/favorites/{hairdresserId}`).
+- **Schema gap:** there is no table for favourite hairdressers (only `product_favorites`). Needs a
+  schema decision before this contract (see section 7).
+
+**B8. Announcements** (`GET /annonces/all` -> `GET /announcements`). Schema: `announcements`, `announcement_images`.
+
+### Wave C. Book
+
+**C1. Client home places.** New contract, needed because the old API took a text address:
+`GET/PUT /me/home` (client_homes). The app sends a place picked from search (coordinates and label).
+
+**C2. Availability, read side** (`GET /tools/dispo` as read by clients,
+`GET /salons/{id}/availability/merged`, `.../merged/dates` -> `GET /hairdressers/{id}/availability?from&to&hairstyleId`,
+`GET /salons/{id}/availability?...`).
+- Schema: `calendars`, `calendar_weekly_hours`, `calendar_days_off`, `calendar_special_hours`,
+  `reservations`, `time_off`.
+- Notes: the app no longer receives stored slots; the API returns the free start times computed from
+  weekly hours, days off, special hours, time off and existing bookings, for the hairstyle's duration.
+  This is the biggest change in the whole move. Weekday numbering is never exposed (names only).
+
+**C3. Create a reservation** (`POST /tools/reservation` -> `POST /reservations`). Schema: `reservations`,
+`coupon_redemptions`, `promo_code_redemptions`, `conversations` (one chat per reservation).
+- Notes: the app sends `hairdresserId`, `hairstyleId` (or service id), `startsAt`, `mode`, and for
+  home visits a `placeId`. Price and duration come from the service, never from the request. Overlap
+  is refused by the database rule and reported as `reservation.overlap`.
+
+**C4. My reservations** (`GET /tools/reservation`, `GET /salons/{id}/reservations`,
+`.../today`, `.../{id}` -> `GET /reservations` with filters, `GET /reservations/{id}`;
+salon views stay under `/salons/{id}/reservations`).
+- Notes: statuses follow G3. Old "awaiting payment" no longer exists (no payments). `updated` becomes
+  the `rescheduling` flow (C5).
+
+**C5. Change a reservation:** accept, refuse, cancel, complete, mark no-show, propose a new time, accept
+or refuse the proposal (`PUT /salons/{id}/reservations/{id}/status` and the hairdresser calls in
+`/tools/reservation`). New: `POST /reservations/{id}/accept`, `/refuse`, `/cancel`, `/complete`,
+`/no-show`, `POST /reservations/{id}/reschedule-proposal`, `POST .../reschedule-proposal/accept`,
+`.../refuse`. Schema: `reschedule_proposals`, `reservation_cancellations`.
+- Notes: **check-in and check-out are removed** (the app calls `.../check-in` and `.../check-out`; they
+  have no contract). A cancellation records who cancelled and why; a system cancellation (nobody
+  answered) has no user and feeds the penalty rule.
+
+**C6. Rate a reservation** (`POST /note-coment/by-reservation` -> `PUT /reservations/{id}/review`).
+Schema: `reviews`. One review per finished reservation, rating 1 to 5.
+
+**C7. Coupons and loyalty** (`GET /coupons/my-coupons`, `POST /coupons/check-generate` -> `GET /me/coupons`,
+`GET /me/loyalty`, `POST /me/loyalty/rewards/{id}/redeem`). Schema: `loyalty_rewards`,
+`loyalty_point_entries`, `coupons`, `coupon_redemptions`. Notes: the points balance is computed from
+entries, not stored.
+
+**C8. Referral** (`GET /referral/my-code`, `/my-stats`, `/verify` -> `GET /me/referral`,
+`GET /referral-codes/{code}`). Schema: `referral_codes`, `referrals`.
+
+### Wave D. Work as a hairdresser
+
+**D1. Own services** (`GET /tools/coiffure/list`, `DELETE /tools/coiffure?id=` and the app's create/update
+calls -> `GET/POST /me/services`, `PUT/DELETE /me/services/{id}`). Schema: `hairdresser_services`,
+`hairstyles` (custom ones). Notes: price and duration are required (no more empty durations).
+
+**D2. Own availability** (`GET/POST/PUT/DELETE /tools/dispo`, `POST /tools/dispo/weekly` ->
+`GET/PUT /me/availability/weekly`, `POST/DELETE /me/availability/days-off`,
+`POST/DELETE /me/availability/special-hours`). Notes: weekly hours no longer expire, and dated slots
+become special hours; the app edits rules, not thousands of generated slots.
+
+**D3. Own bookings** is C4/C5 seen from the hairdresser side (same endpoints, role decides the view).
+
+**D4. Uploads:** `POST /files/uploads` returns a presigned S3 URL and creates the `files` row;
+`POST /me/gallery`, `DELETE /me/gallery/{fileId}`. Replaces `/upload` and the old multipart routes.
+
+**D5. Stats** (`GET /tools/stats/overview` -> `GET /me/stats`): computed from reservations and reviews.
+
+### Wave E. Talk and be told
+
+**E1. Chat** (`/chat/conversations`, `.../messages`, `.../read` kept, plus Socket.IO for live messages).
+Schema: `conversations`, `conversation_participants`, `messages`, `message_attachments`. Notes:
+conversations are per reservation; unread counts are computed from `last_read_at`; attachments (images,
+audio) go through the upload flow.
+
+**E2. Devices and notifications** (`POST /notification/initialize` -> `PUT /me/devices`;
+`GET /notifications`, `PUT /notifications/{id}/read`). Schema: `devices`, `notifications`,
+`profile_reminders`. FCM sends in the recipient's language; dead tokens are removed.
+
+**E3. Broadcast, now "search for another hairdresser"** (`/reservation/broadcasts`,
+`/reservation/broadcast-offers`, `.../accept`, `.../decline`, `.../choose`, `.../seen` ->
+`/reservation-searches` and `/search-offers`). Schema: `reservation_searches`, `search_offers`.
+Notes: `seen` and the reminder counters are gone (not stored); outcomes are the five in the schema.
+
+### Wave F. Run a salon
+
+**F1. Salon profile and onboarding** (`GET /salons/my-salon`, `PUT /salons/{id}`) -> `GET /me/salon`, `PUT /salons/{id}`.
+**F2. Team and roles** (`/salons/{id}/hairdressers`, `.../role`, `.../approve`, `DELETE ...`, `/roles`, `POST /employees`).
+Schema: `salon_members`, `staff_roles`. Notes: role names are the four in `staff_roles`; permissions
+live in code, not in a table.
+**F3. Invitations** (`/invitations/...`): `salon_invitations`; only pending ones exist; expiry applies.
+**F4. Salon services** (`/salons/{id}/services`, `.../services/{id}/hairdressers`, pricing, `/catalog`):
+`salon_services`, `salon_service_hairdressers`.
+**F5. Salon hours, time off, availability** (`/opening-hours`, `/schedule`, `/time-off`, approve/reject):
+`calendar_*`, `time_off`.
+**F6. Salon reservations and dashboard** (`/salons/{id}/reservations`, `/dashboard/summary`,
+`/analytics/revenue`, `/analytics/hairdressers/performance`): computed on read; no commission.
+**F7. Reviews management** (`/reviews/manage`, `/reviews/{id}/reply`): `review_replies`.
+**F8. Audit** (`/audit/role-changes` -> `GET /salons/{id}/audit`): reads `audit_log`.
+
+### Wave G. Pay for the app
+
+**G-1. Plans and limits** (`/subscriptions/plans`, `/plan-limits`): `plans`, `plan_limits`.
+**G-2. My subscription** (`my-subscription`, `history`, `invoices`, `cancel`, `create-portal-session`):
+`subscriptions`, `billing_customers`; Stripe is the source for invoices.
+**G-3. Subscribe** (`create-payment-intent`, `payment-status/{id}`): replaced by a Stripe-hosted
+checkout or setup flow; webhooks are idempotent. Decide at the start of this wave.
+**G-4. Promo codes** (`POST /promo-codes/validate`): `promo_codes`, `promo_code_redemptions`.
+
+### Wave H. Shop
+
+**H1. Products** (`/products`, `/products/my-products`, categories, images, archive/restore):
+`products`, `product_categories`, `product_images`. **H2. Orders** (`/products/orders/...`): `orders`,
+`order_items`; no online payment, pickup or delivery only. **H3. Favourites and reviews**:
+`product_favorites`, `product_reviews`.
+
+### Wave I. Later
+
+**I1. Calls (LiveKit)**, **I2. Admin panel API** (users, salons, products, announcements, settings,
+audit), **I3. Compliance and data erasure** (needs its own schema design first).
+
+## 6. Things in the app that have no new contract
+
+The new schema removed these on purpose, so they get no endpoint. The app's screens for them stay
+dead until the app's owner removes them:
+
+- Check-in and check-out of a reservation.
+- Commission structure, earnings, payouts and hairdresser performance by commission (parked).
+- Shift templates, rosters and bulk schedules (replaced by weekly hours, days off and special hours).
+- Payment status of a booking (no payments).
+
+## 7. Schema questions to settle before their contract
+
+These are the only places where the app needs something the schema does not have. None is built
+until you decide (schema changes need your yes).
+
+1. **Favourite hairdressers** (B7): add a `hairdresser_favorites` table, or drop the feature.
+2. **Salon client notes and tags** (`/salons/{id}/clients/...`, F-side CRM): add a small `salon_client_notes`
+   table, or drop the feature.
+3. **Service categories** (`/salons/{id}/service-categories`, `/service-submissions`, modification
+   requests): the schema has none. Drop, or add categories and a submission/approval table.
+4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
+5. **What `salon_created` hairdressers mean in the app** (still open).
+6. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+
+## 8. Status
+
+Tick when merged and handed over. Phase 0 first.
+
+| Wave | Contract | Status |
+|---|---|---|
+| 0 | Foundations (section 3) | [ ] |
+| A | A1 to A9 | [ ] |
+| B | B1 to B8 | [ ] |
+| C | C1 to C8 | [ ] |
+| D | D1 to D5 | [ ] |
+| E | E1 to E3 | [ ] |
+| F | F1 to F8 | [ ] |
+| G | G-1 to G-4 | [ ] |
+| H | H1 to H3 | [ ] |
+| I | I1 to I3 | [ ] |
+
+## 9. Cutover
+
+Not decided. The old backend keeps serving the old app until the app's owner switches a contract (or
+the whole app) to `/api/v2`. The one-time data import (`import/`, parked) runs once, at the end, on a
+fresh database, after a final dry run on the real production data.

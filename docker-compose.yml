@@ -1,0 +1,21 @@
+# Local development services. The API itself runs on the host (pnpm dev).
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: braidsbook
+    ports:
+      - '5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d braidsbook']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Calls (module 9) will add a self-hosted LiveKit server here.
+
+volumes:
+  db-data:
