@@ -5,6 +5,8 @@ export const ERROR_CODES = {
   'common.not_found': { status: 404 },
   'common.validation_failed': { status: 422 },
   'auth.email_taken': { status: 409 },
+  'auth.email_already_verified': { status: 409 },
+  'auth.verification_code_invalid': { status: 422 },
   'auth.invalid_social_token': { status: 401 },
   'auth.social_provider_unsupported': { status: 422 },
   'auth.social_email_unverified': { status: 422 },

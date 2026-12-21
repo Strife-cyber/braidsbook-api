@@ -22,6 +22,7 @@ import {
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { PlaceService } from '../geography/place.service.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import type {
   RegisterClient,
   RegisterHairdresser,
@@ -56,6 +57,7 @@ export class RegistrationService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly places: PlaceService,
+    private readonly verification: EmailVerificationService,
   ) {}
 
   registerClient(
@@ -130,6 +132,7 @@ export class RegistrationService {
       if (isUniqueViolation(error)) throw new AppError('auth.email_taken');
       throw error;
     }
+    if (!social) await this.verification.sendCode(userId);
     const session = await this.sessions.start({
       userId,
       role: role satisfies RoleName,

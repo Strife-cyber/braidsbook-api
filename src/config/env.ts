@@ -8,11 +8,26 @@ const schema = z
     JWT_SECRET: z.string().min(32),
     // Path to the Firebase service-account JSON; needed for social sign-in and push.
     FIREBASE_SERVICE_ACCOUNT_PATH: z.string().min(1).optional(),
+    // SMTP (IONOS). Without SMTP_HOST, mails are printed to the console outside production.
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(465),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    MAIL_FROM: z.string().min(3).optional(),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.FIREBASE_SERVICE_ACCOUNT_PATH, {
     path: ['FIREBASE_SERVICE_ACCOUNT_PATH'],
     message: 'Required in production',
-  });
+  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD && env.MAIL_FROM),
+    {
+      path: ['SMTP_HOST'],
+      message: 'SMTP_HOST, SMTP_USER, SMTP_PASSWORD and MAIL_FROM are required in production',
+    },
+  );
 
 export type Env = z.infer<typeof schema>;
 
