@@ -16,6 +16,7 @@ import {
   referralCodes,
   referrals,
   salons,
+  socialLogins,
   userProfiles,
   users,
 } from '../db/schema/index.js';
@@ -34,7 +35,10 @@ const ROLE_IDS: Record<'client' | 'hairdresser' | 'salon_owner', number> = {
   salon_owner: 3,
 };
 
-type Person = RegisterClient | RegisterHairdresser | RegisterSalonOwner;
+// A social account has no password: the provider already proved the email.
+export type SocialIdentity = { provider: 'google' | 'apple' | 'facebook'; providerUserId: string };
+type WithAccount<T> = Omit<T, 'password'> & { password?: string };
+type Person = WithAccount<RegisterClient | RegisterHairdresser | RegisterSalonOwner>;
 type RegistrationRole = keyof typeof ROLE_IDS;
 type WeeklyHour = RegisterHairdresser['weeklyHours'][number];
 
@@ -54,15 +58,21 @@ export class RegistrationService {
     private readonly places: PlaceService,
   ) {}
 
-  registerClient(input: RegisterClient): Promise<RegistrationResponse> {
-    return this.register('client', input, async (tx, userId) => {
+  registerClient(
+    input: WithAccount<RegisterClient>,
+    social?: SocialIdentity,
+  ): Promise<RegistrationResponse> {
+    return this.register('client', input, social, async (tx, userId) => {
       await this.createReferralCode(tx, userId);
       if (input.referralCode) await this.linkSponsor(tx, userId, input.referralCode);
     });
   }
 
-  registerHairdresser(input: RegisterHairdresser): Promise<RegistrationResponse> {
-    return this.register('hairdresser', input, async (tx, userId) => {
+  registerHairdresser(
+    input: WithAccount<RegisterHairdresser>,
+    social?: SocialIdentity,
+  ): Promise<RegistrationResponse> {
+    return this.register('hairdresser', input, social, async (tx, userId) => {
       const placeId = await this.places.findOrCreate(tx, input.place);
       const { currencyCode } = await this.places.requireCountry(tx, input.place.countryCode);
       const prices = [input.travelFee, ...input.services.map((service) => service.price)];
@@ -82,8 +92,11 @@ export class RegistrationService {
     });
   }
 
-  registerSalonOwner(input: RegisterSalonOwner): Promise<RegistrationResponse> {
-    return this.register('salon_owner', input, async (tx, userId) => {
+  registerSalonOwner(
+    input: WithAccount<RegisterSalonOwner>,
+    social?: SocialIdentity,
+  ): Promise<RegistrationResponse> {
+    return this.register('salon_owner', input, social, async (tx, userId) => {
       const { salon } = input;
       const placeId = await this.places.findOrCreate(tx, salon.place);
       const calendarId = await this.createCalendar(tx, salon.openingHours);
@@ -103,13 +116,14 @@ export class RegistrationService {
   private async register(
     role: RegistrationRole,
     input: Person,
+    social: SocialIdentity | undefined,
     createRoleRows: (tx: Tx, userId: string) => Promise<void>,
   ): Promise<RegistrationResponse> {
-    const passwordHash = await this.passwords.hash(input.password);
+    const passwordHash = input.password ? await this.passwords.hash(input.password) : null;
     const userId = uuidv7();
     try {
       await this.db.transaction(async (tx) => {
-        await this.createUser(tx, userId, role, input, passwordHash);
+        await this.createUser(tx, userId, role, input, passwordHash, social);
         await createRoleRows(tx, userId);
       });
     } catch (error) {
@@ -131,7 +145,7 @@ export class RegistrationService {
         countryCode: input.countryCode,
         language: input.language,
         role,
-        emailVerified: false,
+        emailVerified: social !== undefined,
       },
       ...session,
     };
@@ -142,7 +156,8 @@ export class RegistrationService {
     userId: string,
     role: RegistrationRole,
     input: Person,
-    passwordHash: string,
+    passwordHash: string | null,
+    social: SocialIdentity | undefined,
   ): Promise<void> {
     await this.places.requireCountry(tx, input.countryCode);
     const [sameEmail] = await tx
@@ -156,7 +171,9 @@ export class RegistrationService {
       email: input.email,
       roleId: ROLE_IDS[role],
       passwordHash,
+      emailVerified: social !== undefined,
     });
+    if (social) await tx.insert(socialLogins).values({ ...social, userId });
     await tx.insert(userProfiles).values({
       userId,
       firstName: input.firstName,

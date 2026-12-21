@@ -15,6 +15,16 @@ export const en = {
   'problem.auth.account_suspended.detail': 'Your account is suspended for now.',
   'problem.auth.account_blocked.title': 'Account blocked',
   'problem.auth.account_blocked.detail': 'Your account is blocked. Contact support.',
+  'problem.auth.invalid_social_token.title': 'Social sign-in failed',
+  'problem.auth.invalid_social_token.detail': 'The provider token is invalid or expired.',
+  'problem.auth.social_provider_unsupported.title': 'Provider not supported',
+  'problem.auth.social_provider_unsupported.detail': 'Only Google and Apple are supported.',
+  'problem.auth.social_email_unverified.title': 'Email not verified',
+  'problem.auth.social_email_unverified.detail':
+    'The provider has not confirmed your email address.',
+  'problem.auth.social_signup_required.title': 'Sign-up required',
+  'problem.auth.social_signup_required.detail':
+    'No account is linked to this profile. Complete your registration.',
   'problem.auth.email_taken.title': 'Email already in use',
   'problem.auth.email_taken.detail': 'An account already exists with this email address.',
   'problem.registration.country_unsupported.title': 'Country not available',

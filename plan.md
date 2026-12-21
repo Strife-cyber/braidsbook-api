@@ -103,9 +103,21 @@ Paths below are the *new* ones. "Old" lists the old routes the app calls. "Schem
 **A4. Sign in** (built): `POST /api/v2/auth/login` with `{ email, password }`, replies `200` with the same `{ user, accessToken, refreshToken, expiresIn }` as registration. **Phone sign-in is dropped** (decided 2026-12-21): the old `phone` field no longer works, and the phone number is no longer unique. Failures per email are limited on top of the per-IP limit. Codes: `auth.invalid_credentials`, `auth.account_suspended`, `auth.account_blocked` (checked only after a correct password). Schema: `users`, `login_sessions`. Notes: wrong
 password and unknown email return the same problem code; locked or blocked users get their own codes.
 
-**A5. Social sign in** (`POST /auth/social`): the app sends the Firebase ID token; the API verifies it
-(Firebase Admin), links or creates `social_logins`. Notes: provider names are `google`, `apple`,
-`facebook`.
+**A5. Social sign in** (built, Google and Apple): the app signs in with Firebase and sends the Firebase ID
+token (as before). `POST /api/v2/auth/social` with `{ idToken }` returns `200` with the login body when the
+provider is already linked, or links it to the account with the same verified email. When no account
+exists it returns `404 auth.social_signup_required` and the app finishes sign-up with
+`POST /auth/social/register/client`, `/hairdresser` or `/salon-owner`: the same body as A1 to A3 without
+`email` and `password`, plus `idToken`. The email comes from the token, never from the body, and the
+account starts with `emailVerified: true` and no password.
+- **Differences from the old `POST /auth/social`:** no more `user_type` guess that created an empty
+  account (the old flow made users with no phone, country or address); the sign-up is explicit and
+  complete, so the old `PUT /users/hairdressers/setup` follow-up disappears. The provider token must have
+  a verified email (`auth.social_email_unverified`). Only Google and Apple are accepted
+  (`auth.social_provider_unsupported`); Facebook is in the schema enum but not offered. Invalid token:
+  `auth.invalid_social_token` (401).
+- **Config:** `FIREBASE_SERVICE_ACCOUNT_PATH` (required in production). The key file stays in
+  `secrets/`, which is git-ignored.
 
 **A6. Refresh and sign out** (built): `POST /api/v2/auth/refresh` with `{ refreshToken }` returns `200` with the
 same body as login; the old token stops working. A blocked or suspended user is refused and the session
@@ -364,7 +376,7 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | A1 to A4 and A6 built; A5, A7 to A9 [ ] |
+| A | A1 to A9 | A1 to A6 built; A7 to A9 [ ] |
 | B | B1 to B8 | [ ] |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |

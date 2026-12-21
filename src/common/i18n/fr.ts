@@ -13,6 +13,16 @@ export const fr = {
   'problem.auth.account_suspended.detail': 'Votre compte est suspendu pour le moment.',
   'problem.auth.account_blocked.title': 'Compte bloqué',
   'problem.auth.account_blocked.detail': 'Votre compte est bloqué. Contactez le support.',
+  'problem.auth.invalid_social_token.title': 'Connexion sociale impossible',
+  'problem.auth.invalid_social_token.detail': 'Le jeton du fournisseur est invalide ou expiré.',
+  'problem.auth.social_provider_unsupported.title': 'Fournisseur non pris en charge',
+  'problem.auth.social_provider_unsupported.detail': 'Seuls Google et Apple sont pris en charge.',
+  'problem.auth.social_email_unverified.title': 'E-mail non vérifié',
+  'problem.auth.social_email_unverified.detail':
+    'Le fournisseur n’a pas confirmé votre adresse e-mail.',
+  'problem.auth.social_signup_required.title': 'Inscription requise',
+  'problem.auth.social_signup_required.detail':
+    'Aucun compte n’est lié à ce profil. Terminez votre inscription.',
   'problem.auth.email_taken.title': 'Adresse déjà utilisée',
   'problem.auth.email_taken.detail': 'Un compte existe déjà avec cette adresse e-mail.',
   'problem.registration.country_unsupported.title': 'Pays non disponible',
