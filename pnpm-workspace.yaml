@@ -1,0 +1,9 @@
+allowBuilds:
+  '@firebase/util': false
+  '@scarf/scarf': false
+  '@swc/core': false
+  argon2: false
+  cpu-features: false
+  esbuild: false
+  protobufjs: false
+  ssh2: false
