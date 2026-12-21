@@ -25,6 +25,10 @@ export const en = {
   'problem.auth.social_signup_required.title': 'Sign-up required',
   'problem.auth.social_signup_required.detail':
     'No account is linked to this profile. Complete your registration.',
+  'problem.auth.email_already_verified.title': 'Email already verified',
+  'problem.auth.email_already_verified.detail': 'Your email address is already verified.',
+  'problem.auth.verification_code_invalid.title': 'Invalid code',
+  'problem.auth.verification_code_invalid.detail': 'The code is incorrect or has expired.',
   'problem.auth.email_taken.title': 'Email already in use',
   'problem.auth.email_taken.detail': 'An account already exists with this email address.',
   'problem.registration.country_unsupported.title': 'Country not available',

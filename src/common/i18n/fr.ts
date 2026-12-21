@@ -23,6 +23,10 @@ export const fr = {
   'problem.auth.social_signup_required.title': 'Inscription requise',
   'problem.auth.social_signup_required.detail':
     'Aucun compte n’est lié à ce profil. Terminez votre inscription.',
+  'problem.auth.email_already_verified.title': 'E-mail déjà confirmé',
+  'problem.auth.email_already_verified.detail': 'Votre adresse e-mail est déjà confirmée.',
+  'problem.auth.verification_code_invalid.title': 'Code invalide',
+  'problem.auth.verification_code_invalid.detail': 'Le code est incorrect ou expiré.',
   'problem.auth.email_taken.title': 'Adresse déjà utilisée',
   'problem.auth.email_taken.detail': 'Un compte existe déjà avec cette adresse e-mail.',
   'problem.registration.country_unsupported.title': 'Pays non disponible',

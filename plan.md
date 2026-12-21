@@ -59,7 +59,8 @@ Nothing here is an endpoint, but every contract needs it. Each item is its own s
 - [ ] Dockerfile for the API, `docker-compose` for a VPS (API, Postgres/PostGIS, reverse proxy), health checks.
 - [ ] CI: add the build, the openapi diff and the Dart client generation check.
 - [ ] Seed script for development data (not the import: a tiny fixed set for tests and demos).
-- [ ] Decide email provider (Resend or Postmark), S3 bucket layout, Firebase project and App Check handling.
+- [x] Email provider: **IONOS SMTP** through `nodemailer` (decided 2026-12-21, as in the old backend). Mails go through a `Mailer` interface, so the provider can change later. Without `SMTP_HOST` outside production mails are printed to the console. Known limits: IONOS caps about 500 mails an hour, and sending is inline (a failure is logged, not retried) until pg-boss jobs exist.
+- [ ] Still to decide: S3 bucket layout, Firebase App Check handling.
 
 ## 4. Order of work (by app flow)
 
@@ -128,12 +129,19 @@ token is simply refused. Instead, every session of a user is revoked on password
 change (`RefreshTokenService.revokeAll`, to be called from A8). Known, accepted gap: a stolen token
 refreshed before its owner keeps working until that reset.
 
-**A7. Email verification** (`GET /auth/email-verification/request` -> `POST /auth/email-verification/request`,
-`POST /auth/email-verification/verify`, `GET /auth/verification-status` -> `GET /auth/me/verification`):
-the request is a POST because it sends an email. Codes expire and are rate limited.
+**A7. Email verification** (built): `GET /auth/verification-status` becomes `GET /api/v2/auth/me/verification`
+(`{ emailVerified }`). `GET /auth/email-verification/request` becomes `POST` (it sends an email, `204`).
+`POST /auth/email-verification/verify` takes `{ code }` (6 digits, the old flow used a longer token) and
+returns `204`. Registration now sends the code itself (not for social accounts, which start verified).
+Errors: `auth.verification_code_invalid` (wrong, expired or burnt code), `auth.email_already_verified`.
+A code lives 30 minutes, five wrong attempts burn it, a new request replaces the old code, and the
+limits come from the `verification_code` rate-limit policy.
 
-**A8. Password reset** (`POST /users/reset-password-request` -> `POST /auth/password-reset/request`,
-plus `POST /auth/password-reset/confirm`, which the old backend does through a web page).
+**A8. Password reset** (built): `POST /api/v2/auth/password-reset/request` with `{ email }` always answers
+`204`, whether or not the account exists. `POST /auth/password-reset/confirm` with `{ email, code,
+newPassword }` returns `204`. The old backend sent a link to a web page; the app now enters the 6-digit
+code (15 minutes, same five-attempt rule). A reset **signs the user out everywhere** (`revokeAll`).
+Also works for a social account: it gains a password.
 
 **A9. Delete the account** (`POST /auth/delete-account` -> `DELETE /users/me`). Notes: waits for the
 compliance contract (I3) for the full erasure rules; until then it blocks sign-in and keeps the data.
@@ -376,7 +384,7 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | A1 to A6 built; A7 to A9 [ ] |
+| A | A1 to A9 | A1 to A8 built; A9 [ ] |
 | B | B1 to B8 | [ ] |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
