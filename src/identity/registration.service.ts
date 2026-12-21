@@ -150,11 +150,6 @@ export class RegistrationService {
       .from(users)
       .where(eq(users.email, input.email));
     if (sameEmail) throw new AppError('auth.email_taken');
-    const [samePhone] = await tx
-      .select({ userId: userProfiles.userId })
-      .from(userProfiles)
-      .where(eq(userProfiles.phone, input.phone));
-    if (samePhone) throw new AppError('auth.phone_taken');
 
     await tx.insert(users).values({
       id: userId,
