@@ -107,8 +107,14 @@ password and unknown email return the same problem code; locked or blocked users
 (Firebase Admin), links or creates `social_logins`. Notes: provider names are `google`, `apple`,
 `facebook`.
 
-**A6. Refresh and sign out** (`POST /auth/refresh`, `POST /auth/logout`): rotating refresh tokens;
-reuse of an old refresh token revokes the whole session.
+**A6. Refresh and sign out** (built): `POST /api/v2/auth/refresh` with `{ refreshToken }` returns `200` with the
+same body as login; the old token stops working. A blocked or suspended user is refused and the session
+removed. `POST /auth/logout` with `{ refreshToken }` and the access token returns `204`, is idempotent and
+only ends the caller's own session. The old logout also took a `deviceToken`; unregistering a device
+moves to `DELETE /me/devices/{id}` (E2). **Decision (2026-12-21): no reuse detection.** A rotated-out
+token is simply refused. Instead, every session of a user is revoked on password reset and password
+change (`RefreshTokenService.revokeAll`, to be called from A8). Known, accepted gap: a stolen token
+refreshed before its owner keeps working until that reset.
 
 **A7. Email verification** (`GET /auth/email-verification/request` -> `POST /auth/email-verification/request`,
 `POST /auth/email-verification/verify`, `GET /auth/verification-status` -> `GET /auth/me/verification`):
@@ -349,8 +355,7 @@ until you decide (schema changes need your yes).
    requests): the schema has none. Drop, or add categories and a submission/approval table.
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
-6. **Refresh token reuse (A6):** `login_sessions` has no token-family column, so a rotated-out token is simply unknown and the session cannot be revoked on reuse. Add a column (or a table of used hashes) before A6, or accept rotation without reuse detection.
-7. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+6. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
 
 ## 8. Status
 
@@ -359,7 +364,7 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | A1 to A4 built; A5 to A9 [ ] |
+| A | A1 to A9 | A1 to A4 and A6 built; A5, A7 to A9 [ ] |
 | B | B1 to B8 | [ ] |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
