@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
+import { ProblemFilter } from './common/errors/problem-filter.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 
@@ -8,6 +9,7 @@ import { HealthController } from './health/health.controller.js';
   imports: [DbModule],
   controllers: [HealthController],
   providers: [
+    { provide: APP_FILTER, useClass: ProblemFilter },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },
   ],

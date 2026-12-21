@@ -4,7 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module.js';
 
-export const API_PREFIX = 'v1';
+export const API_PREFIX = 'api/v2';
 
 export async function createApp(logger: boolean | undefined = undefined) {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {

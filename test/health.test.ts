@@ -15,8 +15,8 @@ afterAll(async () => {
   await app.close();
 });
 
-test('GET /v1/health reports the API and the database are up', async () => {
-  const res = await app.inject({ method: 'GET', url: '/v1/health' });
+test('GET /api/v2/health reports the API and the database are up', async () => {
+  const res = await app.inject({ method: 'GET', url: '/api/v2/health' });
   expect(res.statusCode).toBe(200);
   expect(res.json()).toEqual({ status: 'ok', database: 'up' });
 });
