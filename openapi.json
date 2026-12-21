@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "paths": {
-    "/v1/health": {
+    "/api/v2/health": {
       "get": {
         "operationId": "HealthController_check",
         "parameters": [],

@@ -9,8 +9,7 @@ Drizzle ORM, zod contracts and generated OpenAPI.
 - How to contribute: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Reporting a security problem: [`SECURITY.md`](SECURITY.md)
 
-The API lives at `/api/v2`. The scaffold still answers on `/v1`; moving it is the first task in
-`plan.md` (phase 0). The Flutter app is a separate repository and is never changed from here.
+The API lives at `/api/v2`. The Flutter app is a separate repository and is never changed from here.
 
 ## Requirements
 
