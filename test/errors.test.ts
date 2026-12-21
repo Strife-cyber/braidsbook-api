@@ -1,48 +1,72 @@
 import 'reflect-metadata';
-import { Body, Controller, Get, Module, Post } from '@nestjs/common';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Module,
+  Param,
+  Post,
+} from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
-import { createZodDto, ZodValidationPipe } from 'nestjs-zod';
+import { createZodDto } from 'nestjs-zod';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { z } from 'zod';
+import { API_PREFIX } from '../src/app.js';
+import { AppModule } from '../src/app.module.js';
 import { AppError } from '../src/common/errors/app-error.js';
-import { ProblemFilter } from '../src/common/errors/problem-filter.js';
+import { ERROR_CODES } from '../src/common/errors/error-codes.js';
 
-class BodyDto extends createZodDto(z.object({ email: z.string().email() })) {}
+class ValidationDto extends createZodDto(
+  z.object({
+    name: z.string().min(2),
+    owner: z.object({ email: z.email() }),
+  }),
+) {}
 
-@Controller('t')
-class TestController {
-  @Get('missing')
-  missing(): never {
-    throw new AppError('common.notFound');
+@Controller('problem-test')
+class ProblemTestController {
+  @Get('app-error')
+  appError(): never {
+    throw new AppError('reservation.overlap');
   }
 
-  @Get('boom')
-  boom(): never {
-    throw new Error('secret detail');
+  @Get('forbidden')
+  forbidden(): never {
+    throw new HttpException('hidden reason', HttpStatus.FORBIDDEN);
   }
 
-  @Post('body')
-  body(@Body() _body: BodyDto): void {}
+  @Get('plain-error')
+  plainError(): never {
+    throw new Error('secret internal detail');
+  }
+
+  @Get('http/:status')
+  httpStatus(@Param('status') status: string): never {
+    throw new HttpException('hidden reason', Number.parseInt(status, 10));
+  }
+
+  @Post('validation')
+  validation(@Body() body: ValidationDto) {
+    return { name: body.name };
+  }
 }
 
 @Module({
-  controllers: [TestController],
-  providers: [
-    { provide: APP_FILTER, useClass: ProblemFilter },
-    { provide: APP_PIPE, useClass: ZodValidationPipe },
-  ],
+  imports: [AppModule],
+  controllers: [ProblemTestController],
 })
-class TestModule {}
+class ProblemTestModule {}
 
 let app: NestFastifyApplication;
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [TestModule] }).compile();
-  app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+  app = await NestFactory.create<NestFastifyApplication>(ProblemTestModule, new FastifyAdapter(), {
     logger: false,
   });
+  app.setGlobalPrefix(API_PREFIX);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 });
@@ -51,37 +75,135 @@ afterAll(async () => {
   await app.close();
 });
 
-test('an AppError renders as problem+json in the default language (fr)', async () => {
-  const res = await app.inject({ method: 'GET', url: '/t/missing' });
-  expect(res.statusCode).toBe(404);
-  expect(res.headers['content-type']).toContain('application/problem+json');
-  expect(res.json()).toMatchObject({
-    code: 'common.notFound',
-    status: 404,
-    title: 'Ressource introuvable.',
+test('error codes carry their HTTP statuses', () => {
+  expect(ERROR_CODES).toEqual({
+    'auth.invalid_credentials': { status: 401 },
+    'auth.forbidden': { status: 403 },
+    'common.not_found': { status: 404 },
+    'common.validation_failed': { status: 422 },
+    'reservation.overlap': { status: 409 },
+    'common.too_many_requests': { status: 429 },
+    'common.internal': { status: 500 },
   });
 });
 
-test('Accept-Language selects english', async () => {
+test('AppError exposes its machine status and interpolation params', () => {
+  const error = new AppError('reservation.overlap', { startsAt: '2027-01-10T10:00:00Z' });
+  expect(error.status).toBe(409);
+  expect(error.message).toBe('reservation.overlap');
+  expect(error.params).toEqual({ startsAt: '2027-01-10T10:00:00Z' });
+});
+
+test('an AppError renders a complete English problem+json body', async () => {
   const res = await app.inject({
     method: 'GET',
-    url: '/t/missing',
-    headers: { 'accept-language': 'en-CA,en;q=0.9' },
+    url: '/api/v2/problem-test/app-error',
+    headers: { 'accept-language': 'en-CA,en;q=0.8' },
   });
-  expect(res.json().title).toBe('Resource not found.');
+
+  expect(res.statusCode).toBe(409);
+  expect(res.headers['content-type']).toContain('application/problem+json');
+  expect(res.json()).toEqual({
+    type: 'urn:braidsbook:problem:reservation.overlap',
+    title: 'Time slot unavailable',
+    status: 409,
+    detail: 'This time slot overlaps an existing reservation.',
+    code: 'reservation.overlap',
+    instance: '/api/v2/problem-test/app-error',
+    requestId: expect.any(String),
+  });
 });
 
-test('validation errors list each field', async () => {
-  const res = await app.inject({ method: 'POST', url: '/t/body', payload: { email: 'nope' } });
-  expect(res.statusCode).toBe(400);
+test('the same problem is translated into French by default', async () => {
+  const res = await app.inject({ method: 'GET', url: '/api/v2/problem-test/app-error' });
+  expect(res.json().title).toBe('Créneau indisponible');
+  expect(res.json().detail).toBe('Ce créneau chevauche une réservation existante.');
+});
+
+test('zod validation renders one localized entry per issue with dotted fields', async () => {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/v2/problem-test/validation',
+    headers: { 'accept-language': 'en', 'content-type': 'application/json' },
+    payload: { name: 'x', owner: { email: 'not-an-email' } },
+  });
+
+  expect(res.statusCode).toBe(422);
+  expect(res.headers['content-type']).toContain('application/problem+json');
   const body = res.json();
-  expect(body.code).toBe('validation.failed');
-  expect(body.errors[0]).toMatchObject({ field: 'email' });
+  expect(body.code).toBe('common.validation_failed');
+  expect(body.title).toBe('Validation failed');
+  expect(body.errors).toEqual([
+    { field: 'name', code: 'too_small', message: 'The field name is invalid.' },
+    {
+      field: 'owner.email',
+      code: 'invalid_format',
+      message: 'The field owner.email is invalid.',
+    },
+  ]);
 });
 
-test('unexpected errors do not leak details', async () => {
-  const res = await app.inject({ method: 'GET', url: '/t/boom' });
+test('zod validation field messages are translated into French', async () => {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/v2/problem-test/validation',
+    headers: { 'content-type': 'application/json' },
+    payload: { name: 'x', owner: { email: 'not-an-email' } },
+  });
+
+  expect(res.statusCode).toBe(422);
+  expect(res.json().errors[0].message).toBe('Le champ name est invalide.');
+});
+
+test('an HttpException uses its common problem code without leaking', async () => {
+  const res = await app.inject({
+    method: 'GET',
+    url: '/api/v2/problem-test/forbidden',
+    headers: { 'accept-language': 'en' },
+  });
+
+  expect(res.statusCode).toBe(403);
+  expect(res.json().code).toBe('auth.forbidden');
+  expect(res.json().detail).toBe('You are not allowed to perform this action.');
+  expect(res.body).not.toContain('hidden reason');
+});
+
+test('Nest HttpException statuses map to problem codes and others are generic', async () => {
+  const cases = [
+    [401, 'auth.invalid_credentials', 401],
+    [403, 'auth.forbidden', 403],
+    [404, 'common.not_found', 404],
+    [429, 'common.too_many_requests', 429],
+    [418, 'common.internal', 500],
+  ] as const;
+
+  for (const [thrownStatus, code, expectedStatus] of cases) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v2/problem-test/http/${thrownStatus}`,
+    });
+    expect(res.statusCode).toBe(expectedStatus);
+    expect(res.json().code).toBe(code);
+    expect(res.body).not.toContain('hidden reason');
+  }
+});
+
+test('a plain error is a generic 500 and never leaks internal details', async () => {
+  const res = await app.inject({
+    method: 'GET',
+    url: '/api/v2/problem-test/plain-error',
+    headers: { 'accept-language': 'en' },
+  });
+
   expect(res.statusCode).toBe(500);
-  expect(res.body).not.toContain('secret detail');
-  expect(res.json().code).toBe('common.internal');
+  expect(res.headers['content-type']).toContain('application/problem+json');
+  expect(res.json()).toMatchObject({
+    type: 'urn:braidsbook:problem:common.internal',
+    title: 'Internal error',
+    status: 500,
+    detail: 'An unexpected error occurred.',
+    code: 'common.internal',
+  });
+  expect(res.body).not.toContain('secret internal detail');
+  expect(res.body).not.toContain('Error:');
 });

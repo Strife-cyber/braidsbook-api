@@ -1,10 +1,11 @@
-export const ERROR_STATUS = {
-  'validation.failed': 400,
-  'auth.unauthenticated': 401,
-  'auth.forbidden': 403,
-  'common.notFound': 404,
-  'common.rateLimited': 429,
-  'common.internal': 500,
+export const ERROR_CODES = {
+  'auth.invalid_credentials': { status: 401 },
+  'auth.forbidden': { status: 403 },
+  'common.not_found': { status: 404 },
+  'common.validation_failed': { status: 422 },
+  'reservation.overlap': { status: 409 },
+  'common.too_many_requests': { status: 429 },
+  'common.internal': { status: 500 },
 } as const;
 
-export type ErrorCode = keyof typeof ERROR_STATUS;
+export type ErrorCode = keyof typeof ERROR_CODES;
