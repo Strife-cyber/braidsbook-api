@@ -4,3 +4,4 @@ dist
 coverage
 src/db/pulled
 *.tsbuildinfo
+secrets
