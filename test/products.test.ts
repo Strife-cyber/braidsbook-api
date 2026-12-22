@@ -157,6 +157,7 @@ test('the list is searched, filtered and sorted', async () => {
   expect((await t.get('products?sort=cheapest')).statusCode).toBe(422);
   const names = (await t.get('products/categories')).json();
   expect(names).toContainEqual({ id: TOOLS, name: 'Outils P' });
+  expect(names).toContainEqual({ id: 7, name: 'Autre' });
 });
 
 test('an owner sells in the name of the salon, while the salon is open', async () => {

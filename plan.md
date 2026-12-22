@@ -830,7 +830,8 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
   not deleted (`product.already_ordered`).
 - Not moved: the distance filter (salons only, unused by the app), `seller_type`, `isFavorited` (the list is public; the
   app has the favourites list) and `visitor-country`.
-- To do: enter the product categories. The table is empty, and nothing can be sold without one.
+- Migration 0008 enters seven categories (decided 2026-12-22), in French only: Shampoing, Après-shampoing, Soin,
+  Accessoires, Extensions, Outils, Autre. Products of the old four-category list need a match when they are imported.
 
 **H2. Orders** (`/products/orders/...`): `orders`, `order_items`; no online payment, pickup or delivery only.
 - Built 2026-12-22. `POST /products/orders`: `{ items: [{ productId, quantity }], fulfillment, deliveryPlace?, note? }`.
