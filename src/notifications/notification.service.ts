@@ -10,12 +10,14 @@ import { defineJob } from '../jobs/job.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { LiveEvents } from '../realtime/live-events.js';
 import { DeviceService } from './device.service.js';
+import { NotificationEmail } from './notification-email.service.js';
 import { NotificationReader } from './notification-reader.service.js';
 import type { NotificationKind } from './notification-text.js';
+import { stillMatters } from './still-matters.js';
 
 export const pushNotification = defineJob(
   'notification.push',
-  z.object({ notificationId: z.uuid() }),
+  z.object({ notificationId: z.uuid(), isNudge: z.boolean().optional() }),
 );
 
 const DAY_SECONDS = 86_400;
@@ -31,18 +33,21 @@ export class NotificationService implements OnModuleInit {
     private readonly reader: NotificationReader,
     private readonly devices: DeviceService,
     private readonly live: LiveEvents,
+    private readonly emails: NotificationEmail,
   ) {}
 
   onModuleInit(): void {
-    this.jobs.handle(pushNotification, ({ notificationId }) => this.push(notificationId));
+    this.jobs.handle(pushNotification, (job) => this.push(job.notificationId, job.isNudge));
   }
 
-  // Saved with the change it is about, and so is its push: never one without the other.
+  // Saved with the change it is about, and so are its push and its email: never one without the
+  // other. At the `nudges` times the same push comes again, if it is still needed.
   async tell(
     tx: Tx,
     people: string[],
     kind: NotificationKind,
     reservationId: string,
+    nudges: Date[] = [],
   ): Promise<void> {
     if (people.length === 0) return;
     const createdAt = this.clock.now();
@@ -56,24 +61,31 @@ export class NotificationService implements OnModuleInit {
     await tx.insert(notifications).values(rows);
     for (const { id } of rows) {
       await this.jobs.schedule(tx, pushNotification, { notificationId: id }, createdAt);
+      await this.emails.plan(tx, id, kind);
+      for (const at of nudges) {
+        const nudge = { notificationId: id, isNudge: true };
+        await this.jobs.schedule(tx, pushNotification, nudge, at);
+      }
     }
   }
 
-  // Read or outdated in the meantime: nothing to say any more.
-  private async push(notificationId: string): Promise<void> {
+  private async push(notificationId: string, isNudge = false): Promise<void> {
     const [row] = await this.db
       .select({ notification: notifications, language: userProfiles.language })
       .from(notifications)
       .innerJoin(userProfiles, eq(userProfiles.userId, notifications.userId))
       .where(eq(notifications.id, notificationId));
-    if (!row || row.notification.readAt) return;
-    const { userId, kind, reservationId, createdAt } = row.notification;
+    if (!row) return;
+    const { userId, kind, reservationId, createdAt, readAt } = row.notification;
+    // A request that was read still waits for its answer.
+    if (readAt && !(isNudge && kind === 'appointment_requested')) return;
     const ttlSeconds = TTL_SECONDS[kind] ?? DAY_SECONDS;
-    const age = this.clock.now().getTime() - createdAt.getTime();
-    if (age > ttlSeconds * 1000) return;
+    const now = this.clock.now();
+    if (now.getTime() - createdAt.getTime() > ttlSeconds * 1000) return;
+    if (!(await stillMatters(this.db, row.notification, now))) return;
     const [shown] = await this.reader.present([row.notification], row.language);
     if (!shown) return;
-    this.live.send([userId], 'notification:new', shown);
+    if (!isNudge) this.live.send([userId], 'notification:new', shown);
     await this.devices.push(userId, {
       title: shown.title,
       body: shown.body,

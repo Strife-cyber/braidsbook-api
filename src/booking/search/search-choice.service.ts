@@ -134,7 +134,7 @@ export class SearchChoiceService {
       placeId: isHomeVisit ? old.placeId : offer.placeId,
       status: 'accepted',
     });
-    await this.writer.planCompletion(tx, created.id, created.startsAt);
+    await this.writer.planAppointment(tx, created);
     await this.discounts.move(tx, old.id, created.id, offer.price + travelFee);
     await this.setOffer(tx, old.id, offer.hairdresserId, {
       status: 'chosen',

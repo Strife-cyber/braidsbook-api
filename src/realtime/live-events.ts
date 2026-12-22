@@ -9,6 +9,8 @@ export type LiveEventMap = {
   'chat:message-deleted': { conversationId: string; messageId: string };
   'chat:read': { conversationId: string; userId: string; lastReadAt: string };
   'notification:new': Notification;
+  // Ask the API again: offers came in, were withdrawn or the search ended.
+  'search:changed': { reservationId: string };
   'chat:typing': { conversationId: string; userId: string };
 };
 

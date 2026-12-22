@@ -61,7 +61,9 @@ test('booking, accepting and moving an appointment plan the right jobs', async (
   await t.call('POST', `reservations/${id}/reschedule-proposal`, hairdresser, move);
   await t.call('POST', `reservations/${id}/reschedule-proposal/accept`, client);
   expect(await planned(id)).toEqual([
+    ['reservation.remind', '2030-01-06T21:00:00.000Z'],
     ['reservation.expire', MONDAY_9],
+    ['reservation.remind', '2030-01-07T21:00:00.000Z'],
     ['reservation.complete', TUESDAY_9],
     ['reservation.expire', TUESDAY_9],
     ['reservation.complete', '2030-01-09T08:00:00.000Z'],

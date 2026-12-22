@@ -1,16 +1,23 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
-import { rescheduleProposals, reservationCancellations, reservations } from '../db/schema/index.js';
+import {
+  notifications,
+  rescheduleProposals,
+  reservationCancellations,
+  reservations,
+} from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
 import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PenaltyService } from './penalty.service.js';
-import { completeReservation, expireReservation } from './reservation-jobs.js';
+import { completeReservation, expireReservation, remindAppointment } from './reservation-jobs.js';
 import type { ReservationRow } from './reservation-writer.service.js';
+
+const HOUR_MS = 3_600_000;
 
 // What happens to a reservation when nobody acts.
 @Injectable()
@@ -28,6 +35,7 @@ export class ReservationLifecycle implements OnModuleInit {
   onModuleInit(): void {
     this.jobs.handle(expireReservation, ({ reservationId }) => this.expire(reservationId));
     this.jobs.handle(completeReservation, ({ reservationId }) => this.complete(reservationId));
+    this.jobs.handle(remindAppointment, (job) => this.remind(job.reservationId, job.startsAt));
   }
 
   // A request nobody answered is cancelled by the system, which is how the penalty rule finds it.
@@ -75,6 +83,30 @@ export class ReservationLifecycle implements OnModuleInit {
       await this.setStatus(tx, reservationId, 'completed');
       await this.points.afterCompletion(tx, reservation);
       await this.notifications.tell(tx, [reservation.clientId], 'service_ended', reservation.id);
+    });
+  }
+
+  private async remind(reservationId: string, startsAt: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const reservation = await this.lock(tx, reservationId);
+      const now = this.clock.now();
+      if (reservation?.status !== 'accepted' || reservation.startsAt <= now) return;
+      if (reservation.startsAt.toISOString() !== new Date(startsAt).toISOString()) return;
+      // The job may run twice.
+      const [reminded] = await tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.reservationId, reservationId),
+            eq(notifications.kind, 'appointment_reminder'),
+            gt(notifications.createdAt, new Date(now.getTime() - HOUR_MS)),
+          ),
+        )
+        .limit(1);
+      if (reminded) return;
+      const people = [reservation.clientId, reservation.hairdresserId];
+      await this.notifications.tell(tx, people, 'appointment_reminder', reservationId);
     });
   }
 
