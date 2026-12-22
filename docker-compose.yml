@@ -27,7 +27,28 @@ services:
       timeout: 3s
       retries: 20
 
+  # Pictures. The API and the app write on 9000 (S3); anyone reads on 9002.
+  files:
+    image: dxflrs/garage:v2.3.0
+    command: ['/garage', 'server', '--single-node', '--default-bucket']
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: GK000000000000000000000001
+      GARAGE_DEFAULT_SECRET_KEY: '0000000000000000000000000000000000000000000000000000000000000001'
+      GARAGE_DEFAULT_BUCKET: braidsbook
+    ports:
+      - '9000:3900'
+      - '9002:3902'
+    volumes:
+      - ./dev/garage.toml:/etc/garage.toml:ro
+      - files-data:/var/lib/garage
+    healthcheck:
+      test: ['CMD', '/garage', 'bucket', 'info', 'braidsbook']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   # Calls (module 9) will add a self-hosted LiveKit server here.
 
 volumes:
   db-data:
+  files-data:

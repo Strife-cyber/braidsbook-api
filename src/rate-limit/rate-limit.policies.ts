@@ -6,6 +6,7 @@ export const RATE_LIMIT_POLICIES = [
   'register',
   'password_reset',
   'verification_code',
+  'upload',
 ] as const;
 export type RateLimitPolicy = (typeof RATE_LIMIT_POLICIES)[number];
 
@@ -22,6 +23,7 @@ export const FALLBACK_LIMITS: Record<RateLimitPolicy, Limit> = {
   register: { limit: 5, windowSeconds: 600 },
   password_reset: { limit: 3, windowSeconds: 900 },
   verification_code: { limit: 5, windowSeconds: 900 },
+  upload: { limit: 60, windowSeconds: 600 },
 };
 
 export const settingKey = (policy: RateLimitPolicy) => `rate_limit.${policy}`;

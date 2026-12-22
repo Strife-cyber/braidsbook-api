@@ -9,11 +9,13 @@ import { isDbError, UNIQUE_VIOLATION } from '../db/errors.js';
 import {
   hairdresserServices,
   hairdressers,
+  hairstyleImages,
   hairstyles,
   reservations,
   salonServices,
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
+import { FileService } from '../files/file.service.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { AddServiceDto, ChangeServiceDto, MyServiceDto } from './my-service.contracts.js';
 import { WorkplaceService } from './workplace.service.js';
@@ -26,6 +28,7 @@ export class MyServiceService {
     private readonly catalogue: HairstyleService,
     private readonly workplaces: WorkplaceService,
     private readonly plans: PlanService,
+    private readonly files: FileService,
   ) {}
 
   // By name. The plan limits how many there can be, so there are no pages.
@@ -94,7 +97,11 @@ export class MyServiceService {
         .returning({ hairstyleId: hairdresserServices.hairstyleId });
       if (!service) throw new AppError('common.not_found');
       const one = { one: sql`1` };
-      await tx
+      const pictures = await tx
+        .select({ fileId: hairstyleImages.fileId })
+        .from(hairstyleImages)
+        .where(eq(hairstyleImages.hairstyleId, service.hairstyleId));
+      const deleted = await tx
         .delete(hairstyles)
         .where(
           and(
@@ -109,7 +116,14 @@ export class MyServiceService {
                 .where(eq(salonServices.hairstyleId, hairstyles.id)),
             ),
           ),
+        )
+        .returning({ id: hairstyles.id });
+      if (deleted.length > 0) {
+        await this.files.release(
+          tx,
+          pictures.map((picture) => picture.fileId),
         );
+      }
     });
   }
 
@@ -175,7 +189,7 @@ export class MyServiceService {
     );
   }
 
-  private async one(serviceId: string, currency: Currency): Promise<MyServiceDto> {
+  async one(serviceId: string, currency: Currency): Promise<MyServiceDto> {
     const [service] = await this.present(eq(hairdresserServices.id, serviceId), currency);
     if (!service) throw new AppError('common.not_found');
     return service;
@@ -197,7 +211,7 @@ export class MyServiceService {
       .innerJoin(hairstyles, eq(hairstyles.id, hairdresserServices.hairstyleId))
       .where(where)
       .orderBy(asc(hairstyles.name), asc(hairdresserServices.id));
-    const images = await this.catalogue.imagesOf(rows.map((row) => row.hairstyleId));
+    const images = await this.catalogue.picturesOf(rows.map((row) => row.hairstyleId));
     return rows.map((row) => ({
       ...row,
       price: { amount: row.price, currency },

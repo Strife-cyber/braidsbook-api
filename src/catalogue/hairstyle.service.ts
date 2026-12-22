@@ -43,18 +43,27 @@ export class HairstyleService {
 
   // Oldest picture first: file ids are UUIDv7, so they sort by creation time.
   async imagesOf(hairstyleIds: string[]): Promise<Map<string, string[]>> {
-    const images = new Map<string, string[]>();
+    const pictures = await this.picturesOf(hairstyleIds);
+    return new Map([...pictures].map(([id, list]) => [id, list.map(({ url }) => url)]));
+  }
+
+  async picturesOf(hairstyleIds: string[]): Promise<Map<string, { id: string; url: string }[]>> {
+    const images = new Map<string, { id: string; url: string }[]>();
     if (hairstyleIds.length === 0) return images;
     const rows = await this.db
-      .select({ hairstyleId: hairstyleImages.hairstyleId, storageKey: files.storageKey })
+      .select({
+        hairstyleId: hairstyleImages.hairstyleId,
+        id: files.id,
+        storageKey: files.storageKey,
+      })
       .from(hairstyleImages)
       .innerJoin(files, eq(files.id, hairstyleImages.fileId))
       .where(inArray(hairstyleImages.hairstyleId, hairstyleIds))
       .orderBy(asc(files.id));
     for (const row of rows) {
-      const urls = images.get(row.hairstyleId) ?? [];
-      urls.push(this.fileUrls.publicUrl(row.storageKey));
-      images.set(row.hairstyleId, urls);
+      const list = images.get(row.hairstyleId) ?? [];
+      list.push({ id: row.id, url: this.fileUrls.publicUrl(row.storageKey) });
+      images.set(row.hairstyleId, list);
     }
     return images;
   }

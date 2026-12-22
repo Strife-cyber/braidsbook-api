@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// The key of the local storage server (docker-compose.yml); it opens nothing else.
+const LOCAL_STORAGE_KEY = 'GK000000000000000000000001';
+const LOCAL_STORAGE_SECRET = '1'.padStart(64, '0');
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -19,12 +23,30 @@ const schema = z
     REDIS_KEY_PREFIX: z.string().min(1).default('braidsbook'),
     // False: this process saves jobs but runs none (tests, or a separate worker process).
     JOBS_WORKER: z.stringbool().default(true),
-    // Where public pictures are read from (S3 bucket or CDN); storage keys are appended to it.
-    FILES_PUBLIC_URL: z.url().default('http://localhost:9000/braidsbook'),
+    // Where public pictures are read from (bucket or CDN); storage keys are appended to it.
+    FILES_PUBLIC_URL: z.url().default('http://braidsbook.localhost:9002'),
+    // Any storage that speaks S3. Google: https://storage.googleapis.com, region auto, HMAC key.
+    STORAGE_ENDPOINT: z.url().default('http://localhost:9000'),
+    STORAGE_REGION: z.string().min(1).default('auto'),
+    STORAGE_BUCKET: z.string().min(1).default('braidsbook'),
+    STORAGE_ACCESS_KEY: z.string().min(1).default(LOCAL_STORAGE_KEY),
+    STORAGE_SECRET_KEY: z.string().min(1).default(LOCAL_STORAGE_SECRET),
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.FILES_PUBLIC_URL.startsWith('https://'), {
+    path: ['FILES_PUBLIC_URL'],
+    message: 'Required in production',
   })
   .refine(
-    (env) => env.NODE_ENV !== 'production' || !env.FILES_PUBLIC_URL.startsWith('http://localhost'),
-    { path: ['FILES_PUBLIC_URL'], message: 'Required in production' },
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      (env.STORAGE_ENDPOINT.startsWith('https://') &&
+        env.STORAGE_ACCESS_KEY !== LOCAL_STORAGE_KEY &&
+        env.STORAGE_SECRET_KEY !== LOCAL_STORAGE_SECRET),
+    {
+      path: ['STORAGE_ENDPOINT'],
+      message:
+        'STORAGE_ENDPOINT, STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY are required in production',
+    },
   )
   .refine(
     (env) => env.NODE_ENV !== 'production' || !env.REDIS_URL.startsWith('redis://localhost'),

@@ -8,6 +8,7 @@ import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { CommonModule } from './common/common.module.js';
 import { ProblemFilter } from './common/errors/problem.filter.js';
 import { DbModule } from './db/db.module.js';
+import { FilesModule } from './files/files.module.js';
 import { GeographyModule } from './geography/geography.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
@@ -30,6 +31,7 @@ import { ShopModule } from './shop/shop.module.js';
     JobsModule,
     AuthModule,
     RateLimitModule,
+    FilesModule,
     IdentityModule,
     GeographyModule,
     CatalogueModule,

@@ -7,10 +7,12 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
 import { AppError } from '../src/common/errors/app-error.js';
+import { removeUnusedFile } from '../src/files/file.service.js';
 import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
 } from '../src/firebase/social-token-verifier.js';
+import { JobService } from '../src/jobs/jobs.service.js';
 import { InMemoryMailer, Mailer } from '../src/mail/mailer.js';
 
 class FakeVerifier extends SocialTokenVerifier {
@@ -200,6 +202,7 @@ test('a hairdresser loses bio, photos and salon links on deletion', async () => 
   expect(
     await sql`SELECT 1 FROM hairdresser_photos WHERE hairdresser_id = ${hairdresser.id}`,
   ).toHaveLength(0);
+  await app.get(JobService).run(removeUnusedFile, { fileId });
   expect(await sql`SELECT 1 FROM files WHERE id = ${fileId}`).toHaveLength(0);
 });
 

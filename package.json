@@ -16,13 +16,15 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:up": "docker compose up -d --wait db redis",
+    "db:up": "docker compose up -d --wait db redis files && docker compose exec files /garage bucket website --allow braidsbook",
     "db:migrate": "drizzle-kit migrate",
     "openapi": "node --import @swc-node/register/esm-register src/openapi/generate.ts",
     "import:staging": "node --import @swc-node/register/esm-register import/run.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@fastify/static": "^11.0.0",
     "@nestjs/common": "^12.7.3",
     "@nestjs/core": "^12.7.3",

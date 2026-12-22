@@ -11,7 +11,6 @@ import {
   couponRedemptions,
   coupons,
   devices,
-  files,
   hairdresserFavorites,
   hairdresserPhotos,
   hairdressers,
@@ -33,6 +32,7 @@ import {
   verificationCodes,
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
+import { FileService } from '../files/file.service.js';
 import { Mailer } from '../mail/mailer.js';
 import { accountDeletedEmail } from '../mail/templates.js';
 import type { DeleteAccountDto, DeletionCheckDto } from './account-deletion.contracts.js';
@@ -47,6 +47,7 @@ export class AccountDeletionService {
     private readonly passwords: PasswordService,
     private readonly mailer: Mailer,
     private readonly clock: Clock,
+    private readonly files: FileService,
   ) {}
 
   // What still stands in the way of deleting this account.
@@ -185,7 +186,7 @@ export class AccountDeletionService {
     await tx.delete(salonMembers).where(eq(salonMembers.hairdresserId, userId));
     await tx.delete(salonInvitations).where(eq(salonInvitations.hairdresserId, userId));
     await tx.update(products).set({ status: 'archived' }).where(eq(products.sellerId, userId));
-    if (fileIds.length > 0) await tx.delete(files).where(inArray(files.id, fileIds));
+    await this.files.release(tx, fileIds);
 
     await tx.insert(auditLog).values({
       id: uuidv7(),
