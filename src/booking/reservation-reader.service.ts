@@ -56,6 +56,7 @@ const columns = {
   hairstyleName: hairstyles.name,
   salonId: salons.id,
   salonName: salons.name,
+  salonPhone: salons.phone,
   conversationId: conversations.id,
   proposedStartsAt: rescheduleProposals.proposedStartsAt,
   proposalReason: rescheduleProposals.reason,
@@ -70,6 +71,12 @@ const columns = {
 
 type Row = Awaited<ReturnType<ReservationReader['rows']>>[number];
 type PersonRow = Row['client'];
+
+// Before a yes, a number would let the client arrange things outside the app. In a salon it is the
+// number of the salon, never the employee's own.
+const SHARES_PHONE: Row['status'][] = ['accepted', 'rescheduling', 'completed'];
+const professionalPhone = (row: Row) =>
+  SHARES_PHONE.includes(row.status) ? (row.salonPhone ?? row.hairdresser.phone) : null;
 
 // Turns bookings into what the API answers. Callers check first who may see them.
 @Injectable()
@@ -134,7 +141,7 @@ export class ReservationReader {
         discount: money(row.discount),
         total: money(row.price + row.travelFee - row.discount),
         client: this.toPerson(row.client),
-        hairdresser: this.toPerson(row.hairdresser),
+        hairdresser: { ...this.toPerson(row.hairdresser), phone: professionalPhone(row) },
         salon: row.salonId && row.salonName ? { id: row.salonId, name: row.salonName } : null,
         conversationId: row.conversationId,
         proposal: row.proposedStartsAt

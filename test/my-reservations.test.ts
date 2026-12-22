@@ -99,6 +99,25 @@ test('one booking, with its review and cancellation', async () => {
   });
 });
 
+test('the hairdresser’s phone comes with the yes, and a salon gives its own', async () => {
+  const seen = async (id: string, who: Who) =>
+    (await t.call('GET', `reservations/${id}`, who)).json().hairdresser.phone;
+  const own = '+33600000000';
+  expect(await seen(late, as.client(people.ana))).toBeNull();
+  expect(await seen(early, as.client(people.ana))).toBe(own);
+  expect(await seen(atSalon, as.client(people.ben))).toBeNull();
+  const booking = { hairstyleId: braids, clientId: people.ben, hairdresserId: people.staff };
+  const [place] = await t.sql`SELECT place_id FROM salons WHERE id = ${salonId}`;
+  const id = await t.fixtures.booking({
+    ...booking,
+    salonId,
+    placeId: place?.place_id,
+    startsAt: '2029-03-03T10:00:00Z',
+  });
+  expect(await seen(id, as.client(people.ben))).toBe('+33100000000');
+  await t.sql`DELETE FROM reservations WHERE id = ${id}`;
+});
+
 test('someone else’s booking looks like one that does not exist', async () => {
   const status = async (id: string, who: Who) =>
     (await t.call('GET', `reservations/${id}`, who)).statusCode;
