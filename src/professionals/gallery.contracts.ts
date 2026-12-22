@@ -10,6 +10,7 @@ export const galleryItemSchema = z.object({
   uploadedAt: z.iso.datetime(),
 });
 
+export class GalleryItemDto extends createZodDto(galleryItemSchema) {}
 export class GalleryQueryDto extends createZodDto(paginationQuerySchema) {}
 export class GalleryPageDto extends createZodDto(pageSchema(galleryItemSchema)) {}
 export class HairdresserMediaParamsDto extends createZodDto(

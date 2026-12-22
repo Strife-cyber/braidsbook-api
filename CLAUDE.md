@@ -14,8 +14,8 @@ TURN), our own chat. No payments or deposits between client and hairdresser, eve
 for hairdresser/salon subscriptions.
 
 External services: Resend or Postmark for email (typed React Email templates), Firebase for push
-(FCM), sign-in token verification and App Check, S3 for files (presigned upload URLs, the app
-uploads directly). No SMS or WhatsApp. Observability: pino JSON logs, Sentry for errors,
+(FCM), sign-in token verification and App Check, Google Cloud Storage for files, through the S3
+protocol (presigned upload URLs, the app uploads directly). No SMS or WhatsApp. Observability: pino JSON logs, Sentry for errors,
 OpenTelemetry traces and metrics. Runs in Docker on a VPS with docker compose.
 
 ## Architecture

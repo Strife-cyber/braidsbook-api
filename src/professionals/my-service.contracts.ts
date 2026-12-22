@@ -27,11 +27,15 @@ export const myServiceSchema = offeredServiceSchema.extend({
   description: z.string(),
   type: z.enum(hairstyleType.enumValues),
   isOfficial: z.boolean(),
+  images: z.array(z.object({ id: z.uuid(), url: z.string() })),
 });
 
 export class AddServiceDto extends createZodDto(addServiceSchema) {}
 export class ChangeServiceDto extends createZodDto(
   z.object({ ...terms, hairstyle: ownHairstyleSchema.optional() }),
+) {}
+export class ServiceImagesDto extends createZodDto(
+  z.object({ fileIds: z.array(z.uuid()).max(5) }),
 ) {}
 export class MyServiceDto extends createZodDto(myServiceSchema) {}
 export class MyServiceListDto extends createZodDto(z.array(myServiceSchema)) {}

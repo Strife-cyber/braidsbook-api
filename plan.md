@@ -287,8 +287,7 @@ hairdresser themself or the salon's owner (`204`; `403 auth.forbidden` for anyon
 - Both galleries have the same item: `{ id, type: image | video, url, mimeType, uploadedAt }`. `fileUrl`
   and `image_url` become `url`; `createdDate` and `created_at` become `uploadedAt`.
 - Gone, not in the schema: `fileName`, `caption`, `uploaded_by`, `uploader_name`, `sort_order`.
-- Deleting removes the picture from the gallery only. The stored file and its `files` row stay, because an
-  imported file can also be an avatar or a hairstyle picture. **Left for D4:** cleaning up unused files.
+- Deleting removes the picture from the gallery, and erases the file unless something else uses it (D4).
 - Uploading is the S3 presigned flow (D4).
 
 **B5. Salons** (built): `GET /api/v2/salons`, `GET /salons/{salonId}` (was `/salons/{id}/public`) and
@@ -450,7 +449,7 @@ calls -> `GET/POST /me/services`, `PUT/DELETE /me/services/{id}`). Schema: `hair
 `hairstyles` (custom ones). Notes: price and duration are required (no more empty durations).
 - Built 2026-12-22. `POST` takes `{ price, durationMinutes }` with either `hairstyleId` (catalogue) or
   `hairstyle: { name, description?, type? }` (their own). `PUT` takes the same without `hairstyleId`; the name of a
-  catalogue hairstyle cannot change (before, it could). Pictures are added with D4, not in this call.
+  catalogue hairstyle cannot change (before, it could). Pictures have their own call (D4).
 - As before: salon staff cannot add services (`service.managed_by_salon`), no two services with one name
   (`service.already_offered`), the plan limits how many (`plan.limit_reached`, resource `services`).
 - Deleting a service keeps past bookings, and the hairstyle they show.
@@ -468,7 +467,22 @@ become special hours; the app edits rules, not thousands of generated slots.
 **D3. Own bookings** is C4/C5 seen from the hairdresser side (same endpoints, role decides the view).
 
 **D4. Uploads:** `POST /files/uploads` returns a presigned S3 URL and creates the `files` row;
-`POST /me/gallery`, `DELETE /me/gallery/{fileId}`. Replaces `/upload` and the old multipart routes.
+`POST /me/gallery`. Replaces `/upload` and the old multipart routes.
+- Built 2026-12-22. Three steps for the app: `POST /files/uploads` `{ mimeType, sizeBytes }` ->
+  `{ fileId, uploadUrl, headers, expiresAt }`; `PUT` the bytes to `uploadUrl` with those headers within 10 minutes;
+  then give the `fileId` to the call that uses it.
+- JPEG, PNG, WebP up to 10 MB, MP4 and MOV up to 100 MB (setting `upload.max_bytes`). HEIC, GIF, AVIF and SVG are
+  refused: the app converts first. It should also strip the GPS position from photos; the server never sees the bytes.
+- `POST /me/gallery` `{ fileId }` returns the gallery item. The plan limits how many (resource `photos`; for salon
+  staff the plan of the salon counts). Deleting stays `DELETE /hairdressers/{id}/gallery/{mediaId}` (B4).
+- `PUT /me/services/{serviceId}/images` `{ fileIds }` (up to 5) sets the pictures of their own hairstyle; those left
+  out are removed. In `/me/services`, `images` is `[{ id, url }]`.
+- Errors: `file.too_large`, `file.wrong_type`, `file.not_uploaded`, `plan.limit_reached`.
+- A file nothing uses is erased from the storage: a day after its upload, or right after it was removed.
+- Files stay on Google Cloud Storage, reached with the S3 protocol (decided 2026-12-22), so moving needs settings only.
+  **Before going live:** a bucket with public reading, an HMAC key, and one real upload and delete against it.
+- **Imported pictures** still live in the old bucket. Their row stays when nothing uses them, also after an account is
+  deleted, because it is the only record of what to erase there. Finish this when the old pictures are copied.
 
 **D5. Stats** (`GET /tools/stats/overview` -> `GET /me/stats`): computed from reservations and reviews.
 - Built 2026-12-22. `?period=week|month|year`. Same content as before, plus the rating of the period. Amounts are money
@@ -609,7 +623,7 @@ Tick when merged and handed over. Phase 0 first.
 | A | A1 to A9 | A1 to A9 built (wave A done) |
 | B | B1 to B8 | B1 to B8 built (wave B done) |
 | C | C1 to C8 | C1 to C8 built (wave C done) |
-| D | D1 to D5 | [ ] |
+| D | D1 to D5 | [x] |
 | E | E1 to E3 | E3 built |
 | F | F1 to F8 | [ ] |
 | G | G-1 to G-4 | [ ] |

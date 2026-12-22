@@ -1,8 +1,10 @@
-import { Controller, Delete, Get, HttpCode, Param, Query } from '@nestjs/common';
-import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { CurrentUser, type CurrentUserData, Public, Roles } from '../auth/auth.decorators.js';
+import { FileIdDto } from '../files/file.contracts.js';
 import {
+  GalleryItemDto,
   GalleryPageDto,
   GalleryQueryDto,
   HairdresserMediaParamsDto,
@@ -23,6 +25,14 @@ export class GalleryController {
   @ApiOkResponse({ type: GalleryPageDto })
   ofHairdresser(@Param() params: HairdresserParamsDto, @Query() query: GalleryQueryDto) {
     return this.gallery.ofHairdresser(params.hairdresserId, query);
+  }
+
+  @Roles('hairdresser')
+  @Post('me/gallery')
+  @ZodSerializerDto(GalleryItemDto)
+  @ApiCreatedResponse({ type: GalleryItemDto })
+  add(@CurrentUser() user: CurrentUserData, @Body() input: FileIdDto): Promise<GalleryItemDto> {
+    return this.gallery.add(user.userId, input.fileId);
   }
 
   @Roles('hairdresser')

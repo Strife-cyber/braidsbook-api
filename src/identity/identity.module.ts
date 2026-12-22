@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FilesModule } from '../files/files.module.js';
 import { FirebaseTokenVerifier, SocialTokenVerifier } from '../firebase/social-token-verifier.js';
 import { GeographyModule } from '../geography/geography.module.js';
 import { MarketingModule } from '../marketing/marketing.module.js';
@@ -18,7 +19,7 @@ import { SocialAuthService } from './social-auth.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
 
 @Module({
-  imports: [RateLimitModule, GeographyModule, MarketingModule],
+  imports: [FilesModule, RateLimitModule, GeographyModule, MarketingModule],
   controllers: [
     RegistrationController,
     LoginController,
