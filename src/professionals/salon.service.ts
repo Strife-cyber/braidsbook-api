@@ -8,18 +8,10 @@ import { type Currency, moneySchema } from '../common/money/money.js';
 import { makePage } from '../common/pagination/pagination.js';
 import { contains } from '../db/contains.js';
 import { DB, type Db } from '../db/db.module.js';
-import {
-  countries,
-  files,
-  places,
-  reservations,
-  reviews,
-  salonServices,
-  salons,
-  users,
-} from '../db/schema/index.js';
+import { countries, files, places, salonServices, salons, users } from '../db/schema/index.js';
 import { distanceKm, placeColumns, placeFilters } from '../geography/place.queries.js';
 import { isActiveUser } from './hairdresser.queries.js';
+import { ratingOf } from './rating.queries.js';
 import type {
   ListSalonsDto,
   SalonPageDto,
@@ -33,12 +25,7 @@ const SERVICES_IN_LIST = 5;
 const logo = alias(files, 'logo');
 const cover = alias(files, 'cover');
 
-const salonRating = {
-  average: sql<number | null>`(SELECT round(avg(r.rating), 1)::float8 FROM ${reviews} r
-    JOIN ${reservations} b ON b.id = r.reservation_id WHERE b.salon_id = ${salons.id})`,
-  count: sql<number>`(SELECT count(*)::int FROM ${reviews} r
-    JOIN ${reservations} b ON b.id = r.reservation_id WHERE b.salon_id = ${salons.id})`,
-};
+const salonRating = ratingOf('salonId', salons.id);
 
 type SalonRow = Awaited<ReturnType<SalonService['visibleRow']>>;
 
