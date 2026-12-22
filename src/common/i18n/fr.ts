@@ -132,6 +132,9 @@ export const fr = {
   'problem.order.status_conflict.title': 'Action impossible',
   'problem.order.status_conflict.detail':
     "Cette commande a déjà changé d'état. Actualisez la page.",
+  'problem.product.not_received.title': 'Avis impossible',
+  'problem.product.not_received.detail':
+    'Vous pourrez donner votre avis après avoir reçu ce produit.',
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.plan.upgrade_required.title': 'Abonnement requis',

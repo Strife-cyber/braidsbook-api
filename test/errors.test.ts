@@ -131,6 +131,7 @@ test('error codes carry their HTTP statuses', () => {
     'order.own_product': { status: 422 },
     'order.other_country': { status: 422 },
     'order.status_conflict': { status: 409 },
+    'product.not_received': { status: 409 },
     'plan.limit_reached': { status: 403 },
     'file.too_large': { status: 413 },
     'file.wrong_type': { status: 422 },
