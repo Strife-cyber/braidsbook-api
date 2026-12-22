@@ -1720,6 +1720,202 @@
         ]
       }
     },
+    "/api/v2/me/availability": {
+      "get": {
+        "operationId": "MyAvailabilityController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my availability"
+        ]
+      }
+    },
+    "/api/v2/me/availability/weekly": {
+      "put": {
+        "operationId": "MyAvailabilityController_saveWeekly",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWeeklyHoursDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my availability"
+        ]
+      }
+    },
+    "/api/v2/me/availability/days-off/{date}": {
+      "put": {
+        "operationId": "MyAvailabilityController_saveDayOff",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDayOffDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my availability"
+        ]
+      },
+      "delete": {
+        "operationId": "MyAvailabilityController_removeDayOff",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my availability"
+        ]
+      }
+    },
+    "/api/v2/me/availability/special-hours/{date}": {
+      "put": {
+        "operationId": "MyAvailabilityController_saveSpecialHours",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSpecialHoursDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my availability"
+        ]
+      },
+      "delete": {
+        "operationId": "MyAvailabilityController_removeSpecialHours",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my availability"
+        ]
+      }
+    },
     "/api/v2/reservations/{reservationId}/search": {
       "get": {
         "operationId": "SearchController_read",
@@ -2928,10 +3124,18 @@
           "weeklyHours": {
             "type": "array",
             "default": [],
-            "maxItems": 21,
+            "maxItems": 35,
             "items": {
               "type": "object",
               "properties": {
+                "startTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "endTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
                 "weekday": {
                   "type": "string",
                   "enum": [
@@ -2943,20 +3147,12 @@
                     "saturday",
                     "sunday"
                   ]
-                },
-                "startTime": {
-                  "type": "string",
-                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                },
-                "endTime": {
-                  "type": "string",
-                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                 }
               },
               "required": [
-                "weekday",
                 "startTime",
-                "endTime"
+                "endTime",
+                "weekday"
               ]
             }
           },
@@ -3115,11 +3311,19 @@
               },
               "openingHours": {
                 "default": [],
-                "maxItems": 21,
+                "maxItems": 35,
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
+                    "startTime": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "endTime": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
                     "weekday": {
                       "type": "string",
                       "enum": [
@@ -3131,20 +3335,12 @@
                         "saturday",
                         "sunday"
                       ]
-                    },
-                    "startTime": {
-                      "type": "string",
-                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                    },
-                    "endTime": {
-                      "type": "string",
-                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                     }
                   },
                   "required": [
-                    "weekday",
                     "startTime",
-                    "endTime"
+                    "endTime",
+                    "weekday"
                   ]
                 }
               }
@@ -3440,10 +3636,18 @@
           "weeklyHours": {
             "type": "array",
             "default": [],
-            "maxItems": 21,
+            "maxItems": 35,
             "items": {
               "type": "object",
               "properties": {
+                "startTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "endTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
                 "weekday": {
                   "type": "string",
                   "enum": [
@@ -3455,20 +3659,12 @@
                     "saturday",
                     "sunday"
                   ]
-                },
-                "startTime": {
-                  "type": "string",
-                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                },
-                "endTime": {
-                  "type": "string",
-                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                 }
               },
               "required": [
-                "weekday",
                 "startTime",
-                "endTime"
+                "endTime",
+                "weekday"
               ]
             }
           },
@@ -3623,11 +3819,19 @@
               },
               "openingHours": {
                 "default": [],
-                "maxItems": 21,
+                "maxItems": 35,
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
+                    "startTime": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "endTime": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
                     "weekday": {
                       "type": "string",
                       "enum": [
@@ -3639,20 +3843,12 @@
                         "saturday",
                         "sunday"
                       ]
-                    },
-                    "startTime": {
-                      "type": "string",
-                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-                    },
-                    "endTime": {
-                      "type": "string",
-                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                     }
                   },
                   "required": [
-                    "weekday",
                     "startTime",
-                    "endTime"
+                    "endTime",
+                    "weekday"
                   ]
                 }
               }
@@ -5997,6 +6193,188 @@
         "required": [
           "timezone",
           "days"
+        ]
+      },
+      "MyAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "weeklyHours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday",
+                    "sunday"
+                  ]
+                },
+                "startTime": {
+                  "type": "string"
+                },
+                "endTime": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "weekday",
+                "startTime",
+                "endTime"
+              ]
+            }
+          },
+          "daysOff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "label"
+              ]
+            }
+          },
+          "specialHours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "hours": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "startTime": {
+                        "type": "string"
+                      },
+                      "endTime": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "startTime",
+                      "endTime"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "hours"
+              ]
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "weeklyHours",
+          "daysOff",
+          "specialHours"
+        ]
+      },
+      "SaveWeeklyHoursDto": {
+        "type": "object",
+        "properties": {
+          "weeklyHours": {
+            "type": "array",
+            "maxItems": 35,
+            "items": {
+              "type": "object",
+              "properties": {
+                "startTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "endTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday",
+                    "sunday"
+                  ]
+                }
+              },
+              "required": [
+                "startTime",
+                "endTime",
+                "weekday"
+              ]
+            }
+          }
+        },
+        "required": [
+          "weeklyHours"
+        ]
+      },
+      "SaveDayOffDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "default": "",
+            "maxLength": 200
+          }
+        }
+      },
+      "SaveSpecialHoursDto": {
+        "type": "object",
+        "properties": {
+          "hours": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "startTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "endTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                }
+              },
+              "required": [
+                "startTime",
+                "endTime"
+              ]
+            }
+          }
+        },
+        "required": [
+          "hours"
         ]
       },
       "ReservationSearchDto": {

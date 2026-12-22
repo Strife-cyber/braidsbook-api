@@ -459,6 +459,11 @@ calls -> `GET/POST /me/services`, `PUT/DELETE /me/services/{id}`). Schema: `hair
 `GET/PUT /me/availability/weekly`, `POST/DELETE /me/availability/days-off`,
 `POST/DELETE /me/availability/special-hours`). Notes: weekly hours no longer expire, and dated slots
 become special hours; the app edits rules, not thousands of generated slots.
+- Built 2026-12-22. `GET /me/availability`: `{ timezone, weeklyHours, daysOff, specialHours }`. Changes are
+  `PUT /me/availability/weekly` (the whole week), and `PUT` or `DELETE` on `/me/availability/days-off/{date}` and
+  `/me/availability/special-hours/{date}`: the date is the key, there are no ids. Each answers the whole availability.
+- On one date, a day off wins over special hours, which replace the weekly ones. Bookings already made stay.
+- Hours of one day may not overlap. This now also applies when registering.
 
 **D3. Own bookings** is C4/C5 seen from the hairdresser side (same endpoints, role decides the view).
 
