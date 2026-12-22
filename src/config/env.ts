@@ -17,6 +17,8 @@ const schema = z
     // Shared counters and live events between API instances.
     REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
     REDIS_KEY_PREFIX: z.string().min(1).default('braidsbook'),
+    // False: this process saves jobs but runs none (tests, or a separate worker process).
+    JOBS_WORKER: z.stringbool().default(true),
     // Where public pictures are read from (S3 bucket or CDN); storage keys are appended to it.
     FILES_PUBLIC_URL: z.url().default('http://localhost:9000/braidsbook'),
   })

@@ -18,9 +18,11 @@ import {
   reservations,
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
+import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
 import { type BookableOffer, OfferService } from '../professionals/offer.service.js';
 import type { CreateReservationDto, Reservation } from './reservation.contracts.js';
+import { expireReservation } from './reservation-jobs.js';
 import { ReservationReader } from './reservation-reader.service.js';
 
 const REFUSALS: Record<Exclude<SlotCheck['state'], 'free'>, ErrorCode> = {
@@ -38,6 +40,7 @@ export class CreateReservationService {
     private readonly schedules: ScheduleService,
     private readonly discounts: DiscountService,
     private readonly reader: ReservationReader,
+    private readonly jobs: JobService,
   ) {}
 
   async create(clientId: string, input: CreateReservationDto): Promise<Reservation> {
@@ -146,6 +149,8 @@ export class CreateReservationService {
       reservationId: id,
       createdAt,
     });
+    const expiry = { reservationId: id };
+    await this.jobs.schedule(tx, expireReservation, expiry, new Date(input.startsAt));
     return id;
   }
 
