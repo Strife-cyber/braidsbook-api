@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AvailabilityModule } from './availability/availability.module.js';
 import { BookingModule } from './booking/booking.module.js';
@@ -52,6 +53,7 @@ import { PlansModule } from './subscriptions/plans.module.js';
     SalonTeamModule,
     PlansModule,
     ShopModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [

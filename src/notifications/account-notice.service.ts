@@ -12,6 +12,7 @@ import { Mailer } from '../mail/mailer.js';
 import { notificationEmail } from '../mail/templates.js';
 import { MISSING, type Notice, noticeText } from './account-notice-text.js';
 import { DeviceService } from './device.service.js';
+import { MODERATION_KINDS } from './moderation-notice-text.js';
 import { ORDER_KINDS } from './order-notice-text.js';
 import { SALON_KINDS } from './salon-notice-text.js';
 import { SERVICE_KINDS } from './service-notice-text.js';
@@ -37,6 +38,12 @@ const notice: z.ZodType<Notice> = z.discriminatedUnion('kind', [
     fromDate: z.iso.date(),
     toDate: z.iso.date(),
     reason: z.string(),
+  }),
+  z.object({
+    kind: z.enum(MODERATION_KINDS),
+    name: z.string(),
+    reason: z.string(),
+    days: z.number().nullable(),
   }),
   z.object({
     kind: z.enum(ORDER_KINDS),
@@ -126,8 +133,13 @@ export class AccountNotices implements OnModuleInit {
     { kind }: Notice,
     { status, suspendedUntil }: Pick<typeof users.$inferSelect, 'status' | 'suspendedUntil'>,
   ): boolean {
-    if (kind === 'account_suspended') return status === 'suspended';
-    if (kind !== 'account_reactivated') return status === 'active';
+    if (kind === 'moderation_account_blocked') return status === 'blocked';
+    if (kind === 'account_suspended' || kind === 'moderation_account_suspended') {
+      return status === 'suspended';
+    }
+    if (kind !== 'account_reactivated' && kind !== 'moderation_account_over') {
+      return status === 'active';
+    }
     const isOver = suspendedUntil !== null && suspendedUntil <= this.clock.now();
     return status === 'suspended' && isOver;
   }

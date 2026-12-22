@@ -33,5 +33,6 @@ import { ProductReviewService } from './product-review.service.js';
     ProductReader,
     ProductReviewService,
   ],
+  exports: [ProductReader],
 })
 export class ShopModule {}

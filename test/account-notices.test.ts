@@ -7,6 +7,7 @@ import { JobService } from '../src/jobs/jobs.service.js';
 import { Mailer, type MailMessage } from '../src/mail/mailer.js';
 import { sendNotice } from '../src/notifications/account-notice.service.js';
 import { MISSING, type Notice, noticeText } from '../src/notifications/account-notice-text.js';
+import { MODERATION_KINDS } from '../src/notifications/moderation-notice-text.js';
 import { ORDER_KINDS } from '../src/notifications/order-notice-text.js';
 import { type Push, PushSender } from '../src/notifications/push-sender.js';
 import { SALON_KINDS } from '../src/notifications/salon-notice-text.js';
@@ -63,6 +64,9 @@ test('every notice has a text in both languages', () => {
       toDate: '2030-02-02',
       reason: '',
     })),
+    ...MODERATION_KINDS.flatMap((kind) =>
+      [7, null].map((days) => ({ kind, name: 'Chez Awa', reason: 'Why', days })),
+    ),
     ...ORDER_KINDS.flatMap((kind) =>
       [true, false].map((isDelivery) => ({
         kind,
