@@ -1,10 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ZodSerializerDto } from 'nestjs-zod';
 import { CurrentUser, type CurrentUserData, Roles } from '../auth/auth.decorators.js';
 import { SalonParamsDto } from '../professionals/salon.contracts.js';
+import { EmployeeService } from './employee.service.js';
 import {
   ChangeRoleDto,
+  CreateEmployeeDto,
   DepartureDto,
   ListTeamDto,
   TeamMemberDto,
@@ -20,6 +22,7 @@ export class SalonTeamController {
   constructor(
     private readonly reader: TeamReader,
     private readonly members: TeamMemberService,
+    private readonly employees: EmployeeService,
   ) {}
 
   @Roles('hairdresser', 'salon_owner')
@@ -42,6 +45,19 @@ export class SalonTeamController {
     @CurrentUser() user: CurrentUserData,
     @Param() { salonId, hairdresserId }: TeamMemberParamsDto,
   ): Promise<TeamMemberDto> {
+    return this.reader.one(user.userId, salonId, hairdresserId);
+  }
+
+  @Roles('salon_owner')
+  @Post('employees')
+  @ZodSerializerDto(TeamMemberDto)
+  @ApiCreatedResponse({ type: TeamMemberDto })
+  async createEmployee(
+    @CurrentUser() user: CurrentUserData,
+    @Param() { salonId }: SalonParamsDto,
+    @Body() input: CreateEmployeeDto,
+  ): Promise<TeamMemberDto> {
+    const hairdresserId = await this.employees.create(user.userId, salonId, input);
     return this.reader.one(user.userId, salonId, hairdresserId);
   }
 

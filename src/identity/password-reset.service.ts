@@ -31,7 +31,11 @@ export class PasswordResetService {
       throw new AppError('auth.verification_code_invalid');
     }
     const passwordHash = await this.passwords.hash(newPassword);
-    await this.db.update(users).set({ passwordHash }).where(eq(users.id, found.user.id));
+    // The code came by mail, so the address is theirs.
+    await this.db
+      .update(users)
+      .set({ passwordHash, emailVerified: true })
+      .where(eq(users.id, found.user.id));
     // A reset ends every session, so a stolen refresh token stops working too.
     await this.refreshTokens.revokeAll(found.user.id);
   }

@@ -3691,6 +3691,48 @@
         ]
       }
     },
+    "/api/v2/salons/{salonId}/employees": {
+      "post": {
+        "operationId": "SalonTeamController_createEmployee",
+        "parameters": [
+          {
+            "name": "salonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMemberDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "salon team"
+        ]
+      }
+    },
     "/api/v2/salons/{salonId}/hairdressers/{hairdresserId}/approve": {
       "post": {
         "operationId": "SalonTeamController_approve",
@@ -4044,11 +4086,6 @@
           "email": {
             "type": "string"
           },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 128
-          },
           "firstName": {
             "type": "string",
             "minLength": 1,
@@ -4075,6 +4112,11 @@
               "en"
             ]
           },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          },
           "referralCode": {
             "type": "string",
             "maxLength": 32
@@ -4082,12 +4124,12 @@
         },
         "required": [
           "email",
-          "password",
           "firstName",
           "lastName",
           "phone",
           "countryCode",
-          "language"
+          "language",
+          "password"
         ]
       },
       "RegistrationResponseDto": {
@@ -4174,11 +4216,6 @@
           "email": {
             "type": "string"
           },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 128
-          },
           "firstName": {
             "type": "string",
             "minLength": 1,
@@ -4204,6 +4241,11 @@
               "fr",
               "en"
             ]
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
           },
           "serviceMode": {
             "type": "string",
@@ -4361,12 +4403,12 @@
         },
         "required": [
           "email",
-          "password",
           "firstName",
           "lastName",
           "phone",
           "countryCode",
           "language",
+          "password",
           "serviceMode",
           "place"
         ]
@@ -4376,11 +4418,6 @@
         "properties": {
           "email": {
             "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 128
           },
           "firstName": {
             "type": "string",
@@ -4407,6 +4444,11 @@
               "fr",
               "en"
             ]
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
           },
           "salon": {
             "type": "object",
@@ -4510,12 +4552,12 @@
         },
         "required": [
           "email",
-          "password",
           "firstName",
           "lastName",
           "phone",
           "countryCode",
           "language",
+          "password",
           "salon"
         ]
       },
@@ -10551,6 +10593,51 @@
           "specialties",
           "contact",
           "reservations"
+        ]
+      },
+      "CreateEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{6,14}$"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "default": "junior_stylist",
+            "enum": [
+              "apprentice",
+              "junior_stylist",
+              "stylist",
+              "senior_stylist"
+            ]
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "email",
+          "phone"
         ]
       },
       "ChangeRoleDto": {

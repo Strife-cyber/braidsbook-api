@@ -655,7 +655,11 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - A suspended or pending member keeps working on their own account, as before.
 - New: push and mail to the member (approved, suspended, reactivated, removed) and to the owner (left). Every change is
   kept in `audit_log` for F8.
-- Still to do: `POST /salons/{id}/employees`.
+- `POST /salons/{id}/employees` `{ firstName, lastName, email, phone, language?, role? }` (built 2026-12-22) answers the
+  member, active at once. No `temp_password` nor `welcome_email_sent`: the mail tells the employee to use "forgot
+  password" with their address, so only they know the password. `pp_link` and `notes` are gone. The country and place are
+  the salon's. A phone number may be shared, as at registration; a known email is `auth.email_taken` (invite them, F3).
+- A password reset now also confirms the email address, since the code came by mail.
 
 **F3. Invitations** (`/invitations/...`): `salon_invitations`; only pending ones exist; expiry applies.
 **F4. Salon services** (`/salons/{id}/services`, `.../services/{id}/hairdressers`, pricing, `/catalog`):
@@ -731,7 +735,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1, F2 (without employees) built |
+| F | F1 to F8 | F1, F2 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

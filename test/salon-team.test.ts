@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { uuidv7 } from 'uuidv7';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { Mailer, type MailMessage } from '../src/mail/mailer.js';
 import { STAFF_ROLES } from '../src/professionals/staff-roles.js';
 import { startTestApp } from './support/fixtures.js';
 
@@ -205,6 +206,55 @@ test('only the owner manages the team', async () => {
   }
   expect((await t.call('DELETE', `${team}/${other.member.id}`, other.owner)).statusCode).toBe(403);
   expect((await t.call('POST', `salons/${salon.id}/leave`, other.member.as)).statusCode).toBe(404);
+});
+
+test('the salon opens an account, and the employee chooses the password', async () => {
+  const { salon, owner, member } = await scene();
+  await t.fixtures.salonService(salon.id, braids);
+  const url = `salons/${salon.id}/employees`;
+  const email = `${uuidv7()}@example.com`;
+  const person = { firstName: 'Coumba', lastName: 'Fall', email, phone: '+33612345678' };
+  const res = await t.call('POST', url, owner, person);
+  expect(res.statusCode).toBe(201);
+  expect(res.json()).toMatchObject({
+    firstName: 'Coumba',
+    role: 'junior_stylist',
+    status: 'active',
+    specialties: ['Team braids'],
+    contact: { email, phone: '+33612345678' },
+  });
+  const id = res.json().hairdresserId;
+  expect(await noticesOf(id)).toEqual([{ kind: 'salon_account_created', name: 'Chez Team' }]);
+  expect((await auditOf(salon.id)).at(-1)?.action).toBe('salon.member_created');
+
+  const login = (password: string) => t.call('POST', 'auth/login', undefined, { email, password });
+  expect((await login('')).statusCode).toBe(422);
+  expect((await login('anything at all')).statusCode).toBe(401);
+  const mails: MailMessage[] = [];
+  const mailer = vi.spyOn(t.app.get(Mailer), 'send').mockImplementation(async (mail) => {
+    mails.push(mail);
+  });
+  await t.call('POST', 'auth/password-reset/request', undefined, { email });
+  mailer.mockRestore();
+  const code = /\b\d{6}\b/.exec(mails[0]?.text ?? '')?.[0];
+  const newPassword = 'my own password';
+  const confirm = await t.call('POST', 'auth/password-reset/confirm', undefined, {
+    email,
+    code,
+    newPassword,
+  });
+  expect(confirm.statusCode).toBeLessThan(300);
+  const session = await login(newPassword);
+  expect(session.json().user).toMatchObject({ id, role: 'hairdresser', emailVerified: true });
+
+  expect((await t.call('POST', url, owner, person)).json().code).toBe('auth.email_taken');
+  const other = { ...person, email: `${uuidv7()}@example.com` };
+  expect((await t.call('POST', url, member.as, other)).statusCode).toBe(403);
+  expect((await t.call('POST', url, (await scene()).owner, other)).statusCode).toBe(403);
+  expect((await t.call('POST', url, owner, { ...other, phone: '06' })).statusCode).toBe(422);
+  await limitTo(salon.ownerId, 2);
+  expect((await t.call('POST', url, owner, other)).json().code).toBe('plan.limit_reached');
+  expect(await t.sql`SELECT 1 FROM users WHERE email = ${other.email}`).toEqual([]);
 });
 
 test('a removed member loses the bookings of the salon, not their own', async () => {
