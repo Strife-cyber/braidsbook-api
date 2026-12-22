@@ -43,7 +43,7 @@ async function limitTo(ownerId: string, amount: number) {
 const noticesOf = async (userId: string) =>
   (
     await t.sql`SELECT data->'notice' AS notice FROM pgboss.job WHERE name = 'account.notice'
-      AND data->>'userId' = ${userId} AND data->>'channel' = 'push' ORDER BY id`
+      AND data->>'userId' = ${userId} AND data->>'channel' = 'push' ORDER BY created_on`
   ).map((row) => row.notice);
 const auditOf = (salonId: string) =>
   t.sql`SELECT action, actor_id, details FROM audit_log WHERE entity_type = 'salon'

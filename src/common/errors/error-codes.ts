@@ -35,6 +35,8 @@ export const ERROR_CODES = {
   'service.already_offered': { status: 409 },
   'service.official_hairstyle': { status: 409 },
   'salon.currency_change': { status: 409 },
+  'salon.already_invited': { status: 409 },
+  'salon.already_in_a_team': { status: 409 },
   'salon.member_status_conflict': { status: 409 },
   'plan.limit_reached': { status: 403 },
   'file.too_large': { status: 413 },

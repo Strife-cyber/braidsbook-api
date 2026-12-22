@@ -5,6 +5,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { ProfessionalsModule } from '../professionals/professionals.module.js';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { EmployeeService } from './employee.service.js';
+import { InvitationController } from './invitation.controller.js';
+import { InvitationService } from './invitation.service.js';
 import { SalonTeamController } from './salon-team.controller.js';
 import { TeamMemberService } from './team-member.service.js';
 import { TeamReader } from './team-reader.service.js';
@@ -18,7 +20,7 @@ import { TeamReader } from './team-reader.service.js';
     ProfessionalsModule,
     SubscriptionsModule,
   ],
-  controllers: [SalonTeamController],
-  providers: [TeamReader, TeamMemberService, EmployeeService],
+  controllers: [SalonTeamController, InvitationController],
+  providers: [TeamReader, TeamMemberService, EmployeeService, InvitationService],
 })
 export class SalonTeamModule {}

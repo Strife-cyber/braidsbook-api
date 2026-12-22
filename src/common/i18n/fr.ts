@@ -92,6 +92,11 @@ export const fr = {
   'problem.salon.currency_change.title': 'Autre devise',
   'problem.salon.currency_change.detail':
     'Un salon ne peut pas déménager dans un pays qui utilise une autre devise.',
+  'problem.salon.already_invited.title': 'Invitation déjà envoyée',
+  'problem.salon.already_invited.detail':
+    'Cette personne n’a pas encore répondu à votre invitation.',
+  'problem.salon.already_in_a_team.title': 'Déjà dans un salon',
+  'problem.salon.already_in_a_team.detail': 'Cette personne fait déjà partie d’un salon.',
   'problem.salon.member_status_conflict.title': 'Impossible pour le moment',
   'problem.salon.member_status_conflict.detail':
     'Cette action ne correspond pas au statut actuel de ce membre de l’équipe.',

@@ -26,7 +26,14 @@ import type { ChangeRoleDto, DepartureDto } from './salon-team.contracts.js';
 type Member = { status: (typeof salonMembers.$inferSelect)['status']; role: string };
 type Target = { salonId: string; hairdresserId: string };
 type MemberAction =
-  'created' | 'approved' | 'suspended' | 'reactivated' | 'removed' | 'left' | 'role_changed';
+  | 'created'
+  | 'joined'
+  | 'approved'
+  | 'suspended'
+  | 'reactivated'
+  | 'removed'
+  | 'left'
+  | 'role_changed';
 
 @Injectable()
 export class TeamMemberService {
@@ -85,13 +92,23 @@ export class TeamMemberService {
 
   // For an account the salon has just created: nobody has to agree first.
   async addEmployee(tx: Tx, ownerId: string, target: Target, role: StaffRole): Promise<void> {
+    await this.insert(tx, target, role);
+    await this.activate(tx, target);
+    await this.giveServices(tx, target);
+    await this.record(tx, ownerId, target, 'created');
+  }
+
+  // They said yes to an invitation; the owner approves them next.
+  async addPending(tx: Tx, target: Target): Promise<void> {
+    await this.insert(tx, target, 'junior_stylist');
+    await this.record(tx, target.hairdresserId, target, 'joined');
+  }
+
+  private async insert(tx: Tx, target: Target, role: StaffRole): Promise<void> {
     const staffRoleId = await this.roleId(tx, role);
     await tx
       .insert(salonMembers)
       .values({ ...target, staffRoleId, status: 'pending', joinedAt: this.clock.now() });
-    await this.activate(tx, target);
-    await this.giveServices(tx, target);
-    await this.record(tx, ownerId, target, 'created');
   }
 
   private async roleId(tx: Tx, name: StaffRole): Promise<number> {
