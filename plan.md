@@ -565,7 +565,16 @@ audio) go through the upload flow.
   `imageUrl` to the local notification (`bigPicture`). `aps.category` is the `type`, for action buttons later.
 - Pushes use the app's `basic_channel` on Android. Phones refuse pictures over about 1 MB and iPhones refuse WebP.
 
-*Still to do.* Part 3: welcome, incomplete profile reminders. With their waves: salon team (F), subscriptions, identity checks, orders.
+*Part 3, built 2026-12-22: about the account, not a booking.*
+- Pushed and mailed, but not in `GET /notifications`. The push has only `data.type`: `welcome`, `account_suspended`,
+  `account_reactivated`, `profile_incomplete` (the app opens the profile).
+- Welcome: 2 minutes after registration, so the app has time to send `PUT /me/devices`.
+- Suspension for unanswered requests: now also a push. When it ends: told, unless an administrator changed it.
+- Incomplete profile (picture, services, hours, gallery): Mondays 09:00 UTC, every 21 days, five times at most, as before;
+  new: also pushed, and salon team members are left out because the salon manages their services. `profile.reminders`.
+- The "nag" pushes of the old marketing job are replaced by this one reminder.
+
+*Still to do,* with their waves: salon team (F), subscriptions, identity checks, orders.
 
 **E3. Search for another hairdresser** (the old "broadcast", reassignment of a booking). **Built right after
 C5** (decided 2026-12-22), because it is part of what happens to a booking. Schema: `reservation_searches`,
@@ -690,7 +699,7 @@ Tick when merged and handed over. Phase 0 first.
 | B | B1 to B8 | B1 to B8 built (wave B done) |
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
-| E | E1 to E3 | E3 built |
+| E | E1 to E3 | [x] |
 | F | F1 to F8 | [ ] |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |

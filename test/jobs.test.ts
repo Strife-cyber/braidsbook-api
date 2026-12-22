@@ -19,6 +19,7 @@ function start(name: string, worker = true) {
   service.handle(job, async ({ n }) => {
     seen.push(`${name}:${n}`);
   });
+  service.repeat(job, '0 9 1 1 *');
   services.push(service);
   return service;
 }
@@ -57,4 +58,7 @@ test('a job commits with its transaction and runs on one of two instances', asyn
   const waiting =
     await sql`SELECT data FROM pgboss.job WHERE name = ${job.name} AND state = 'created'`;
   expect(waiting.map((row) => row.data)).toEqual([{ n: 3 }]);
+  // Two instances, one schedule.
+  const repeated = await sql`SELECT cron FROM pgboss.schedule WHERE name = ${job.name}`;
+  expect(repeated.map((row) => row.cron)).toEqual(['0 9 1 1 *']);
 });

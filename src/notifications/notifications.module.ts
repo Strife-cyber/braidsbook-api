@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import type { Env } from '../config/env.js';
 import { ENV } from '../db/db.module.js';
+import { AccountNotices } from './account-notice.service.js';
 import { DeviceService } from './device.service.js';
 import { NotificationController } from './notification.controller.js';
 import { NotificationService } from './notification.service.js';
@@ -15,6 +16,7 @@ import { QuietHours } from './quiet-hours.service.js';
     NotificationService,
     NotificationReader,
     NotificationEmail,
+    AccountNotices,
     QuietHours,
     DeviceService,
     FirebasePushSender,
@@ -26,6 +28,6 @@ import { QuietHours } from './quiet-hours.service.js';
         env.FIREBASE_SERVICE_ACCOUNT_PATH ? firebase : console,
     },
   ],
-  exports: [NotificationService, QuietHours, DeviceService],
+  exports: [NotificationService, AccountNotices, QuietHours, DeviceService],
 })
 export class NotificationsModule {}

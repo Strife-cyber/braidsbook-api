@@ -4,6 +4,7 @@ import { uuidv7 } from 'uuidv7';
 import { PasswordService } from '../auth/password.service.js';
 import type { RoleName } from '../auth/roles.js';
 import { SessionService } from '../auth/session.service.js';
+import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { isDbError, UNIQUE_VIOLATION } from '../db/errors.js';
@@ -22,6 +23,7 @@ import type { Tx } from '../db/tx.js';
 import { PlaceService } from '../geography/place.service.js';
 import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { ReferralService } from '../marketing/referral.service.js';
+import { AccountNotices } from '../notifications/account-notice.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import type {
   RegisterClient,
@@ -30,6 +32,7 @@ import type {
   RegistrationResponse,
 } from './registration.contracts.js';
 
+const WELCOME_DELAY_MS = 120_000;
 const ROLE_IDS: Record<'client' | 'hairdresser' | 'salon_owner', number> = {
   client: 1,
   hairdresser: 2,
@@ -53,6 +56,8 @@ export class RegistrationService {
     private readonly verification: EmailVerificationService,
     private readonly points: LoyaltyPoints,
     private readonly referrals: ReferralService,
+    private readonly clock: Clock,
+    private readonly notices: AccountNotices,
   ) {}
 
   registerClient(
@@ -123,6 +128,9 @@ export class RegistrationService {
       await this.db.transaction(async (tx) => {
         await this.createUser(tx, userId, role, input, passwordHash, social);
         await createRoleRows(tx, userId);
+        // A little later, once the app has registered the phone.
+        const at = new Date(this.clock.now().getTime() + WELCOME_DELAY_MS);
+        await this.notices.plan(tx, userId, { kind: 'welcome', role }, at);
       });
     } catch (error) {
       if (isDbError(error, UNIQUE_VIOLATION)) throw new AppError('auth.email_taken');

@@ -3,6 +3,7 @@ import { FilesModule } from '../files/files.module.js';
 import { FirebaseTokenVerifier, SocialTokenVerifier } from '../firebase/social-token-verifier.js';
 import { GeographyModule } from '../geography/geography.module.js';
 import { MarketingModule } from '../marketing/marketing.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { AccountCodesController } from './account-codes.controller.js';
 import { AccountDeletionController } from './account-deletion.controller.js';
@@ -19,7 +20,7 @@ import { SocialAuthService } from './social-auth.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
 
 @Module({
-  imports: [FilesModule, RateLimitModule, GeographyModule, MarketingModule],
+  imports: [FilesModule, RateLimitModule, GeographyModule, MarketingModule, NotificationsModule],
   controllers: [
     RegistrationController,
     LoginController,
