@@ -5,6 +5,22 @@ export type MailContent = { subject: string; text: string; html: string };
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+// Tables and inline styles, because mail programs ignore most of CSS. `blocks` is HTML.
+function layout(language: Language, title: string, blocks: string[], imageUrl?: string | null) {
+  const picture = imageUrl?.startsWith('https://')
+    ? `<tr><td><img src="${escapeHtml(imageUrl)}" alt="" width="480" style="display:block;width:100%;max-height:320px;object-fit:cover"></td></tr>`
+    : '';
+  const cell = 'style="padding:0 24px 16px;font-size:16px;line-height:24px;color:#3b2f2a"';
+  const rows = blocks.map((block) => `<tr><td ${cell}>${block}</td></tr>`).join('');
+  return `<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
+<body style="margin:0;background:#f6e7d6;font-family:Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="padding:20px 24px;font-size:18px;font-weight:bold;color:#bc6c25">Braidsbook</td></tr>${picture}
+<tr><td style="padding:24px 24px 16px;font-size:22px;font-weight:bold;color:#3b2f2a">${escapeHtml(title)}</td></tr>
+${rows}</table></td></tr></table></body></html>`;
+}
+
 type CodeMail = { firstName: string; code: string; minutes: number };
 
 const copy = {
@@ -48,7 +64,11 @@ function codeMail(
   return {
     subject: text.subject,
     text: `${text.intro(p)}\n\n${p.code}\n\n${text.outro(p)}`,
-    html: `<p>${escapeHtml(text.intro(p))}</p><p style="font-size:28px;letter-spacing:6px"><strong>${escapeHtml(p.code)}</strong></p><p>${escapeHtml(text.outro(p))}</p>`,
+    html: layout(language, text.subject, [
+      escapeHtml(text.intro(p)),
+      `<strong style="font-size:28px;letter-spacing:6px">${escapeHtml(p.code)}</strong>`,
+      escapeHtml(text.outro(p)),
+    ]),
   };
 }
 
@@ -64,7 +84,7 @@ export function accountDeletedEmail(language: Language, firstName: string): Mail
     language === 'fr'
       ? `Bonjour ${firstName}, votre compte Braidsbook a été supprimé et vos informations personnelles effacées. Merci d’avoir utilisé Braidsbook.`
       : `Hello ${firstName}, your Braidsbook account has been deleted and your personal information erased. Thank you for using Braidsbook.`;
-  return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+  return { subject, text, html: layout(language, subject, [escapeHtml(text)]) };
 }
 
 export function unansweredSuspensionEmail(
@@ -78,13 +98,13 @@ export function unansweredSuspensionEmail(
     language === 'fr'
       ? `Bonjour ${firstName}, plusieurs demandes de rendez-vous sont restées sans réponse. Votre compte Braidsbook est suspendu pendant ${days} jours, puis il sera réactivé automatiquement.`
       : `Hello ${firstName}, several appointment requests were left without an answer. Your Braidsbook account is suspended for ${days} days, then it is reactivated automatically.`;
-  return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+  return { subject, text, html: layout(language, subject, [escapeHtml(text)]) };
 }
 
 export function notificationEmail(
   language: Language,
   firstName: string,
-  { title, body }: { title: string; body: string },
+  { title, body, imageUrl }: { title: string; body: string; imageUrl: string | null },
 ): MailContent {
   const [hello, more] =
     language === 'fr'
@@ -94,6 +114,6 @@ export function notificationEmail(
   return {
     subject: title,
     text: lines.join('\n\n'),
-    html: lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(''),
+    html: layout(language, title, lines.map(escapeHtml), imageUrl),
   };
 }

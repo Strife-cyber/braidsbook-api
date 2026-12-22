@@ -3,10 +3,13 @@ import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
+import { FileUrls } from '../common/files/file-urls.js';
 import type { Language } from '../common/i18n/language.js';
 import { makePage, type PaginationQuery } from '../common/pagination/pagination.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
+  files,
+  hairstyleImages,
   hairstyles,
   notifications,
   places,
@@ -28,6 +31,7 @@ export class NotificationReader {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly clock: Clock,
+    private readonly fileUrls: FileUrls,
   ) {}
 
   async list(
@@ -93,10 +97,11 @@ export class NotificationReader {
   ): Promise<Notification[]> {
     if (rows.length === 0) return [];
     const bookings = await this.bookings([...new Set(rows.map((row) => row.reservationId))]);
+    const pictures = await this.pictures(bookings.map((booking) => booking.hairstyleId));
     return rows.flatMap(({ userId, createdAt, readAt, ...row }) => {
       const booking = bookings.find((one) => one.id === row.reservationId);
       if (!booking) return [];
-      const { clientId, cancelledAt, cancelledBy, ...facts } = booking;
+      const { clientId, hairstyleId, cancelledAt, cancelledBy, ...facts } = booking;
       const text = notificationText(row.kind, language, {
         ...facts,
         isClient: userId === clientId,
@@ -105,10 +110,26 @@ export class NotificationReader {
       return {
         ...row,
         ...text,
+        imageUrl: pictures.get(hairstyleId) ?? null,
         createdAt: createdAt.toISOString(),
         readAt: readAt?.toISOString() ?? null,
       };
     });
+  }
+
+  // One per hairstyle. iPhones do not show WebP in a notification, so other formats come first.
+  private async pictures(hairstyleIds: string[]): Promise<Map<string, string>> {
+    if (hairstyleIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectDistinctOn([hairstyleImages.hairstyleId], {
+        hairstyleId: hairstyleImages.hairstyleId,
+        storageKey: files.storageKey,
+      })
+      .from(hairstyleImages)
+      .innerJoin(files, eq(files.id, hairstyleImages.fileId))
+      .where(inArray(hairstyleImages.hairstyleId, hairstyleIds))
+      .orderBy(hairstyleImages.hairstyleId, eq(files.mimeType, 'image/webp'), files.id);
+    return new Map(rows.map((row) => [row.hairstyleId, this.fileUrls.publicUrl(row.storageKey)]));
   }
 
   private bookings(ids: string[]) {
@@ -118,6 +139,7 @@ export class NotificationReader {
         clientId: reservations.clientId,
         clientName: client.firstName,
         hairdresserName: hairdresser.firstName,
+        hairstyleId: reservations.hairstyleId,
         hairstyle: hairstyles.name,
         startsAt: reservations.startsAt,
         proposedStartsAt: rescheduleProposals.proposedStartsAt,

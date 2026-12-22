@@ -219,6 +219,7 @@ test('a booking mail greets the person in their language; a failure hides the ad
   expect(mails[0]).toMatchObject({ subject: 'New appointment request' });
   expect(mails[0]?.text).toContain('Hello <b>Pro,');
   expect(mails[0]?.html).not.toContain('<b>');
+  expect(mails[0]?.html).toContain('&#60;b&#62;Pro');
   vi.spyOn(t.app.get(Mailer), 'send').mockRejectedValueOnce(new Error('550 pro@example.com'));
   await expect(jobs.run(emailNotification, job)).rejects.not.toThrow('example.com');
 });

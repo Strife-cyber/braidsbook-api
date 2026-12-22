@@ -557,6 +557,14 @@ audio) go through the upload flow.
   a confirmed address.
 - Gone: "confirm the end of the service", one hour after the start; appointments complete by themselves.
 
+*Images, built 2026-12-22.*
+- Notifications have `imageUrl` (or null): the hairstyle's picture, in the list, the push and the email. A chat push shows
+  the sender's profile picture, never a picture sent in the chat, because it shows on a locked phone.
+- **For the app.** Android shows the picture by itself when the app is closed. iPhone needs a *Notification Service
+  Extension* in the Xcode project (Firebase documents it); without it the text shows alone. With the app open, pass
+  `imageUrl` to the local notification (`bigPicture`). `aps.category` is the `type`, for action buttons later.
+- Pushes use the app's `basic_channel` on Android. Phones refuse pictures over about 1 MB and iPhones refuse WebP.
+
 *Still to do.* Part 3: welcome, incomplete profile reminders. With their waves: salon team (F), subscriptions, identity checks, orders.
 
 **E3. Search for another hairdresser** (the old "broadcast", reassignment of a booking). **Built right after

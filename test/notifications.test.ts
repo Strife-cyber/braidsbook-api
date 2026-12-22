@@ -195,6 +195,28 @@ test('a chat message is pushed to those who have not read it', async () => {
   expect(sent).toEqual([]);
 });
 
+test('the picture is the hairstyle, or the face of whoever writes', async () => {
+  const pictured = await t.fixtures.hairstyle('Pictured braids');
+  const c = await startChat(t, pictured);
+  await register(c.pro);
+  const id = await tell(c.pro, 'appointment_requested', c.reservationId);
+  expect((await list(c.pro)).items[0].imageUrl).toBeNull();
+  const [webp, jpeg, face] = [
+    await t.fixtures.file(),
+    await t.fixtures.file(`test/${uuidv7()}.jpg`, 'image/jpeg'),
+    await t.fixtures.file(),
+  ];
+  for (const file of [webp, jpeg]) {
+    await t.sql`INSERT INTO hairstyle_images (hairstyle_id, file_id) VALUES (${pictured}, ${file.id})`;
+  }
+  await t.sql`UPDATE user_profiles SET avatar_file_id = ${face.id} WHERE user_id = ${c.client.userId}`;
+  await t.sql`UPDATE reservations SET status = 'pending' WHERE id = ${c.reservationId}`;
+  await run(id);
+  const message = await c.say(c.client, 'Hello');
+  await t.app.get(JobService).run(pushMessage, { messageId: message.id });
+  expect(sent.map(({ push }) => push.imageUrl)).toEqual([jpeg.url, face.url]);
+});
+
 test('other people’s notifications, visitors and wrong input are refused', async () => {
   const [c, other] = [await startChat(t, braids), await startChat(t, braids)];
   const id = await tell(c.client, 'appointment_accepted', c.reservationId);
