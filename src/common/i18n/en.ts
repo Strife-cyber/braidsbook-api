@@ -107,6 +107,13 @@ export const en = {
   'problem.time_off.overlap.detail': 'Another absence already covers some of these days.',
   'problem.time_off.already_answered.title': 'Already answered',
   'problem.time_off.already_answered.detail': 'This request has already been answered.',
+  'problem.product.blocked.title': 'Product blocked',
+  'problem.product.blocked.detail': 'This product was blocked by the Braidsbook team.',
+  'problem.product.already_ordered.title': 'Deletion not possible',
+  'problem.product.already_ordered.detail':
+    'This product has already been ordered. Archive it to take it off sale.',
+  'problem.product.unknown_category.title': 'Unknown category',
+  'problem.product.unknown_category.detail': 'Choose a category from the list.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.plan.upgrade_required.title': 'Paid plan required',
