@@ -90,6 +90,8 @@ export const en = {
     'The name and description of a catalogue hairstyle cannot be changed.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
+  'problem.plan.upgrade_required.title': 'Paid plan required',
+  'problem.plan.upgrade_required.detail': 'This feature is for paid plans.',
   'problem.common.too_many_requests.title': 'Too many requests',
   'problem.common.too_many_requests.detail': 'Please wait before trying again.',
   'problem.common.internal.title': 'Internal error',

@@ -37,6 +37,16 @@ export class PlanService {
     return limits;
   }
 
+  async isPaid(db: Db | Tx, ownerId: string): Promise<boolean> {
+    const paid = await db
+      .select({ id: subscriptions.id })
+      .from(subscriptions)
+      .innerJoin(plans, eq(plans.id, subscriptions.planId))
+      .where(and(eq(subscriptions.userId, ownerId), gt(plans.price, 0), this.isCurrent()))
+      .limit(1);
+    return paid.length > 0;
+  }
+
   private isCurrent() {
     return and(
       inArray(subscriptions.status, ['trialing', 'active']),

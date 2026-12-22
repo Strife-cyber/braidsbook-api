@@ -35,6 +35,7 @@ export const ERROR_CODES = {
   'service.already_offered': { status: 409 },
   'service.official_hairstyle': { status: 409 },
   'plan.limit_reached': { status: 403 },
+  'plan.upgrade_required': { status: 403 },
   'discount.invalid': { status: 422 },
   'discount.wrong_currency': { status: 422 },
   'discount.minimum_not_reached': { status: 422 },
