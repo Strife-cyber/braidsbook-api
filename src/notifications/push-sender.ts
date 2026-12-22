@@ -6,6 +6,8 @@ import { FirebaseApp } from '../firebase/firebase-app.js';
 export type Push = {
   title: string;
   body: string;
+  // A public picture. Phones that cannot load it show the text alone.
+  imageUrl: string | null;
   // Tells the app what to open. Phones receive strings only.
   data: Record<string, string>;
   // A later push with the same tag replaces the earlier one on the phone.
@@ -18,6 +20,10 @@ export abstract class PushSender {
   // Throws when it is worth trying again.
   abstract send(token: string, push: Push): Promise<PushResult>;
 }
+
+// Both belong to the app: its high-importance Android channel and its main colour.
+const CHANNEL = 'basic_channel';
+const COLOR = '#BC6C25';
 
 const DEAD_TOKEN = [
   'messaging/registration-token-not-registered',
@@ -33,24 +39,38 @@ export class FirebasePushSender extends PushSender {
     super();
   }
 
-  async send(token: string, { title, body, data, tag, ttlSeconds }: Push): Promise<PushResult> {
+  async send(
+    token: string,
+    { title, body, imageUrl, data, tag, ttlSeconds }: Push,
+  ): Promise<PushResult> {
+    // Phones only load pictures over https.
+    const image = imageUrl?.startsWith('https://') ? { imageUrl } : {};
     try {
       await getMessaging(this.firebase.get()).send({
         token,
-        notification: { title, body },
+        notification: { title, body, ...image },
         data,
         android: {
           priority: 'high',
           ttl: ttlSeconds * 1000,
           collapseKey: tag,
-          notification: { sound: 'default', tag },
+          notification: { sound: 'default', tag, channelId: CHANNEL, color: COLOR },
         },
         apns: {
           headers: {
             'apns-collapse-id': tag,
             'apns-expiration': String(Math.floor(this.clock.now().getTime() / 1000) + ttlSeconds),
           },
-          payload: { aps: { sound: 'default', threadId: tag } },
+          // mutableContent lets the app attach the picture; category picks its action buttons.
+          payload: {
+            aps: {
+              sound: 'default',
+              threadId: tag,
+              mutableContent: true,
+              ...(data.type && { category: data.type }),
+            },
+          },
+          fcmOptions: image,
         },
       });
       return 'sent';

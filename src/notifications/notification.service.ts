@@ -89,6 +89,7 @@ export class NotificationService implements OnModuleInit {
     await this.devices.push(userId, {
       title: shown.title,
       body: shown.body,
+      imageUrl: shown.imageUrl,
       data: { type: kind, notificationId, reservationId },
       tag: notificationId,
       ttlSeconds,

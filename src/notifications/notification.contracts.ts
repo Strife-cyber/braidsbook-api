@@ -10,6 +10,8 @@ export const notificationSchema = z.object({
   reservationId: z.uuid(),
   title: z.string(),
   body: z.string(),
+  // The hairstyle it is about.
+  imageUrl: z.string().nullable(),
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),
 });

@@ -1,7 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq, isNull, lt, ne, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { Clock } from '../common/clock/clock.js';
+import { FileUrls } from '../common/files/file-urls.js';
 import type { Language } from '../common/i18n/language.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
@@ -19,6 +21,7 @@ import { DeviceService } from '../notifications/device.service.js';
 
 export const pushMessage = defineJob('chat.push', z.object({ messageId: z.uuid() }));
 
+const avatar = alias(files, 'avatar');
 const DELAY_MS = 5000;
 const TTL_SECONDS = 86_400;
 const MAX_BODY = 120;
@@ -36,6 +39,7 @@ export class ChatPush implements OnModuleInit {
     private readonly clock: Clock,
     private readonly jobs: JobService,
     private readonly devices: DeviceService,
+    private readonly fileUrls: FileUrls,
   ) {}
 
   onModuleInit(): void {
@@ -56,9 +60,11 @@ export class ChatPush implements OnModuleInit {
         body: messages.body,
         sentAt: messages.sentAt,
         mimeType: files.mimeType,
+        avatarKey: avatar.storageKey,
       })
       .from(messages)
       .innerJoin(userProfiles, eq(userProfiles.userId, messages.senderId))
+      .leftJoin(avatar, eq(avatar.id, userProfiles.avatarFileId))
       .leftJoin(messageAttachments, eq(messageAttachments.messageId, messages.id))
       .leftJoin(files, eq(files.id, messageAttachments.fileId))
       .where(eq(messages.id, messageId))
@@ -66,7 +72,7 @@ export class ChatPush implements OnModuleInit {
       .limit(1);
     if (!message) return;
     if (this.clock.now().getTime() - message.sentAt.getTime() > TTL_SECONDS * 1000) return;
-    const { conversationId, senderId, mimeType } = message;
+    const { conversationId, senderId, mimeType, avatarKey } = message;
     const readers = await this.db
       .select({ id: userProfiles.userId, language: userProfiles.language })
       .from(conversationParticipants)
@@ -86,6 +92,8 @@ export class ChatPush implements OnModuleInit {
         this.devices.push(id, {
           title: message.senderName || 'Braidsbook',
           body: shorten(message.body) || ATTACHMENT[language][kindOf(mimeType ?? '')],
+          // Who wrote, never the private picture they sent: this shows on a locked phone.
+          imageUrl: avatarKey && this.fileUrls.publicUrl(avatarKey),
           data: { type: 'chat_message', conversationId, messageId },
           tag: conversationId,
           ttlSeconds: TTL_SECONDS,
