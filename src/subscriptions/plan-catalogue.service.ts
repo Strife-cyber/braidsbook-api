@@ -20,21 +20,24 @@ export class PlanCatalogueService {
         .orderBy(asc(plans.price), asc(plans.id)),
       this.db.select().from(planLimits),
     ]);
-    return offered.map(({ id, code, price, currency }) => {
-      const max = (resource: Resource) =>
-        limits.find((limit) => limit.planId === id && limit.resource === resource)?.maxAmount ??
-        null;
-      return {
-        id,
-        code,
-        price: { amount: price, currency: moneySchema.shape.currency.parse(currency) },
-        limits: {
-          monthlyReservations: max('monthly_reservations'),
-          services: max('services'),
-          photos: max('photos'),
-          teamMembers: max('team_members'),
-        },
-      };
-    });
+    return offered.map(({ id, code, price, currency }) => ({
+      id,
+      code,
+      price: { amount: price, currency: moneySchema.shape.currency.parse(currency) },
+      limits: presentLimits(id, limits),
+    }));
   }
+}
+
+// No row means no limit.
+export function presentLimits(planId: string, limits: (typeof planLimits.$inferSelect)[]) {
+  const max = (resource: Resource) =>
+    limits.find((limit) => limit.planId === planId && limit.resource === resource)?.maxAmount ??
+    null;
+  return {
+    monthlyReservations: max('monthly_reservations'),
+    services: max('services'),
+    photos: max('photos'),
+    teamMembers: max('team_members'),
+  };
 }

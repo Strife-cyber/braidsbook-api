@@ -915,8 +915,16 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
   administrators may now use. The old link, button text, promo code and push to an audience are gone: no columns for them.
 - `GET /admin/settings` lists every setting with its value; only a `super_admin` changes one (`PUT /admin/settings/{key}`
   `{ value }`) or puts the default back (`DELETE`). `POST|PUT|DELETE /admin/product-categories`; one in use cannot be deleted.
-- Not built from the old panel: hairstyle catalogue, promo codes, plans, loyalty rewards, reservation and revenue
-  statistics, cities, identity documents.
+- `/admin/promo-codes` (list with `search`, `active`, `salonId`; read, create, change, delete) and `.../{id}/uses`, who used it.
+  A discount is `percentOff` or `amountOff`, with `minAmount` and `maxDiscount` (null for none, never 0); all amounts in one
+  currency. The code is kept in capitals and never changes. A used one is switched off, not deleted (`promo_code.in_use`).
+  Clients may type a code in small letters (fixed, as before). `description` and several uses per client are gone.
+- `/admin/loyalty-rewards` (were `coupon-rules`): `{ name, pointsCost, validDays, active }` and a discount. Coupons already
+  given do not change with the reward.
+- `/admin/plans`: `{ code, price, limits, stripePriceId, active }`, with `subscribers`; only a `super_admin` changes them. The plan with
+  the code `free` is the one of everyone without a subscription: enter it first, its limits count at once.
+- For these three, a change (`PUT`) sends the whole object.
+- Not built from the old panel: hairstyle catalogue, reservation and revenue statistics (next); cities, identity documents.
 
 **I3. Compliance and data erasure** (needs its own schema design first).
 
@@ -948,9 +956,8 @@ until you decide (schema changes need your yes).
 
 Compared with `staging` (7ff82b5, 2026-12-16), which contains all of `production`.
 
-- **Built:** the salon's client list (F9).
-- **To build:** in the admin panel, promo codes and loyalty rewards, plans and limits, the
-  hairstyle catalogue, reservations and statistics (I2).
+- **Built:** the salon's client list (F9); in the admin panel, promo codes, loyalty rewards, plans and limits.
+- **To build:** in the admin panel, the hairstyle catalogue, reservations and statistics (I2).
 - **To plan:** the website will use this API: articles and comments, city pages, contact form, browser push, booking
   without an account.
 - **After Stripe:** the platform commission (10 % on the free plan, and promo code discounts paid back to the

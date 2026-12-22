@@ -4,7 +4,6 @@ import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
 import { randomCode } from '../common/codes/random-code.js';
 import { AppError } from '../common/errors/app-error.js';
-import { moneySchema } from '../common/money/money.js';
 import { makePage } from '../common/pagination/pagination.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
@@ -15,7 +14,7 @@ import {
   userProfiles,
   users,
 } from '../db/schema/index.js';
-import type { DiscountTerms } from './discount.js';
+import { presentDiscount } from './discount-terms.js';
 import type { CouponDto, CouponPageDto, ListCouponsDto, LoyaltyDto } from './loyalty.contracts.js';
 import { LoyaltyPoints } from './loyalty-points.service.js';
 
@@ -131,22 +130,6 @@ export class LoyaltyService {
       or(isNull(loyaltyRewards.currencyCode), inArray(loyaltyRewards.currencyCode, currency)),
     );
   }
-}
-
-type Terms = DiscountTerms & { minAmount: number; currencyCode: string | null };
-
-function presentDiscount(terms: Terms) {
-  const isPercentage = terms.discountType === 'percentage';
-  const currency = terms.currencyCode && moneySchema.shape.currency.parse(terms.currencyCode);
-  const money = (amount: number | null) =>
-    currency && amount !== null ? { amount, currency } : null;
-  return {
-    discountType: terms.discountType,
-    percentOff: isPercentage ? terms.discountValue : null,
-    amountOff: isPercentage ? null : money(terms.discountValue),
-    minAmount: money(terms.minAmount),
-    maxDiscount: money(terms.maxDiscount),
-  };
 }
 
 const presentCoupon = (coupon: CouponRow): CouponDto => ({
