@@ -528,6 +528,25 @@ audio) go through the upload flow.
 `GET /notifications`, `PUT /notifications/{id}/read`). Schema: `devices`, `notifications`,
 `profile_reminders`. FCM sends in the recipient's language; dead tokens are removed.
 
+*Part 1, built 2026-12-22: phones, pushes, the list.*
+- `PUT /me/devices` `{ deviceId, platform: android | ios | web, pushToken }` after sign-in and whenever Firebase gives a
+  new token; `DELETE /me/devices/{deviceId}` before signing out. A phone belongs to whoever signed in on it last.
+- `GET /notifications` (paged, newest first): `{ id, kind, reservationId, title, body, createdAt, readAt }`, written in the
+  user's language. `GET /notifications/unread`, `PUT /notifications/{id}/read`, `PUT /notifications/read` (all),
+  `DELETE /notifications/{id}`, `DELETE /notifications` (all). The app kept this list on the phone; now it follows the user.
+- A push carries `data: { type, notificationId, reservationId }`, where `type` is the `kind`; for a chat message
+  `{ type: 'chat_message', conversationId, messageId }`. The app opens the screen from `type`. `action`, `notification_type`,
+  `offer_id` and the whole reservation as JSON are gone.
+- Kinds: `appointment_requested`, `_accepted`, `_refused`, `_cancelled`, `_reminder`, `reschedule_proposed`,
+  `service_ended`, `offer_received`, `offer_accepted`, `offer_chosen`, `search_closed`.
+- An open app also gets the live event `notification:new` with the same item; match by `id` to not show it twice.
+- Chat pushes leave after 5 seconds and only to those who have not read the message, so `chat:viewing` is gone. A newer
+  message replaces the older one of the same chat on the phone.
+- No price, phone number, family name or address in a push: it shows on a locked phone.
+
+*Still to do.* Part 2: appointment reminders, nudges for unanswered requests and offers, quiet hours, booking emails.
+Part 3: welcome, incomplete profile reminders. With their waves: salon team (F), subscriptions, identity checks, orders.
+
 **E3. Search for another hairdresser** (the old "broadcast", reassignment of a booking). **Built right after
 C5** (decided 2026-12-22), because it is part of what happens to a booking. Schema: `reservation_searches`,
 `search_offers`, `reservation_cancellations`; no schema change needed.

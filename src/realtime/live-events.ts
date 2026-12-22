@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Message } from '../messaging/chat.contracts.js';
+import type { Notification } from '../notifications/notification.contracts.js';
 
 // What the server sends. A live event is only a faster copy of what the API answers: it may be
 // lost, so the app asks the API again after every reconnection.
@@ -7,6 +8,7 @@ export type LiveEventMap = {
   'chat:message': Message;
   'chat:message-deleted': { conversationId: string; messageId: string };
   'chat:read': { conversationId: string; userId: string; lastReadAt: string };
+  'notification:new': Notification;
   'chat:typing': { conversationId: string; userId: string };
 };
 
