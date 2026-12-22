@@ -21,6 +21,7 @@ type Handler = (data: unknown) => Promise<void>;
 export class JobService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly boss: PgBoss;
   private readonly handlers = new Map<string, Handler>();
+  private readonly repeated = new Map<string, string>();
   private readonly logger = new Logger(JobService.name);
   private readonly isWorker: boolean;
   private started: Promise<unknown> | undefined;
@@ -31,7 +32,7 @@ export class JobService implements OnApplicationBootstrap, OnApplicationShutdown
       connectionString: env.DATABASE_URL,
       max: 4,
       supervise: this.isWorker,
-      schedule: false,
+      schedule: this.isWorker,
     });
     this.boss.on('error', (error) => this.logger.error('Job queue error', error));
   }
@@ -39,6 +40,11 @@ export class JobService implements OnApplicationBootstrap, OnApplicationShutdown
   // Called while the modules are built, before the workers start.
   handle<T>(job: Job<T>, handler: (data: T) => Promise<void>): void {
     this.handlers.set(job.name, (data) => handler(job.data.parse(data)));
+  }
+
+  // At fixed times (cron, UTC), once whatever the number of API instances.
+  repeat(job: Job<object>, cron: string): void {
+    this.repeated.set(job.name, cron);
   }
 
   // Saved with the caller's transaction: no booking without its job, no job without its booking.
@@ -57,6 +63,7 @@ export class JobService implements OnApplicationBootstrap, OnApplicationShutdown
   async onApplicationBootstrap(): Promise<void> {
     if (!this.isWorker) return;
     await this.start();
+    for (const [name, cron] of this.repeated) await this.boss.schedule(name, cron, {});
     for (const [name, handler] of this.handlers) {
       await this.boss.work(name, { batchSize: 1 }, async (jobs) => {
         for (const job of jobs) await handler(job.data);

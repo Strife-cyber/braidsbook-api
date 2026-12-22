@@ -87,30 +87,15 @@ export function accountDeletedEmail(language: Language, firstName: string): Mail
   return { subject, text, html: layout(language, subject, [escapeHtml(text)]) };
 }
 
-export function unansweredSuspensionEmail(
-  language: Language,
-  firstName: string,
-  days: number,
-): MailContent {
-  const subject =
-    language === 'fr' ? 'Votre compte est suspendu' : 'Your account has been suspended';
-  const text =
-    language === 'fr'
-      ? `Bonjour ${firstName}, plusieurs demandes de rendez-vous sont restées sans réponse. Votre compte Braidsbook est suspendu pendant ${days} jours, puis il sera réactivé automatiquement.`
-      : `Hello ${firstName}, several appointment requests were left without an answer. Your Braidsbook account is suspended for ${days} days, then it is reactivated automatically.`;
-  return { subject, text, html: layout(language, subject, [escapeHtml(text)]) };
-}
-
 export function notificationEmail(
   language: Language,
   firstName: string,
   { title, body, imageUrl }: { title: string; body: string; imageUrl: string | null },
 ): MailContent {
-  const [hello, more] =
+  const lines =
     language === 'fr'
-      ? [`Bonjour ${firstName},`, 'Ouvrez l’application Braidsbook pour voir les détails.']
-      : [`Hello ${firstName},`, 'Open the Braidsbook app to see the details.'];
-  const lines = [hello, body, more];
+      ? [`Bonjour ${firstName},`, body, 'Ouvrez l’application Braidsbook pour en savoir plus.']
+      : [`Hello ${firstName},`, body, 'Open the Braidsbook app to know more.'];
   return {
     subject: title,
     text: lines.join('\n\n'),
