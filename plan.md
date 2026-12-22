@@ -239,16 +239,43 @@ temps_moy, description, images }], currentPage, totalPages, totalElements, ... }
 - **Picture URLs:** public pictures are `FILES_PUBLIC_URL` + storage key; imported pictures keep their old
   absolute URL until they are copied. Private files will need signed URLs instead.
 
-**B2. Hairdressers list and search** (`GET /users/hairdressers`, `/users/hdrs`, `/users/list/hdrs`,
-`/users/list/hdrs/hstl` -> one `GET /hairdressers` with filters: hairstyle, near a point, service
-mode, rating, salon).
-- Schema: `hairdressers`, `user_profiles`, `places`, `hairdresser_services`, `salon_service_hairdressers`, `reviews`.
-- Notes: four old routes become one. Distance is computed from places (PostGIS), not stored. Rating
-  average and review count are computed on read.
+**B2. Hairdressers list and search** (built): `GET /api/v2/hairdressers`, public. One route replaces
+`GET /users/hairdressers`, `/users/list/hdrs`, `/users/list/hdrs/hstl` and the three home feeds
+`/users/hairdressers/recommended`, `/trending` and `/new`.
 
-**B3. Hairdresser profile** (`GET /users/hairdressers/{username}` -> `GET /hairdressers/{hairdresserId}`;
-`GET /users/hairdressers/{id}/hairstyles/{styleId}` -> `GET /hairdressers/{id}/services/{serviceId}`).
-- Notes: lookup by username disappears (there is no username in the schema).
+| Old (captured 2026-12-22) | New |
+|---|---|
+| `/users/hairdressers?nom&hairstyle&date_dispo&mobility&lat&lng&distance` | `search`, `hairstyleId`, `availableOn`, `mode`, `latitude`, `longitude`, `radiusKm` (default 20) |
+| `/users/list/hdrs` (used for a count) | `total` in every page |
+| `/users/list/hdrs/hstl?id` | `hairstyleId=...&includeSalonStaff=true`; `services` then holds only that hairstyle, with its price |
+| `.../recommended`, `.../trending`, `.../new` | `sort=recommended`, `sort=popular`, `sort=newest` |
+
+- Also new: `minRating`, `countryCode`, `salonId` (one salon's team), `sort=distance` and `sort=rating`.
+- **Salons are no longer mixed into this list** (`result_type` is gone): call `GET /salons` (B5) next to it.
+- `hairstyle` was a name, `hairstyleId` is an id. `mobility` becomes `mode` (`client_home`, `pro_place`);
+  a hairdresser who does both now matches either.
+- `address` (free text) is dropped: the old backend ignored it. The country is no longer guessed from the
+  IP; send `countryCode`.
+- Kept rules: browsing shows independents with at least one service and hours to come; `search` (by name)
+  skips that rule; salon staff are found through their salon.
+- `availableOn` means "works that day" (hours, days off, approved time off). It does not look at bookings:
+  free times are C1.
+- "Recommended" puts paid plans first, then most completed bookings. The old feed showed *only* paid plans.
+- "New" has no 14-day limit; use `joinedAt`. "Trending" may include people with no booking yet.
+- Item: `{ id, firstName, lastName, avatarUrl, serviceMode, travelFee, place, distanceKm, rating:
+  { average, count }, completedReservations, joinedAt, salon, serviceCount, services (first 5) }`.
+  `average` is `null` without reviews (was 0). Salon staff show the place and prices of the salon.
+- Gone, not in the schema: `username`, `cover_link`, `sex`, `bird_date`, `exp_years`, `activity_area` (use
+  `place.label`), `is_pro`. **`email` and `phone` are no longer public.**
+- No indexes were added for these queries (a migration needs approval); fine at today's size.
+
+**B3. Hairdresser profile** (built): `GET /api/v2/hairdressers/{hairdresserId}` replaces `/users/hdrs?id`,
+`/users/hairdressers/{username}` and the public use of `/tools/coiffure/list?id`;
+`GET /hairdressers/{hairdresserId}/services/{serviceId}` replaces `/users/hairdressers/{id}/hairstyles/{styleId}`.
+- The profile is the B2 item plus `bio`, `language`, `bookable` (has a service and hours; replaces
+  `total_future_dispo > 0`), `weeklyHours` and **all** services.
+- The second path part is the **service** id, not the hairstyle id. Lookup by username is gone.
+- Blocked, suspended and deleted users, and staff of a closed or suspended salon, are `404`.
 
 **B4. Gallery** (`GET /users/hairdressers/{id}/galery`, `DELETE .../galery/{mediaId}`,
 `GET/DELETE /salons/{id}/gallery...` -> `GET /hairdressers/{id}/gallery`, `GET /salons/{id}/gallery`,
@@ -420,7 +447,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | B1 built |
+| B | B1 to B8 | B1 to B3 built |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |

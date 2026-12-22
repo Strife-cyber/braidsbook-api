@@ -10,6 +10,7 @@ import { GeographyModule } from './geography/geography.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { RateLimitModule } from './rate-limit/rate-limit.module.js';
     IdentityModule,
     GeographyModule,
     CatalogueModule,
+    ProfessionalsModule,
   ],
   controllers: [HealthController],
   providers: [

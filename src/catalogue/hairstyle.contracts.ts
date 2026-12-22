@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { paginationQuerySchema } from '../common/pagination/pagination.js';
+import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
 import { hairstyleType } from '../db/schema/index.js';
 
 export const listHairstylesSchema = paginationQuerySchema.extend({
@@ -16,11 +16,7 @@ export const hairstyleSchema = z.object({
   images: z.array(z.string()),
 });
 
-export const hairstylePageSchema = z.object({
-  items: z.array(hairstyleSchema),
-  total: z.number().int(),
-  hasNext: z.boolean(),
-});
+export const hairstylePageSchema = pageSchema(hairstyleSchema);
 
 export class ListHairstylesDto extends createZodDto(listHairstylesSchema) {}
 export class HairstylePageDto extends createZodDto(hairstylePageSchema) {}

@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, eq, ilike, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { FileUrls } from '../common/files/file-urls.js';
 import { makePage, orderByWithTiebreaker } from '../common/pagination/pagination.js';
+import { contains } from '../db/contains.js';
 import { DB, type Db } from '../db/db.module.js';
 import { files, hairstyleImages, hairstyles } from '../db/schema/index.js';
 import type { HairstylePageDto, ListHairstylesDto } from './hairstyle.contracts.js';
@@ -18,7 +19,7 @@ export class HairstyleService {
     const where = and(
       eq(hairstyles.isOfficial, true),
       query.type ? eq(hairstyles.type, query.type) : undefined,
-      query.search ? ilike(hairstyles.name, `%${escapeLike(query.search)}%`) : undefined,
+      query.search ? contains(hairstyles.name, query.search) : undefined,
     );
     const [rows, [counted]] = await Promise.all([
       this.db
@@ -41,7 +42,7 @@ export class HairstyleService {
   }
 
   // Oldest picture first: file ids are UUIDv7, so they sort by creation time.
-  private async imagesOf(hairstyleIds: string[]): Promise<Map<string, string[]>> {
+  async imagesOf(hairstyleIds: string[]): Promise<Map<string, string[]>> {
     const images = new Map<string, string[]>();
     if (hairstyleIds.length === 0) return images;
     const rows = await this.db
@@ -57,9 +58,4 @@ export class HairstyleService {
     }
     return images;
   }
-}
-
-// A typed % or _ is searched as a character, not as a wildcard.
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, '\\$&');
 }
