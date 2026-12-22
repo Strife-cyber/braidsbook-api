@@ -6,7 +6,7 @@ import {
   countryFromTimezone,
 } from '../shared.js';
 
-const ROLE = { client: 1, hairdresser: 2, salon_owner: 3, admin: 4, super_admin: 5 } as const;
+const ROLE = { client: 1, hairdresser: 2, salon_owner: 3 } as const;
 
 interface OldUser {
   id: number;
@@ -29,7 +29,7 @@ interface OldUser {
   lng: number | null;
 }
 
-/** Module 1: users, their profile and avatar. Admins become users with an admin role. */
+/** Module 1: users, their profile and avatar. */
 export const userCountry = new Map<number, string>();
 export const userEmail = new Map<number, string>();
 
@@ -98,7 +98,10 @@ export async function importIdentity(ctx: Ctx) {
   add(ctx, 'user_profiles', profileRows);
 }
 
-/** Admin table (own login) becomes users with role admin or super_admin. */
+/**
+ * Admin table (own login) becomes grants. Where the email already has an account, that account
+ * gets the grant and keeps its own password; otherwise a staff account is made.
+ */
 export async function importAdmins(ctx: Ctx) {
   const admins = await readAll<{
     id: string;
@@ -110,42 +113,47 @@ export async function importAdmins(ctx: Ctx) {
     email: string;
     status: string;
   }>(ctx, 'SELECT * FROM Admin', 'Admin');
-  const rows: Record<string, unknown>[] = [];
-  const profileRows: Record<string, unknown>[] = [];
-  const taken = new Set([...userEmail.values()].map((e) => e.toLowerCase()));
+  const accounts = new Map(
+    [...userEmail].map(([oldId, email]) => [email.toLowerCase(), ctx.ids.get('user', oldId)]),
+  );
   for (const a of admins) {
-    if (taken.has(text(a.email).toLowerCase())) {
-      ctx.report.drop(
-        'Admin',
-        'same email as a user: one email is one user, so no admin user was created',
-      );
-      ctx.report.guess(
-        `admin ${text(a.email)} is also a regular user: needs its own admin email or a role change`,
-      );
+    const createdAt = asDate(a.created_date) ?? new Date();
+    const existing = accounts.get(text(a.email).toLowerCase());
+    if (existing && a.status === 'blocked') {
+      ctx.report.drop('Admin', 'blocked admin with an app account: no access given');
       continue;
     }
-    const id = ctx.ids.make('admin', a.id, asDate(a.created_date));
-    rows.push({
-      id,
-      email: text(a.email),
-      role_id: a.admin_type.includes('root') ? ROLE.super_admin : ROLE.admin,
-      email_verified: true,
-      password_hash: text(a.password).startsWith('$2') ? text(a.password) : null,
-      status: a.status === 'blocked' ? 'blocked' : 'active',
-      suspended_until: null,
-      created_at: asDate(a.created_date) ?? new Date(),
-    });
-    profileRows.push({
+    const id = existing ?? ctx.ids.make('admin', a.id, asDate(a.created_date));
+    ctx.ids.set('admin', a.id, id);
+    if (existing) {
+      ctx.report.guess('admin who also uses the app: the app password is the one kept');
+    } else {
+      add(ctx, 'users', {
+        id,
+        email: text(a.email),
+        role_id: null,
+        email_verified: true,
+        password_hash: text(a.password).startsWith('$2') ? text(a.password) : null,
+        status: a.status === 'blocked' ? 'blocked' : 'active',
+        suspended_until: null,
+        created_at: createdAt,
+      });
+      add(ctx, 'user_profiles', {
+        user_id: id,
+        first_name: text(a.firstname),
+        last_name: text(a.lastname),
+        phone: '',
+        country_code: 'CA',
+        language: 'fr',
+        avatar_file_id: null,
+      });
+    }
+    add(ctx, 'administrators', {
       user_id: id,
-      first_name: text(a.firstname),
-      last_name: text(a.lastname),
-      phone: '',
-      country_code: 'CA',
-      language: 'fr',
-      avatar_file_id: null,
+      level: a.admin_type.includes('root') ? 'super_admin' : 'admin',
+      granted_by: null,
+      granted_at: createdAt,
     });
     ctx.report.keep('Admin');
   }
-  add(ctx, 'users', rows);
-  add(ctx, 'user_profiles', profileRows);
 }
