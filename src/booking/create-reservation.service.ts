@@ -1,29 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { asc, eq, inArray } from 'drizzle-orm';
-import { uuidv7 } from 'uuidv7';
 import { ScheduleService, type SlotCheck } from '../availability/schedule.service.js';
-import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import type { ErrorCode } from '../common/errors/error-codes.js';
 import { DB, type Db } from '../db/db.module.js';
 import { EXCLUSION_VIOLATION, isDbError } from '../db/errors.js';
-import {
-  clientHomes,
-  conversationParticipants,
-  conversations,
-  countries,
-  hairdressers,
-  notifications,
-  places,
-  reservations,
-} from '../db/schema/index.js';
+import { clientHomes, countries, hairdressers, places } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
+import { NotificationService } from '../notifications/notification.service.js';
 import { type BookableOffer, OfferService } from '../professionals/offer.service.js';
 import type { CreateReservationDto, Reservation } from './reservation.contracts.js';
 import { expireReservation } from './reservation-jobs.js';
 import { ReservationReader } from './reservation-reader.service.js';
+import { ReservationWriter } from './reservation-writer.service.js';
+import { SearchService } from './search/search.service.js';
 
 const REFUSALS: Record<Exclude<SlotCheck['state'], 'free'>, ErrorCode> = {
   closed: 'reservation.time_unavailable',
@@ -35,12 +27,14 @@ const REFUSALS: Record<Exclude<SlotCheck['state'], 'free'>, ErrorCode> = {
 export class CreateReservationService {
   constructor(
     @Inject(DB) private readonly db: Db,
-    private readonly clock: Clock,
     private readonly offers: OfferService,
     private readonly schedules: ScheduleService,
     private readonly discounts: DiscountService,
     private readonly reader: ReservationReader,
     private readonly jobs: JobService,
+    private readonly writer: ReservationWriter,
+    private readonly notifications: NotificationService,
+    private readonly searches: SearchService,
   ) {}
 
   async create(clientId: string, input: CreateReservationDto): Promise<Reservation> {
@@ -116,8 +110,6 @@ export class CreateReservationService {
     offer: BookableOffer,
     homeId: string | undefined,
   ): Promise<string> {
-    const id = uuidv7();
-    const createdAt = this.clock.now();
     const travelFee = homeId ? offer.travelFee : 0;
     const discount = await this.discounts.find(tx, {
       clientId,
@@ -126,8 +118,7 @@ export class CreateReservationService {
       couponCode: input.couponCode,
       promoCode: input.promoCode,
     });
-    await tx.insert(reservations).values({
-      id,
+    const reservation = await this.writer.add(tx, {
       clientId,
       hairdresserId: offer.hairdresserId,
       salonId: offer.salonId,
@@ -138,27 +129,12 @@ export class CreateReservationService {
       travelFee,
       mode: input.mode,
       placeId: homeId ?? offer.placeId,
-      createdAt,
     });
+    const { id, startsAt } = reservation;
     if (discount) await this.discounts.redeem(tx, id, discount);
-    await this.openChat(tx, id, [clientId, offer.hairdresserId], createdAt);
-    await tx.insert(notifications).values({
-      id: uuidv7(),
-      userId: offer.hairdresserId,
-      kind: 'appointment_requested',
-      reservationId: id,
-      createdAt,
-    });
-    const expiry = { reservationId: id };
-    await this.jobs.schedule(tx, expireReservation, expiry, new Date(input.startsAt));
+    await this.notifications.tell(tx, [offer.hairdresserId], 'appointment_requested', id);
+    await this.jobs.schedule(tx, expireReservation, { reservationId: id }, startsAt);
+    await this.searches.plan(tx, reservation);
     return id;
-  }
-
-  private async openChat(tx: Tx, reservationId: string, people: string[], createdAt: Date) {
-    const conversationId = uuidv7();
-    await tx.insert(conversations).values({ id: conversationId, reservationId, createdAt });
-    await tx
-      .insert(conversationParticipants)
-      .values(people.map((userId) => ({ conversationId, userId })));
   }
 }

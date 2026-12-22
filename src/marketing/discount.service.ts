@@ -22,6 +22,12 @@ type Purchase = {
 
 export type Discount = { kind: 'coupon' | 'promo_code'; id: string; amount: number };
 
+const termsOf = <T extends typeof coupons | typeof promoCodes>(table: T) => ({
+  discountType: table.discountType,
+  discountValue: table.discountValue,
+  maxDiscount: table.maxDiscount,
+});
+
 // A cancelled or refused booking gives its code back, so a redemption row means "used".
 @Injectable()
 export class DiscountService {
@@ -47,6 +53,26 @@ export class DiscountService {
     await tx
       .delete(promoCodeRedemptions)
       .where(eq(promoCodeRedemptions.reservationId, reservationId));
+  }
+
+  // To the booking that replaces this one, worked out again on its price. When the new price is
+  // below the minimum of the code, the client simply gets it back.
+  async move(tx: Tx, fromId: string, toId: string, total: number): Promise<void> {
+    const [coupon] = await tx
+      .select({ id: coupons.id, minAmount: coupons.minAmount, ...termsOf(coupons) })
+      .from(couponRedemptions)
+      .innerJoin(coupons, eq(coupons.id, couponRedemptions.couponId))
+      .where(eq(couponRedemptions.reservationId, fromId));
+    const [promo] = await tx
+      .select({ id: promoCodes.id, minAmount: promoCodes.minAmount, ...termsOf(promoCodes) })
+      .from(promoCodeRedemptions)
+      .innerJoin(promoCodes, eq(promoCodes.id, promoCodeRedemptions.promoCodeId))
+      .where(eq(promoCodeRedemptions.reservationId, fromId));
+    await this.giveBack(tx, fromId);
+    const code = coupon ?? promo;
+    if (!code || total < code.minAmount) return;
+    const kind = coupon ? 'coupon' : 'promo_code';
+    await this.redeem(tx, toId, { kind, id: code.id, amount: discountAmount(code, total) });
   }
 
   private async coupon(tx: Tx, purchase: Purchase, code: string): Promise<Discount> {

@@ -1,21 +1,15 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
-import {
-  notifications,
-  rescheduleProposals,
-  reservationCancellations,
-  reservations,
-} from '../db/schema/index.js';
+import { rescheduleProposals, reservationCancellations, reservations } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
+import { NotificationService } from '../notifications/notification.service.js';
 import { PenaltyService } from './penalty.service.js';
 import { completeReservation, expireReservation } from './reservation-jobs.js';
-
-type ReservationRow = typeof reservations.$inferSelect;
+import type { ReservationRow } from './reservation-writer.service.js';
 
 // What happens to a reservation when nobody acts.
 @Injectable()
@@ -26,6 +20,7 @@ export class ReservationLifecycle implements OnModuleInit {
     private readonly jobs: JobService,
     private readonly discounts: DiscountService,
     private readonly penalties: PenaltyService,
+    private readonly notifications: NotificationService,
   ) {}
 
   onModuleInit(): void {
@@ -46,7 +41,12 @@ export class ReservationLifecycle implements OnModuleInit {
       if (reservation?.status !== 'pending' || reservation.startsAt > now) return undefined;
       await this.close(tx, reservation, 'cancelled');
       await tx.insert(reservationCancellations).values({ reservationId, cancelledAt: now });
-      await this.tell(tx, reservation, [reservation.clientId], 'appointment_cancelled');
+      await this.notifications.tell(
+        tx,
+        [reservation.clientId],
+        'appointment_cancelled',
+        reservation.id,
+      );
       return reservation.hairdresserId;
     });
     if (missedBy) await this.penalties.afterMissedAnswer(missedBy);
@@ -63,7 +63,7 @@ export class ReservationLifecycle implements OnModuleInit {
       .where(eq(rescheduleProposals.reservationId, reservation.id));
     await this.close(tx, reservation, 'refused');
     const people = [reservation.clientId, reservation.hairdresserId];
-    await this.tell(tx, reservation, people, 'appointment_refused');
+    await this.notifications.tell(tx, people, 'appointment_refused', reservation.id);
   }
 
   private async complete(reservationId: string): Promise<void> {
@@ -71,7 +71,7 @@ export class ReservationLifecycle implements OnModuleInit {
       const reservation = await this.lock(tx, reservationId);
       if (reservation?.status !== 'accepted' || reservation.startsAt > this.clock.now()) return;
       await this.setStatus(tx, reservationId, 'completed');
-      await this.tell(tx, reservation, [reservation.clientId], 'service_ended');
+      await this.notifications.tell(tx, [reservation.clientId], 'service_ended', reservation.id);
     });
   }
 
@@ -87,23 +87,5 @@ export class ReservationLifecycle implements OnModuleInit {
 
   private async setStatus(tx: Tx, id: string, status: ReservationRow['status']): Promise<void> {
     await tx.update(reservations).set({ status }).where(eq(reservations.id, id));
-  }
-
-  private async tell(
-    tx: Tx,
-    reservation: ReservationRow,
-    people: string[],
-    kind: typeof notifications.$inferInsert.kind,
-  ): Promise<void> {
-    const createdAt = this.clock.now();
-    await tx.insert(notifications).values(
-      people.map((userId) => ({
-        id: uuidv7(),
-        userId,
-        kind,
-        reservationId: reservation.id,
-        createdAt,
-      })),
-    );
   }
 }

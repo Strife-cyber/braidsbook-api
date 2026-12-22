@@ -1,30 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { uuidv7 } from 'uuidv7';
 import type { CurrentUserData } from '../auth/auth.decorators.js';
 import { ScheduleService } from '../availability/schedule.service.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { EXCLUSION_VIOLATION, isDbError } from '../db/errors.js';
-import {
-  notifications,
-  rescheduleProposals,
-  reservationCancellations,
-  reservations,
-} from '../db/schema/index.js';
+import { rescheduleProposals, reservationCancellations, reservations } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
+import { NotificationService } from '../notifications/notification.service.js';
 import { OfferService } from '../professionals/offer.service.js';
-import { SettingsService } from '../settings/settings.service.js';
 import type { ProposeTimeDto, Reservation } from './reservation.contracts.js';
 import { visibleTo } from './reservation-access.js';
 import { type ChangeName, changeRule } from './reservation-changes.js';
-import { autoCompleteHours, completeReservation, expireReservation } from './reservation-jobs.js';
+import { expireReservation } from './reservation-jobs.js';
 import { ReservationReader } from './reservation-reader.service.js';
-
-type ReservationRow = typeof reservations.$inferSelect;
+import { type ReservationRow, ReservationWriter } from './reservation-writer.service.js';
+import { SearchService } from './search/search.service.js';
 
 @Injectable()
 export class ChangeReservationService {
@@ -36,7 +30,9 @@ export class ChangeReservationService {
     private readonly offers: OfferService,
     private readonly schedules: ScheduleService,
     private readonly jobs: JobService,
-    private readonly settings: SettingsService,
+    private readonly writer: ReservationWriter,
+    private readonly notifications: NotificationService,
+    private readonly searches: SearchService,
   ) {}
 
   change(
@@ -109,9 +105,9 @@ export class ChangeReservationService {
           .update(reservations)
           .set({ status: to, ...more })
           .where(eq(reservations.id, id));
-        if (to === 'refused' || to === 'cancelled') await this.discounts.giveBack(tx, id);
+        await this.followSearch(tx, { ...reservation, status: to }, name);
         if (to === 'accepted') {
-          await this.planCompletion(tx, id, more?.startsAt ?? reservation.startsAt);
+          await this.writer.planCompletion(tx, id, more?.startsAt ?? reservation.startsAt);
         }
         await this.notify(tx, user, reservation, name);
       })
@@ -122,10 +118,15 @@ export class ChangeReservationService {
     return this.reader.one(id);
   }
 
-  private async planCompletion(tx: Tx, reservationId: string, startsAt: Date): Promise<void> {
-    const hours = await this.settings.get(autoCompleteHours, tx);
-    const at = new Date(startsAt.getTime() + hours * 3_600_000);
-    await this.jobs.schedule(tx, completeReservation, { reservationId }, at);
+  // An answer or a cancellation ends the search for someone else; a refusal starts it, and keeps
+  // the discount for the booking it may lead to.
+  private async followSearch(tx: Tx, reservation: ReservationRow, name: ChangeName) {
+    if (name === 'accept') await this.searches.close(tx, reservation, 'original_answered');
+    if (name === 'cancel') await this.searches.close(tx, reservation, 'cancelled');
+    if (name === 'refuse' && (await this.searches.afterRefusal(tx, reservation))) return;
+    if (reservation.status === 'refused' || reservation.status === 'cancelled') {
+      await this.discounts.giveBack(tx, reservation.id);
+    }
   }
 
   // Two people changing the same reservation go one after the other; the second sees the new status.
@@ -180,14 +181,6 @@ export class ChangeReservationService {
       kind === 'service_ended'
         ? [reservation.clientId]
         : [reservation.clientId, reservation.hairdresserId].filter((id) => id !== user.userId);
-    await tx.insert(notifications).values(
-      people.map((userId) => ({
-        id: uuidv7(),
-        userId,
-        kind,
-        reservationId: reservation.id,
-        createdAt: this.clock.now(),
-      })),
-    );
+    await this.notifications.tell(tx, people, kind, reservation.id);
   }
 }
