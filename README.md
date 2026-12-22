@@ -20,7 +20,7 @@ Node 22+, pnpm, Docker (for the development database and for the tests).
 ```sh
 pnpm install
 cp .env.example .env
-pnpm db:up          # PostGIS in Docker (docker-compose.yml)
+pnpm db:up          # PostGIS and Redis in Docker (docker-compose.yml)
 pnpm db:migrate     # applies the migrations in drizzle/
 pnpm dev            # http://localhost:3000, docs at /docs
 ```

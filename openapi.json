@@ -1484,11 +1484,19 @@
             "enum": [
               "up"
             ]
+          },
+          "redis": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
           }
         },
         "required": [
           "status",
-          "database"
+          "database",
+          "redis"
         ]
       },
       "RegisterClientDto": {

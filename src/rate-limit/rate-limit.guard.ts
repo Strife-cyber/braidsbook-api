@@ -30,7 +30,8 @@ export class RateLimitGuard implements CanActivate {
     const user = request[REQUEST_USER];
     if (user) keys.push(`${policy}:user:${user.userId}`);
 
-    const retryAfter = Math.max(...keys.map((key) => this.store.hit(key, limit, windowSeconds)));
+    const waits = await Promise.all(keys.map((key) => this.store.hit(key, limit, windowSeconds)));
+    const retryAfter = Math.max(...waits);
     if (retryAfter > 0) {
       http.getResponse<FastifyReply>().header('retry-after', String(retryAfter));
       throw new AppError('common.too_many_requests');

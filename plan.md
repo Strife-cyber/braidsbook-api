@@ -55,6 +55,9 @@ Nothing here is an endpoint, but every contract needs it. Each item is its own s
 - [x] Pagination helper (`offset`, `limit`, `{ items, total, hasNext }`, whitelisted sort + id tiebreaker).
 - [x] Auth plumbing: JWT access token, rotating refresh tokens, `@Roles()`, current-user decorator. Every route requires a user unless marked `@Public()`.
 - [x] Throttler with limits read from the `settings` table.
+- [x] Redis (decided 2026-12-22): shared rate limits, with a fallback in memory when Redis is down. Socket.IO
+  between instances, presence and typing use it when the chat is built (E1).
+- [ ] Jobs: start pg-boss with the API (needed by E3, then emails and reminders).
 - [ ] Logging (pino, request ids, redaction), Sentry, OpenTelemetry.
 - [ ] Dockerfile for the API, `docker-compose` for a VPS (API, Postgres/PostGIS, reverse proxy), health checks.
 - [ ] CI: add the build, the openapi diff and the Dart client generation check.
@@ -412,10 +415,46 @@ audio) go through the upload flow.
 `GET /notifications`, `PUT /notifications/{id}/read`). Schema: `devices`, `notifications`,
 `profile_reminders`. FCM sends in the recipient's language; dead tokens are removed.
 
-**E3. Broadcast, now "search for another hairdresser"** (`/reservation/broadcasts`,
-`/reservation/broadcast-offers`, `.../accept`, `.../decline`, `.../choose`, `.../seen` ->
-`/reservation-searches` and `/search-offers`). Schema: `reservation_searches`, `search_offers`.
-Notes: `seen` and the reminder counters are gone (not stored); outcomes are the five in the schema.
+**E3. Search for another hairdresser** (the old "broadcast", reassignment of a booking). **Built right after
+C5** (decided 2026-12-22), because it is part of what happens to a booking. Schema: `reservation_searches`,
+`search_offers`, `reservation_cancellations`; no schema change needed.
+
+*What it does, kept from the old backend.* A client books one hairdresser. If she does not answer in time, nearby
+hairdressers who do the same hairstyle and are free at that time get an offer. The client sees only those who
+accepted, picks one, and the others are told it is taken. The search widens from 5 to 30 km in steps of 5, even
+after a first yes, so the client has a real choice. A hairdresser is never penalised for declining or ignoring an
+offer; only the original one can be, for not answering. Only independents and official hairstyles take part.
+
+*What changes, and why.*
+
+| Old | New |
+|---|---|
+| Timers in the memory of one process, rebuilt at each start: only one server can run | pg-boss jobs saved in PostgreSQL **in the same transaction as the booking**: they survive a restart and run once with any number of servers |
+| Choosing = reserve the offer, create the booking, then a second transaction, with retries and repairs for half-done choices | One transaction: lock the search, cancel the original booking, create the new one as `accepted`, move the coupon, close the search. It all happens or nothing does |
+| Overlap checked by queries, which could miss some double bookings | The `reservations_no_overlap` rule decides. If the slot was taken meanwhile, that offer closes and the client picks another |
+| A refusal is not a reason to start a search | A refusal starts the search at once instead of waiting for the delay |
+| Distance from the original hairdresser, even for a home visit | Distance from where the appointment happens (`reservations.place_id`): the client's home for a home visit |
+| All times read as Toronto time | UTC instants; quiet hours use the timezone of the place |
+| Settings copied onto each search so a change cannot disturb it | Each job carries its own radius, planned when the search opens. Same protection, no extra columns |
+| Live messages carry data and a revision number | A live message only says "this search changed"; the app reads the current state |
+
+*Timing* (one `settings` row, `reservation_search`; defaults are the old ones): start 4 h after the booking, or at
+once when the appointment is too close; never later than 2 h before the appointment; search for 40 min; at most 10
+open offers per search and 3 per hairdresser; no push between 22:00 and 07:00 unless waiting would miss the
+deadline. A decline frees a place, which is given to the next nearest. The search ends early when nobody is left.
+
+*Jobs:* `search.open`, `search.widen` (one per step), `search.close`, `offer.email` (10 min, if unanswered). Each
+one checks the current state first and does nothing when it no longer applies, so running twice is harmless.
+
+*Who wins a race:* every change locks the reservation row first. If the original hairdresser accepts while the
+client is choosing, the first to commit wins and the other gets a clear error code.
+
+*Endpoints* (old `/reservation/broadcasts`, `/reservation/broadcast-offers/...`):
+`GET /reservations/{id}/search` and `POST /reservations/{id}/search/choose` for the client;
+`GET /me/search-offers`, `POST /me/search-offers/{reservationId}/accept` and `/decline` for the hairdresser.
+`seen` and the reminder counters are gone (not stored).
+
+*Needs first:* C2 (who is free), C3 and C5 (bookings), pg-boss, and the push part of E2.
 
 ### Wave F. Run a salon
 
