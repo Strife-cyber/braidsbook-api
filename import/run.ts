@@ -7,15 +7,33 @@ import { importProfessionals } from './modules/02-professionals.js';
 import { importCatalogue } from './modules/03-catalogue.js';
 import { importAvailability } from './modules/04-availability.js';
 import { importBooking } from './modules/05-booking.js';
-import { FileFactory } from './shared.js';
+import { importFeedback } from './modules/06-reviews.js';
+import { importMarketing } from './modules/07-marketing.js';
+import { importMessaging } from './modules/08-messaging.js';
+import { importNotifications } from './modules/09-notifications.js';
+import { importPlans } from './modules/10-plans.js';
+import { importShop } from './modules/11-shop.js';
+import { importWebsite } from './modules/12-website.js';
+import { importAdministration } from './modules/13-admin.js';
+import { FileFactory, loadPeople } from './shared.js';
+import { reportSkipped } from './skipped.js';
 
 // Tables that hold lookup values from migrations: never emptied, never imported.
-const KEEP = new Set(['schema_migrations', 'spatial_ref_sys', 'roles', 'countries', 'staff_roles']);
+const KEEP = new Set([
+  'schema_migrations',
+  'spatial_ref_sys',
+  'roles',
+  'countries',
+  'staff_roles',
+  'product_categories',
+]);
 
 const MYSQL_URL = process.env.MYSQL_URL ?? 'mysql://root:import@localhost:33069/braidsbook_staging';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgres://postgres:test@localhost:54329/scaffold';
 const DRY_RUN = process.argv.includes('--dry-run');
+
+const JSON_COLUMN: Record<string, string> = { audit_log: 'details', settings: 'value' };
 
 /** Tables in the order their foreign keys allow. */
 async function insertOrder(tx: postgres.TransactionSql): Promise<string[]> {
@@ -59,7 +77,11 @@ async function flush(tx: postgres.TransactionSql, ctx: Ctx) {
         }
       } else {
         const cols = Object.keys(chunk[0] as object);
-        await tx`INSERT INTO ${tx(table)} ${tx(chunk as never, ...cols)}`;
+        const json = JSON_COLUMN[table];
+        const values = json
+          ? chunk.map((r) => ({ ...r, [json]: tx.json(r[json] as never) }))
+          : chunk;
+        await tx`INSERT INTO ${tx(table)} ${tx(values as never, ...cols)}`;
       }
     }
     ctx.report.inserted(table, rows.length);
@@ -94,6 +116,16 @@ try {
       await importCatalogue(ctx);
       await importAvailability(ctx);
       await importBooking(ctx);
+      await loadPeople(ctx);
+      await importFeedback(ctx);
+      await importMarketing(ctx);
+      await importMessaging(ctx);
+      await importNotifications(ctx);
+      await importPlans(ctx);
+      await importShop(ctx);
+      await importWebsite(ctx);
+      await importAdministration(ctx);
+      await reportSkipped(ctx);
       await flush(tx, ctx);
       if (DRY_RUN) throw new Error('DRY_RUN');
     })

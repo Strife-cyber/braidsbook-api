@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ROLE_NAMES } from '../auth/roles.js';
+import { ADMIN_LEVELS, APP_ROLES } from '../auth/roles.js';
 import { weeklyHoursSchema } from '../availability/hours.contracts.js';
 import { moneySchema } from '../common/money/money.js';
 import { placeInputSchema } from '../geography/place.contracts.js';
@@ -76,7 +76,9 @@ export const userSummary = z.object({
   phone: z.string(),
   countryCode: z.string(),
   language,
-  role: z.enum(ROLE_NAMES),
+  // Null for a staff account.
+  role: z.enum(APP_ROLES).nullable(),
+  adminLevel: z.enum(ADMIN_LEVELS).nullable(),
   emailVerified: z.boolean(),
 });
 

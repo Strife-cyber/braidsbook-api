@@ -58,6 +58,7 @@ test('people are found by name, email, phone, role and status', async () => {
   expect((await get(`users/${userId}`)).json()).toEqual({
     id: userId,
     email: `${userId}@example.com`,
+    adminLevel: null,
     emailVerified: false,
     firstName: 'Zenobia',
     lastName: 'Quist',

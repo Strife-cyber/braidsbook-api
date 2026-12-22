@@ -1,14 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, gt, isNull, not, or, type SQL, sql } from 'drizzle-orm';
 import type { CurrentUserData } from '../auth/auth.decorators.js';
-import type { RoleName } from '../auth/roles.js';
+import { ADMIN_LEVELS, type AdminLevel, type AppRole, type RoleName } from '../auth/roles.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { FileUrls } from '../common/files/file-urls.js';
 import { makePage } from '../common/pagination/pagination.js';
 import { contains } from '../db/contains.js';
 import { DB, type Db } from '../db/db.module.js';
-import { files, loginSessions, roles, userProfiles, users } from '../db/schema/index.js';
+import {
+  administrators,
+  files,
+  loginSessions,
+  roles,
+  userProfiles,
+  users,
+} from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { AccountDeletionService } from '../identity/account-deletion.service.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
@@ -46,7 +53,7 @@ export class AdminUserService {
             contains(userProfiles.phone, search),
           )
         : undefined,
-      role ? eq(roles.name, role) : undefined,
+      role ? this.hasRole(role) : undefined,
       status ? this.hasStatus(status) : undefined,
     );
     const [rows, [counted]] = await Promise.all([
@@ -58,7 +65,8 @@ export class AdminUserService {
       this.db
         .select({ total: count() })
         .from(users)
-        .innerJoin(roles, eq(roles.id, users.roleId))
+        .leftJoin(roles, eq(roles.id, users.roleId))
+        .leftJoin(administrators, eq(administrators.userId, users.id))
         .innerJoin(userProfiles, eq(userProfiles.userId, users.id))
         .where(where),
     ]);
@@ -123,14 +131,18 @@ export class AdminUserService {
   // Nobody moderates themselves or a super administrator; only the latter moderate administrators.
   private async lock(tx: Tx, actor: CurrentUserData, userId: string) {
     const [target] = await tx
-      .select({ status: users.status, role: sql<RoleName>`${roles.name}` })
+      .select({ status: users.status })
       .from(users)
-      .innerJoin(roles, eq(roles.id, users.roleId))
       .where(eq(users.id, userId))
       .for('update', { of: users });
     if (!target || target.status === 'deleted') throw new AppError('common.not_found');
+    const [grant] = await tx
+      .select({ level: administrators.level })
+      .from(administrators)
+      .where(eq(administrators.userId, userId));
     const isProtected =
-      target.role === 'super_admin' || (target.role === 'admin' && actor.role !== 'super_admin');
+      grant?.level === 'super_admin' ||
+      (grant?.level === 'admin' && actor.adminLevel !== 'super_admin');
     if (isProtected || actor.userId === userId) throw new AppError('auth.forbidden');
     return target.status;
   }
@@ -148,6 +160,11 @@ export class AdminUserService {
       entityId: userId,
       details,
     });
+  }
+
+  private hasRole(role: RoleName): SQL {
+    const level = ADMIN_LEVELS.find((name) => name === role);
+    return level ? eq(administrators.level, level) : eq(roles.name, role);
   }
 
   private hasStatus(status: AdminUser['status']): SQL | undefined {
@@ -171,7 +188,8 @@ export class AdminUserService {
         lastName: userProfiles.lastName,
         phone: userProfiles.phone,
         avatarKey: files.storageKey,
-        role: sql<RoleName>`${roles.name}`,
+        role: sql<AppRole | null>`${roles.name}`,
+        adminLevel: sql<AdminLevel | null>`${administrators.level}`,
         status: users.status,
         suspendedUntil: users.suspendedUntil,
         countryCode: userProfiles.countryCode,
@@ -179,7 +197,8 @@ export class AdminUserService {
         createdAt: users.createdAt,
       })
       .from(users)
-      .innerJoin(roles, eq(roles.id, users.roleId))
+      .leftJoin(roles, eq(roles.id, users.roleId))
+      .leftJoin(administrators, eq(administrators.userId, users.id))
       .innerJoin(userProfiles, eq(userProfiles.userId, users.id))
       .leftJoin(files, eq(files.id, userProfiles.avatarFileId));
   }

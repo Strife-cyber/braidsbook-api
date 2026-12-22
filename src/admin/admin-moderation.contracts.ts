@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ROLE_NAMES } from '../auth/roles.js';
+import { ADMIN_LEVELS, APP_ROLES, ROLE_NAMES } from '../auth/roles.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
 import { language, productStatus, salonStatus, userStatus } from '../db/schema/index.js';
 import { personSchema } from '../professionals/salon.contracts.js';
@@ -17,7 +17,9 @@ export const adminUserSchema = z.object({
   lastName: z.string(),
   phone: z.string(),
   avatarUrl: z.string().nullable(),
-  role: z.enum(ROLE_NAMES),
+  // Null for a staff account.
+  role: z.enum(APP_ROLES).nullable(),
+  adminLevel: z.enum(ADMIN_LEVELS).nullable(),
   // A suspension that is over counts as active.
   status: z.enum(userStatus.enumValues),
   // Null for a suspension without an end.

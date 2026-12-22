@@ -27,7 +27,8 @@ export class AuthGuard implements CanActivate {
     (request as unknown as Record<symbol, unknown>)[REQUEST_PROFILE_LANGUAGE] = user.language;
 
     const roles = this.reflector.getAllAndOverride<RoleName[] | undefined>(ROLES, targets);
-    if (roles && !roles.includes(user.role)) throw new AppError('auth.forbidden');
+    const holds = (role: RoleName) => role === user.role || role === user.adminLevel;
+    if (roles && !roles.some(holds)) throw new AppError('auth.forbidden');
     return true;
   }
 }

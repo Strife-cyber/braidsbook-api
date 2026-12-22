@@ -44,7 +44,7 @@ OpenTelemetry traces and metrics. Runs in Docker on a VPS with docker compose.
 - Ids are UUIDv7 strings. Timestamps are ISO 8601 UTC. A booking's wall-clock time is shown in the
   timezone of its place (`places.timezone`); never store local times as UTC guesses.
 - **Money**: integer minor units plus ISO code, always `{ amount: 4500, currency: 'CAD' }`
-  (XAF has no decimals, CAD and EUR have two). The server formats amounts with `Intl` in the
+  (XAF has no decimals, CAD, EUR and USD have two). The server formats amounts with `Intl` in the
   user's language inside emails, pushes and error messages. Never use floats for money.
 - **Language**: the user's profile language, then `Accept-Language`, then `fr`. Messages for
   errors, emails and pushes live in typed fr/en catalogs: a missing translation fails the build.

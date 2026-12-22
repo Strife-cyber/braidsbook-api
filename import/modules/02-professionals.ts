@@ -1,5 +1,5 @@
 import { add, asDate, type Ctx, orNull, readAll, text, uuid7At } from '../lib.js';
-import { addPlace, countryFromPoint, TIMEZONE, toMinor } from '../shared.js';
+import { addPlace, countryFromPoint, timezoneAt, toMinor } from '../shared.js';
 import { userCountry, userEmail } from './01-identity.js';
 
 const SERVICE_MODE: Record<string, string> = {
@@ -56,6 +56,7 @@ export async function importProfessionals(ctx: Ctx) {
     'Salon',
   );
   const salonPlace = new Map<number, string>();
+  const salonTimezone = new Map<number, string>();
   for (const s of salons) {
     if (s.latitude == null || s.longitude == null) {
       ctx.report.drop('Salon', 'no coordinates: no place, and a salon needs one');
@@ -63,7 +64,7 @@ export async function importProfessionals(ctx: Ctx) {
     }
     const country = countryFromPoint(Number(s.latitude), Number(s.longitude));
     if (!country) {
-      ctx.report.drop('Salon', 'position outside Cameroon, Canada and France');
+      ctx.report.drop('Salon', 'position outside the supported countries');
       continue;
     }
     const id = ctx.ids.make('salon', s.id, asDate(s.created_date));
@@ -72,9 +73,10 @@ export async function importProfessionals(ctx: Ctx) {
       lat: Number(s.latitude),
       lng: Number(s.longitude),
       country,
-      timezone: orNull(s.timezone) ?? TIMEZONE[country] ?? 'America/Toronto',
+      timezone: timezoneAt(Number(s.latitude), Number(s.longitude)),
     });
     salonPlace.set(s.id, placeId);
+    salonTimezone.set(s.id, timezoneAt(Number(s.latitude), Number(s.longitude)));
     const calendarId = newCalendar(ctx);
     salonInfo.set(s.id, {
       id,
@@ -141,7 +143,7 @@ export async function importProfessionals(ctx: Ctx) {
         lat: Number(c.lat),
         lng: Number(c.lng),
         country: placeCountry,
-        timezone: TIMEZONE[placeCountry] ?? 'America/Toronto',
+        timezone: timezoneAt(Number(c.lat), Number(c.lng)),
       });
     } else if (c.salon_id != null && salonPlace.has(c.salon_id)) {
       placeId = salonPlace.get(c.salon_id);
@@ -151,7 +153,7 @@ export async function importProfessionals(ctx: Ctx) {
       ctx.report.drop(
         'Coiffeur',
         c.lat != null
-          ? 'position outside Cameroon, Canada and France (US test data), no salon place: user kept, no hairdresser profile'
+          ? 'position outside the supported countries, no salon place: user kept, no hairdresser profile'
           : 'no position and no salon place: user kept, no hairdresser profile',
       );
       continue;
@@ -168,7 +170,10 @@ export async function importProfessionals(ctx: Ctx) {
       placeId,
       lat: c.lat != null ? Number(c.lat) : null,
       lng: c.lng != null ? Number(c.lng) : null,
-      timezone: TIMEZONE[placeCountry ?? country] ?? 'America/Toronto',
+      timezone:
+        c.lat != null && placeCountry
+          ? timezoneAt(Number(c.lat), Number(c.lng))
+          : (salonTimezone.get(c.salon_id) ?? 'America/Toronto'),
     };
     hairdresserInfo.set(c.id, info);
     add(ctx, 'hairdressers', {

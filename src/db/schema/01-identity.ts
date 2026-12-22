@@ -9,7 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { citext } from '../types.js';
-import { language, socialProvider, userStatus, verificationPurpose } from './enums.js';
+import { adminLevel, language, socialProvider, userStatus, verificationPurpose } from './enums.js';
 
 export const roles = pgTable('roles', {
   id: smallint().primaryKey(),
@@ -19,14 +19,21 @@ export const roles = pgTable('roles', {
 export const users = pgTable('users', {
   id: uuid().primaryKey(),
   email: citext('email').notNull().unique(),
-  roleId: smallint('role_id')
-    .notNull()
-    .references(() => roles.id, { onDelete: 'restrict' }),
+  roleId: smallint('role_id').references(() => roles.id, { onDelete: 'restrict' }),
   emailVerified: boolean('email_verified').default(false).notNull(),
   passwordHash: text('password_hash'),
   status: userStatus().default('active').notNull(),
   suspendedUntil: timestamp('suspended_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const administrators = pgTable('administrators', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  level: adminLevel().notNull(),
+  grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const userProfiles = pgTable('user_profiles', {

@@ -7,7 +7,7 @@ const plainSpaces = (value: string) => value.replace(/[\u00a0\u202f]/g, ' ');
 test('moneySchema requires integer minor units and a supported currency', () => {
   expect(moneySchema.safeParse({ amount: 4500, currency: 'XAF' }).success).toBe(true);
   expect(moneySchema.safeParse({ amount: 45.5, currency: 'XAF' }).success).toBe(false);
-  expect(moneySchema.safeParse({ amount: 4500, currency: 'USD' }).success).toBe(false);
+  expect(moneySchema.safeParse({ amount: 4500, currency: 'GBP' }).success).toBe(false);
   expect(
     moneySchema.safeParse({ amount: Number.MAX_SAFE_INTEGER + 1, currency: 'CAD' }).success,
   ).toBe(false);
@@ -17,6 +17,7 @@ test('minorUnitDigits follows each currency', () => {
   expect(minorUnitDigits('XAF')).toBe(0);
   expect(minorUnitDigits('CAD')).toBe(2);
   expect(minorUnitDigits('EUR')).toBe(2);
+  expect(minorUnitDigits('USD')).toBe(2);
 });
 
 test('toMinor parses decimal strings exactly', () => {

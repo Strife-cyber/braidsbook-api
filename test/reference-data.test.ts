@@ -26,7 +26,8 @@ beforeAll(async () => {
   sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
 
   const adminId = uuidv7();
-  await sql`INSERT INTO users (id, email, role_id) VALUES (${adminId}, ${`${adminId}@example.com`}, 4)`;
+  await sql`INSERT INTO users (id, email) VALUES (${adminId}, ${`${adminId}@example.com`})`;
+  await sql`INSERT INTO administrators (user_id, level) VALUES (${adminId}, 'admin')`;
   const add = (id: string, name: string, type: string, official = true) =>
     sql`INSERT INTO hairstyles (id, created_by, is_official, name, description, type)
       VALUES (${id}, ${adminId}, ${official}, ${`${prefix} ${name}`}, 'Nice', ${type})`;
@@ -106,6 +107,7 @@ test('the countries are public and carry dial code and currency', async () => {
       { code: 'CA', dialCode: '+1', currency: 'CAD' },
       { code: 'CM', dialCode: '+237', currency: 'XAF' },
       { code: 'FR', dialCode: '+33', currency: 'EUR' },
+      { code: 'US', dialCode: '+1', currency: 'USD' },
     ]),
   );
 });

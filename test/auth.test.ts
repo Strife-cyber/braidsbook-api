@@ -94,25 +94,25 @@ test('a protected route without a token is auth.unauthenticated', async () => {
 });
 
 test('a valid token reaches the route and exposes the current user', async () => {
-  const token = await tokens.sign({ userId, role: 'client', language: 'en' });
+  const token = await tokens.sign({ userId, role: 'client', adminLevel: null, language: 'en' });
   const res = await get('/t/me', token);
-  expect(res.json()).toEqual({ userId, role: 'client', language: 'en' });
+  expect(res.json()).toEqual({ userId, role: 'client', adminLevel: null, language: 'en' });
 });
 
 test('the profile language from the token drives the error language', async () => {
-  const token = await tokens.sign({ userId, role: 'client', language: 'en' });
+  const token = await tokens.sign({ userId, role: 'client', adminLevel: null, language: 'en' });
   const res = await get('/t/admin', token);
   expect(res.statusCode).toBe(403);
   expect(res.json()).toMatchObject({ code: 'auth.forbidden', title: 'Access forbidden' });
 });
 
 test('the right role passes', async () => {
-  const token = await tokens.sign({ userId, role: 'admin', language: 'fr' });
+  const token = await tokens.sign({ userId, role: null, adminLevel: 'admin', language: 'fr' });
   expect((await get('/t/admin', token)).statusCode).toBe(200);
 });
 
 test('tampered and expired tokens are refused', async () => {
-  const token = await tokens.sign({ userId, role: 'client', language: 'fr' });
+  const token = await tokens.sign({ userId, role: 'client', adminLevel: null, language: 'fr' });
   expect(await tokens.verify(`${token}x`)).toBeUndefined();
   clock.advance(16 * 60_000);
   expect(await tokens.verify(token)).toBeUndefined();

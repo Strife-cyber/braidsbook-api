@@ -6,6 +6,7 @@ import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
+  administrators,
   auditLog,
   clientHomes,
   couponRedemptions,
@@ -115,12 +116,28 @@ export class AccountDeletionService {
     }
     if (!(await this.check(userId)).canDelete) throw new AppError('account.deletion_blocked');
 
-    await this.db.transaction((tx) => this.anonymise(tx, userId, input));
+    await this.db.transaction(async (tx) => {
+      await this.dropAdminGrant(tx, userId);
+      await this.anonymise(tx, userId, input);
+    });
 
     const content = accountDeletedEmail(found.profile.language, found.profile.firstName);
     await this.mailer.send({ to: found.user.email, ...content }).catch((error: unknown) => {
       this.logger.error(`Could not send the deletion mail for user ${userId}`, error);
     });
+  }
+
+  // The last super administrator cannot leave: nobody could name another.
+  private async dropAdminGrant(tx: Tx, userId: string): Promise<void> {
+    const supers = await tx
+      .select({ userId: administrators.userId })
+      .from(administrators)
+      .where(eq(administrators.level, 'super_admin'))
+      .for('update');
+    if (supers.length === 1 && supers[0]?.userId === userId) {
+      throw new AppError('account.deletion_blocked');
+    }
+    await tx.delete(administrators).where(eq(administrators.userId, userId));
   }
 
   // The user row stays (bookings, reviews and messages point at it); the person does not.

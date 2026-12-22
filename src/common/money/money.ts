@@ -2,15 +2,15 @@ import { z } from 'zod';
 import { AppError } from '../errors/app-error.js';
 import type { Language } from '../i18n/language.js';
 
-export type Currency = 'XAF' | 'CAD' | 'EUR';
+export type Currency = 'XAF' | 'CAD' | 'EUR' | 'USD';
 export type Money = { amount: number; currency: Currency };
 
 export const moneySchema = z.object({
   amount: z.number().int(),
-  currency: z.enum(['XAF', 'CAD', 'EUR']),
+  currency: z.enum(['XAF', 'CAD', 'EUR', 'USD']),
 });
 
-const MINOR_UNIT_DIGITS = { XAF: 0, CAD: 2, EUR: 2 } as const;
+const MINOR_UNIT_DIGITS = { XAF: 0, CAD: 2, EUR: 2, USD: 2 } as const;
 const LOCALES: Record<Language, string> = { fr: 'fr-FR', en: 'en-CA' };
 
 export function minorUnitDigits(currency: Currency): number {

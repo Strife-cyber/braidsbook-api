@@ -1,14 +1,19 @@
+import tzLookup from 'tz-lookup';
 import { add, type Ctx, uuid7At } from './lib.js';
 
-export const CURRENCY: Record<string, string> = { CM: 'XAF', CA: 'CAD', FR: 'EUR' };
-export const TIMEZONE: Record<string, string> = {
-  CM: 'Africa/Douala',
-  CA: 'America/Toronto',
-  FR: 'Europe/Paris',
-};
-const TIMEZONE_COUNTRY: Record<string, string> = Object.fromEntries(
-  Object.entries(TIMEZONE).map(([c, tz]) => [tz, c]),
-);
+export const CURRENCY: Record<string, string> = { CM: 'XAF', CA: 'CAD', FR: 'EUR', US: 'USD' };
+export const COUNTRIES = Object.keys(CURRENCY);
+
+/** The timezones of each supported country. Guam belongs to the United States. */
+const ZONES = COUNTRIES.map((country) => {
+  const regions = country === 'US' ? ['US', 'GU'] : [country];
+  const zones = regions.flatMap((region) => {
+    // Node has it; the TypeScript library does not know it yet.
+    const locale = new Intl.Locale(`und-${region}`) as Intl.Locale & { getTimeZones(): string[] };
+    return locale.getTimeZones();
+  });
+  return { country, zones: new Set(zones) };
+});
 
 /** Whole units in the old data to minor units: XAF has no decimals, CAD and EUR have two. */
 export function toMinor(amount: unknown, country: string): number {
@@ -17,7 +22,7 @@ export function toMinor(amount: unknown, country: string): number {
 }
 
 export function countryFromTimezone(tz: string | null | undefined): string | null {
-  return tz ? (TIMEZONE_COUNTRY[tz] ?? null) : null;
+  return ZONES.find((z) => z.zones.has(tz ?? ''))?.country ?? null;
 }
 
 /** Country from an international phone prefix: +237 Cameroon, +33 France, +1 Canada. */
@@ -29,16 +34,17 @@ export function countryFromPhone(phone: string | null | undefined): string | nul
   return null;
 }
 
-/** Country from a pinned position, by rough bounding boxes of the three launch countries. */
+export function timezoneAt(lat: number, lng: number): string {
+  return tzLookup(lat, lng);
+}
+
+/** Country from a pinned position, through its timezone, as the API does for new places. */
 export function countryFromPoint(
   lat: number | null | undefined,
   lng: number | null | undefined,
 ): string | null {
   if (lat == null || lng == null) return null;
-  if (lat >= 1.5 && lat <= 13.5 && lng >= 8 && lng <= 16.5) return 'CM';
-  if (lat >= 41 && lat <= 52 && lng >= -5.5 && lng <= 10) return 'FR';
-  if (lat >= 41 && lat <= 84 && lng >= -141 && lng <= -52) return 'CA';
-  return null;
+  return countryFromTimezone(timezoneAt(Number(lat), Number(lng)));
 }
 
 /** Last resort for users with no country: read it from the address text. */
@@ -101,4 +107,23 @@ export function addPlace(
     timezone: p.timezone,
   });
   return id;
+}
+
+/** Whole units to minor units when the old row names its own currency. */
+export function toMinorIn(amount: unknown, currency: string): number {
+  return Math.round(Number(amount ?? 0) * (currency === 'XAF' ? 1 : 100));
+}
+
+/** Old Client and Coiffeur ids to new user ids: the old tables point at either. */
+export async function loadPeople(ctx: Ctx) {
+  for (const [entity, table] of [
+    ['client', 'Client'],
+    ['pro', 'Coiffeur'],
+  ] as const) {
+    const [rows] = await ctx.my.query(`SELECT id, id_utlr FROM ${table}`);
+    for (const r of rows as { id: number; id_utlr: number }[]) {
+      const userId = ctx.ids.find('user', r.id_utlr);
+      if (userId) ctx.ids.set(entity, r.id, userId);
+    }
+  }
 }

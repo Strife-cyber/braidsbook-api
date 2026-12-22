@@ -34,6 +34,7 @@ export class RefreshService {
     const accessToken = await this.access.sign({
       userId: found.user.id,
       role: found.role,
+      adminLevel: found.adminLevel,
       language: found.profile.language,
     });
     return toAuthResponse(found, {

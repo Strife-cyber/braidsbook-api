@@ -23,6 +23,8 @@ import { AdminPromoCodeService } from './admin-promo-code.service.js';
 import { AdminRewardService } from './admin-reward.service.js';
 import { AdminSalonService } from './admin-salon.service.js';
 import { AdminSettingService } from './admin-setting.service.js';
+import { AdminStaffController } from './admin-staff.controller.js';
+import { AdminStaffService } from './admin-staff.service.js';
 import { AdminUserService } from './admin-user.service.js';
 import { AdminWebsiteController } from './admin-website.controller.js';
 import { AuditService } from './audit.service.js';
@@ -44,6 +46,7 @@ import { AuditService } from './audit.service.js';
     AdminContentController,
     AdminModerationController,
     AdminOfferController,
+    AdminStaffController,
     AdminWebsiteController,
   ],
   providers: [
@@ -58,6 +61,7 @@ import { AuditService } from './audit.service.js';
     AdminRewardService,
     AdminSalonService,
     AdminSettingService,
+    AdminStaffService,
     AdminUserService,
     AuditService,
   ],

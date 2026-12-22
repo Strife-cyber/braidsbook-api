@@ -6,7 +6,7 @@ import { ACCESS_TOKEN_SECONDS, AccessTokenService } from '../src/auth/access-tok
 import { Clock } from '../src/common/clock/clock.js';
 import { RedisService } from '../src/redis/redis.service.js';
 import { startChat } from './support/chat.js';
-import { startTestApp } from './support/fixtures.js';
+import { claimsOf, startTestApp } from './support/fixtures.js';
 
 type TestApp = Awaited<ReturnType<typeof startTestApp>>;
 type Chat = Awaited<ReturnType<typeof startChat>>;
@@ -32,7 +32,7 @@ afterEach(() => {
 afterAll(() => Promise.all([a.stop(), b.stop()]));
 
 const tokenFor = (t: TestApp, as: Chat['client']) =>
-  t.app.get(AccessTokenService).sign({ ...as, language: 'fr' });
+  t.app.get(AccessTokenService).sign({ userId: as.userId, ...claimsOf(as.role), language: 'fr' });
 
 async function open(t: TestApp, auth: object | ((give: (data: object) => void) => void)) {
   const { port } = t.app.getHttpServer().address() as AddressInfo;
