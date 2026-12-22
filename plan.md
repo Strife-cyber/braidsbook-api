@@ -810,7 +810,11 @@ pushes (E2), emails and lists use the copy, and `file.remove_unused` removes bot
 
 ### Wave G. Pay for the app
 
-Stripe is skipped for now (decided 2026-12-22): G-2 and G-3 wait. Nobody can subscribe through this API, so everyone is on
+**Stripe is blocked (decided 2026-12-22): it needs the validation of the developer who first implemented it, in the old
+backend. No Stripe code, table or account setup before that.** It holds back G-2, G-3, the platform commission and booking
+without an account (J4). To validate with them: the proposal under G-3, and the two points to check there.
+
+Until then, nobody can subscribe through this API, so everyone is on
 the free plan. The plans and their limits still have to be entered: until then nothing is limited.
 
 **G-1. Plans and limits** (`/subscriptions/plans`, `/plan-limits`): `plans`, `plan_limits`.
@@ -1030,7 +1034,7 @@ Tick when merged and handed over. Phase 0 first.
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
 | F | F1 to F9 | F1 to F9 built (wave F done) |
-| G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
+| G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 blocked: Stripe needs its first developer's validation |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | I1 and I2 built; I3 needs its design first |
 | J | J1 to J6 | J1, J3, J5 and J6 built; J2 needs nothing; J4 waits for Stripe |
