@@ -645,6 +645,59 @@
         ]
       }
     },
+    "/api/v2/me/referral": {
+      "get": {
+        "operationId": "ReferralController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "referral"
+        ]
+      }
+    },
+    "/api/v2/referral-codes/{code}": {
+      "get": {
+        "operationId": "ReferralController_verify",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralCodeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "referral"
+        ]
+      }
+    },
     "/api/v2/hairstyles": {
       "get": {
         "operationId": "HairstyleController_list",
@@ -4130,6 +4183,40 @@
           "code",
           "validFrom",
           "validUntil"
+        ]
+      },
+      "ReferralDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "referredCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rewardedCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "code",
+          "referredCount",
+          "rewardedCount"
+        ]
+      },
+      "ReferralCodeDto": {
+        "type": "object",
+        "properties": {
+          "isValid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isValid"
         ]
       },
       "HairstylePageDto": {

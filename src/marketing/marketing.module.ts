@@ -3,10 +3,12 @@ import { DiscountService } from './discount.service.js';
 import { LoyaltyController } from './loyalty.controller.js';
 import { LoyaltyService } from './loyalty.service.js';
 import { LoyaltyPoints } from './loyalty-points.service.js';
+import { ReferralController } from './referral.controller.js';
+import { ReferralService } from './referral.service.js';
 
 @Module({
-  controllers: [LoyaltyController],
-  providers: [DiscountService, LoyaltyPoints, LoyaltyService],
-  exports: [DiscountService, LoyaltyPoints],
+  controllers: [LoyaltyController, ReferralController],
+  providers: [DiscountService, LoyaltyPoints, LoyaltyService, ReferralService],
+  exports: [DiscountService, LoyaltyPoints, ReferralService],
 })
 export class MarketingModule {}

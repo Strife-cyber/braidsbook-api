@@ -73,7 +73,7 @@ export class ReservationLifecycle implements OnModuleInit {
       const reservation = await this.lock(tx, reservationId);
       if (reservation?.status !== 'accepted' || reservation.startsAt > this.clock.now()) return;
       await this.setStatus(tx, reservationId, 'completed');
-      await this.points.earn(tx, reservation.clientId, 'booking', reservationId);
+      await this.points.afterCompletion(tx, reservation);
       await this.notifications.tell(tx, [reservation.clientId], 'service_ended', reservation.id);
     });
   }

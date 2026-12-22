@@ -108,7 +108,7 @@ export class ChangeReservationService {
           .set({ status: to, ...more })
           .where(eq(reservations.id, id));
         await this.followSearch(tx, { ...reservation, status: to }, name);
-        if (to === 'completed') await this.points.earn(tx, reservation.clientId, 'booking', id);
+        if (to === 'completed') await this.points.afterCompletion(tx, reservation);
         if (to === 'accepted') {
           await this.writer.planCompletion(tx, id, more?.startsAt ?? reservation.startsAt);
         }
