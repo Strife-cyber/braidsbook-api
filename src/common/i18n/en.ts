@@ -81,6 +81,15 @@ export const en = {
   'problem.discount.wrong_currency.title': 'Different currency',
   'problem.discount.wrong_currency.detail':
     'This code does not work in the currency of this booking.',
+  'problem.service.managed_by_salon.title': 'Services managed by the salon',
+  'problem.service.managed_by_salon.detail': 'Your services are managed by your salon.',
+  'problem.service.already_offered.title': 'Service already offered',
+  'problem.service.already_offered.detail': 'You already offer this hairstyle.',
+  'problem.service.official_hairstyle.title': 'Catalogue hairstyle',
+  'problem.service.official_hairstyle.detail':
+    'The name and description of a catalogue hairstyle cannot be changed.',
+  'problem.plan.limit_reached.title': 'Plan limit reached',
+  'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.common.too_many_requests.title': 'Too many requests',
   'problem.common.too_many_requests.detail': 'Please wait before trying again.',
   'problem.common.internal.title': 'Internal error',

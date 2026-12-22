@@ -448,6 +448,12 @@ entries, not stored.
 **D1. Own services** (`GET /tools/coiffure/list`, `DELETE /tools/coiffure?id=` and the app's create/update
 calls -> `GET/POST /me/services`, `PUT/DELETE /me/services/{id}`). Schema: `hairdresser_services`,
 `hairstyles` (custom ones). Notes: price and duration are required (no more empty durations).
+- Built 2026-12-22. `POST` takes `{ price, durationMinutes }` with either `hairstyleId` (catalogue) or
+  `hairstyle: { name, description?, type? }` (their own). `PUT` takes the same without `hairstyleId`; the name of a
+  catalogue hairstyle cannot change (before, it could). Pictures are added with D4, not in this call.
+- As before: salon staff cannot add services (`service.managed_by_salon`), no two services with one name
+  (`service.already_offered`), the plan limits how many (`plan.limit_reached`, resource `services`).
+- Deleting a service keeps past bookings, and the hairstyle they show.
 
 **D2. Own availability** (`GET/POST/PUT/DELETE /tools/dispo`, `POST /tools/dispo/weekly` ->
 `GET/PUT /me/availability/weekly`, `POST/DELETE /me/availability/days-off`,

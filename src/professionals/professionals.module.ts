@@ -1,21 +1,31 @@
 import { Module } from '@nestjs/common';
 import { CatalogueModule } from '../catalogue/catalogue.module.js';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { FavoriteController } from './favorite.controller.js';
 import { FavoriteService } from './favorite.service.js';
 import { GalleryController } from './gallery.controller.js';
 import { GalleryService } from './gallery.service.js';
 import { HairdresserController } from './hairdresser.controller.js';
 import { HairdresserService } from './hairdresser.service.js';
+import { MyServiceController } from './my-service.controller.js';
+import { MyServiceService } from './my-service.service.js';
 import { OfferService } from './offer.service.js';
 import { OfferedServiceService } from './offered-service.service.js';
 import { SalonController } from './salon.controller.js';
 import { SalonService } from './salon.service.js';
 import { SalonCatalogueService } from './salon-catalogue.service.js';
 import { WeeklyHoursService } from './weekly-hours.service.js';
+import { WorkplaceService } from './workplace.service.js';
 
 @Module({
-  imports: [CatalogueModule],
-  controllers: [HairdresserController, SalonController, GalleryController, FavoriteController],
+  imports: [CatalogueModule, SubscriptionsModule],
+  controllers: [
+    HairdresserController,
+    SalonController,
+    GalleryController,
+    FavoriteController,
+    MyServiceController,
+  ],
   providers: [
     GalleryService,
     FavoriteService,
@@ -25,7 +35,9 @@ import { WeeklyHoursService } from './weekly-hours.service.js';
     SalonService,
     SalonCatalogueService,
     WeeklyHoursService,
+    WorkplaceService,
+    MyServiceService,
   ],
-  exports: [HairdresserService, OfferService, SalonService],
+  exports: [HairdresserService, OfferService, SalonService, WeeklyHoursService, WorkplaceService],
 })
 export class ProfessionalsModule {}

@@ -82,6 +82,15 @@ export const fr = {
   'problem.discount.wrong_currency.title': 'Autre devise',
   'problem.discount.wrong_currency.detail':
     'Ce code ne fonctionne pas dans la devise de cette réservation.',
+  'problem.service.managed_by_salon.title': 'Services gérés par le salon',
+  'problem.service.managed_by_salon.detail': 'Vos services sont gérés par votre salon.',
+  'problem.service.already_offered.title': 'Service déjà proposé',
+  'problem.service.already_offered.detail': 'Vous proposez déjà cette coiffure.',
+  'problem.service.official_hairstyle.title': 'Coiffure du catalogue',
+  'problem.service.official_hairstyle.detail':
+    'Le nom et la description d’une coiffure du catalogue ne peuvent pas être modifiés.',
+  'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
+  'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',
