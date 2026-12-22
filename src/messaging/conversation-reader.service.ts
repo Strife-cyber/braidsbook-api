@@ -14,7 +14,8 @@ import {
   reservations,
   userProfiles,
 } from '../db/schema/index.js';
-import type { Conversation, ConversationPageDto, Message } from './chat.contracts.js';
+import type { Conversation, ConversationPageDto } from './chat.contracts.js';
+import { MessagePresenter } from './message-presenter.service.js';
 
 const isUnread = (userId: string) =>
   and(
@@ -25,17 +26,13 @@ const isUnread = (userId: string) =>
     ),
   );
 
-export const toMessage = (row: typeof messages.$inferSelect): Message => ({
-  ...row,
-  sentAt: row.sentAt.toISOString(),
-});
-
 // Every query starts from the caller's own participation, so nobody else's chat can come back.
 @Injectable()
 export class ConversationReader {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly fileUrls: FileUrls,
+    private readonly presenter: MessagePresenter,
   ) {}
 
   // Latest first. A chat nobody wrote in yet is reached through its reservation.
@@ -126,13 +123,16 @@ export class ConversationReader {
       .orderBy(sql`${last.sentAt} DESC NULLS LAST`, desc(conversations.id))
       .offset(page.offset)
       .limit(page.limit);
-    const people = await this.people(rows.map((row) => row.id));
-    return rows.map(({ last: message, ...row }) => ({
+    const [people, lastMessages] = await Promise.all([
+      this.people(rows.map((row) => row.id)),
+      this.presenter.present(rows.flatMap((row) => row.last ?? [])),
+    ]);
+    return rows.map(({ last: _, ...row }) => ({
       ...row,
       createdAt: row.createdAt.toISOString(),
       reservation: { ...row.reservation, startsAt: row.reservation.startsAt.toISOString() },
       participants: people.get(row.id) ?? [],
-      lastMessage: message ? toMessage(message) : null,
+      lastMessage: lastMessages.find((message) => message.conversationId === row.id) ?? null,
     }));
   }
 

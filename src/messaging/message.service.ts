@@ -4,9 +4,10 @@ import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
-import { conversationParticipants, messages } from '../db/schema/index.js';
-import type { Message, MessagePageDto, MessageQueryDto } from './chat.contracts.js';
-import { toMessage } from './conversation-reader.service.js';
+import { conversationParticipants, messageAttachments, messages } from '../db/schema/index.js';
+import { FileService } from '../files/file.service.js';
+import type { Message, MessagePageDto, MessageQueryDto, SendMessageDto } from './chat.contracts.js';
+import { MessagePresenter } from './message-presenter.service.js';
 
 // A chat of other people answers "not found", like one that does not exist.
 @Injectable()
@@ -14,6 +15,8 @@ export class MessageService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly clock: Clock,
+    private readonly files: FileService,
+    private readonly presenter: MessagePresenter,
   ) {}
 
   // Newest first.
@@ -34,7 +37,8 @@ export class MessageService {
       )
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(limit + 1);
-    return { items: rows.slice(0, limit).map(toMessage), hasNext: rows.length > limit };
+    const items = await this.presenter.present(rows.slice(0, limit));
+    return { items, hasNext: rows.length > limit };
   }
 
   // Compared inside the database, which keeps the exact time.
@@ -47,9 +51,15 @@ export class MessageService {
   }
 
   // A new message brings the chat back for those who had removed it from their list.
-  async send(userId: string, conversationId: string, body: string): Promise<Message> {
+  async send(
+    userId: string,
+    conversationId: string,
+    { body, fileIds }: SendMessageDto,
+  ): Promise<Message> {
     await this.requireParticipant(userId, conversationId);
-    return this.db.transaction(async (tx) => {
+    const attached = [...new Set(fileIds)];
+    await this.files.requireUploaded(userId, attached, ['image', 'video'], 'private');
+    const saved = await this.db.transaction(async (tx) => {
       const [message] = await tx
         .insert(messages)
         .values({
@@ -61,6 +71,15 @@ export class MessageService {
         })
         .returning();
       if (!message) throw new Error('The message was not saved');
+      if (attached.length > 0) {
+        await tx.insert(messageAttachments).values(
+          attached.map((fileId, index) => ({
+            messageId: message.id,
+            position: index + 1,
+            fileId,
+          })),
+        );
+      }
       await tx
         .update(conversationParticipants)
         .set({ hidden: false })
@@ -70,8 +89,11 @@ export class MessageService {
             eq(conversationParticipants.hidden, true),
           ),
         );
-      return toMessage(message);
+      return message;
     });
+    const [message] = await this.presenter.present([saved]);
+    if (!message) throw new Error('The message was not found');
+    return message;
   }
 
   // Read up to the last message they saw, so one that arrives meanwhile stays unread. Never goes back.
@@ -100,11 +122,21 @@ export class MessageService {
   }
 
   async remove(userId: string, messageId: string): Promise<void> {
-    const removed = await this.db
-      .delete(messages)
-      .where(and(eq(messages.id, messageId), eq(messages.senderId, userId)))
-      .returning({ id: messages.id });
-    if (removed.length === 0) throw new AppError('common.not_found');
+    await this.db.transaction(async (tx) => {
+      const attached = await tx
+        .select({ fileId: messageAttachments.fileId })
+        .from(messageAttachments)
+        .where(eq(messageAttachments.messageId, messageId));
+      const removed = await tx
+        .delete(messages)
+        .where(and(eq(messages.id, messageId), eq(messages.senderId, userId)))
+        .returning({ id: messages.id });
+      if (removed.length === 0) throw new AppError('common.not_found');
+      await this.files.release(
+        tx,
+        attached.map((row) => row.fileId),
+      );
+    });
   }
 
   private async requireParticipant(userId: string, conversationId: string): Promise<void> {

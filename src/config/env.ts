@@ -29,6 +29,8 @@ const schema = z
     STORAGE_ENDPOINT: z.url().default('http://localhost:9000'),
     STORAGE_REGION: z.string().min(1).default('auto'),
     STORAGE_BUCKET: z.string().min(1).default('braidsbook'),
+    // Never readable by the public: its files are opened with links that expire.
+    STORAGE_PRIVATE_BUCKET: z.string().min(1).default('braidsbook-private'),
     STORAGE_ACCESS_KEY: z.string().min(1).default(LOCAL_STORAGE_KEY),
     STORAGE_SECRET_KEY: z.string().min(1).default(LOCAL_STORAGE_SECRET),
   })
@@ -48,6 +50,10 @@ const schema = z
         'STORAGE_ENDPOINT, STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY are required in production',
     },
   )
+  .refine((env) => env.STORAGE_PRIVATE_BUCKET !== env.STORAGE_BUCKET, {
+    path: ['STORAGE_PRIVATE_BUCKET'],
+    message: 'Must be another bucket than STORAGE_BUCKET, which is public',
+  })
   .refine(
     (env) => env.NODE_ENV !== 'production' || !env.REDIS_URL.startsWith('redis://localhost'),
     { path: ['REDIS_URL'], message: 'Required in production' },

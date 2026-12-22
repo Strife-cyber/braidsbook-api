@@ -17,16 +17,19 @@ import {
   maxUploadBytes,
   type StartUploadDto,
   type UploadDto,
+  type Visibility,
 } from './file.contracts.js';
-import { ObjectStorage } from './object-storage.js';
+import { ObjectStorage, PRIVATE_PREFIX } from './object-storage.js';
 import { isUnused } from './unused-file.js';
 
 const LINK_SECONDS = 600;
+const READ_SECONDS = 3600;
 const UNUSED_AFTER_MS = 24 * 3_600_000;
 
 export const removeUnusedFile = defineJob('file.remove_unused', z.object({ fileId: z.uuid() }));
 
-const folderOf = (userId: string) => `uploads/${userId}/`;
+const folderOf = (userId: string, visibility: Visibility) =>
+  `${visibility === 'private' ? PRIVATE_PREFIX : 'uploads/'}${userId}/`;
 // Imported pictures keep their old absolute address, which is not in our bucket.
 const isImported = (storageKey: string) => /^https?:\/\//i.test(storageKey);
 
@@ -43,11 +46,14 @@ export class FileService {
   }
 
   // A file nobody used a day later is removed.
-  async start(userId: string, { mimeType, sizeBytes }: StartUploadDto): Promise<UploadDto> {
+  async start(
+    userId: string,
+    { mimeType, sizeBytes, visibility }: StartUploadDto,
+  ): Promise<UploadDto> {
     const max = await this.settings.get(maxUploadBytes);
     if (sizeBytes > max[kindOf(mimeType)]) throw new AppError('file.too_large');
     const fileId = uuidv7();
-    const storageKey = `${folderOf(userId)}${fileId}.${EXTENSIONS[mimeType]}`;
+    const storageKey = `${folderOf(userId, visibility)}${fileId}.${EXTENSIONS[mimeType]}`;
     const now = this.clock.now().getTime();
     const uploadUrl = await this.storage.uploadUrl(storageKey, mimeType, sizeBytes, LINK_SECONDS);
     await this.db.transaction(async (tx) => {
@@ -63,19 +69,30 @@ export class FileService {
   }
 
   // Before a file is used anywhere: the caller uploaded it, it arrived, and it is the right kind.
-  async requireUploaded(userId: string, fileIds: string[], kinds: MediaKind[]): Promise<void> {
+  async requireUploaded(
+    userId: string,
+    fileIds: string[],
+    kinds: MediaKind[],
+    visibility: Visibility = 'public',
+  ): Promise<void> {
     if (fileIds.length === 0) return;
     const rows = await this.db
       .select({ storageKey: files.storageKey, mimeType: files.mimeType })
       .from(files)
       .where(inArray(files.id, fileIds));
-    const own = rows.filter((row) => row.storageKey.startsWith(folderOf(userId)));
+    const own = rows.filter((row) => row.storageKey.startsWith(folderOf(userId, visibility)));
     if (own.length < new Set(fileIds).size) throw new AppError('common.not_found');
     if (own.some((row) => !kinds.includes(kindOf(row.mimeType)))) {
       throw new AppError('file.wrong_type');
     }
     const arrived = await Promise.all(own.map((row) => this.storage.has(row.storageKey)));
     if (arrived.includes(false)) throw new AppError('file.not_uploaded');
+  }
+
+  // Whoever has the link can open the file until it expires: give it only to those who may.
+  async privateLink(storageKey: string): Promise<{ url: string; expiresAt: string }> {
+    const expiresAt = new Date(this.clock.now().getTime() + READ_SECONDS * 1000).toISOString();
+    return { url: await this.storage.readUrl(storageKey, READ_SECONDS), expiresAt };
   }
 
   // Call it when something stops using these files; the ones still used elsewhere stay.
