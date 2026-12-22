@@ -355,6 +355,14 @@ the active announcements, newest first, at most 50.
 - Notes: the app no longer receives stored slots; the API returns the free start times computed from
   weekly hours, days off, special hours, time off and existing bookings, for the hairstyle's duration.
   This is the biggest change in the whole move. Weekday numbering is never exposed (names only).
+- Built 2026-12-22. `GET /hairdressers/{id}/availability?hairstyleId&from&to` answers
+  `{ timezone, durationMinutes, days: [{ date, times: ["...Z"] }] }`; `GET /salons/{id}/availability` takes an
+  optional `hairdresserId` and its times are `{ startsAt, hairdresserIds }`. Dates are those of the place, 92 days
+  at most, and days with no free time are left out. `.../merged/dates` is gone: the same answer gives the dates.
+- Start times are one hour apart from the start of each shift, as in the app today, but the server decides now.
+- Salon staff work their own hours while the salon is open. Staff without hours follow the salon's. The salon's
+  days off close everybody.
+- A new time proposed for a booking (C5) is kept free for it.
 
 **C3. Create a reservation** (`POST /tools/reservation` -> `POST /reservations`). Schema: `reservations`,
 `coupon_redemptions`, `promo_code_redemptions`, `conversations` (one chat per reservation).

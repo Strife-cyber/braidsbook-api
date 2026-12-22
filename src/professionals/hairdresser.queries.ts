@@ -1,4 +1,15 @@
-import { and, eq, exists, isNull, lte, notExists, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  isNull,
+  lte,
+  notExists,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { Db } from '../db/db.module.js';
 import {
@@ -101,22 +112,31 @@ export function offersService(db: Db, hairstyleId?: string): SQL {
   );
 }
 
-// The calendar has weekly hours, or special hours still to come.
+// Weekly hours, or special hours still to come.
+const calendarHasHours = (calendarId: SQLWrapper, today: string) => sql`(EXISTS (
+    SELECT 1 FROM calendar_weekly_hours w WHERE w.calendar_id = ${calendarId})
+  OR EXISTS (SELECT 1 FROM calendar_special_hours s
+    WHERE s.calendar_id = ${calendarId} AND s.on_date >= ${today}::date))`;
+
+const isOpenOn = (calendarId: SQLWrapper, date: string) => sql`(EXISTS (
+    SELECT 1 FROM calendar_special_hours s
+    WHERE s.calendar_id = ${calendarId} AND s.on_date = ${date}::date)
+  OR EXISTS (SELECT 1 FROM calendar_weekly_hours w WHERE w.calendar_id = ${calendarId}
+    AND w.weekday = to_char(${date}::date, 'FMday')::weekday))`;
+
+// Staff without hours of their own follow those of their salon.
 export function hasHours(today: string): SQL<boolean> {
-  return sql<boolean>`(EXISTS (SELECT 1 FROM calendar_weekly_hours w
-      WHERE w.calendar_id = ${hairdressers.calendarId})
-    OR EXISTS (SELECT 1 FROM calendar_special_hours s
-      WHERE s.calendar_id = ${hairdressers.calendarId} AND s.on_date >= ${today}::date))`;
+  return sql<boolean>`(${calendarHasHours(hairdressers.calendarId, today)}
+    OR ${calendarHasHours(salons.calendarId, today)})`;
 }
 
 // Works on that date. Says nothing about free slots: bookings are not looked at.
-export function worksOn(date: string): SQL {
-  return sql`(NOT EXISTS (SELECT 1 FROM calendar_days_off o
-      WHERE o.calendar_id = ${hairdressers.calendarId} AND o.on_date = ${date}::date)
+export function worksOn(date: string, today: string): SQL {
+  return sql`(NOT EXISTS (SELECT 1 FROM calendar_days_off o WHERE o.on_date = ${date}::date
+      AND o.calendar_id IN (${hairdressers.calendarId}, ${salons.calendarId}))
     AND NOT EXISTS (SELECT 1 FROM time_off t WHERE t.hairdresser_id = ${hairdressers.userId}
       AND t.status = 'approved' AND ${date}::date BETWEEN t.from_date AND t.to_date)
-    AND (EXISTS (SELECT 1 FROM calendar_special_hours s
-        WHERE s.calendar_id = ${hairdressers.calendarId} AND s.on_date = ${date}::date)
-      OR EXISTS (SELECT 1 FROM calendar_weekly_hours w WHERE w.calendar_id = ${hairdressers.calendarId}
-        AND w.weekday = to_char(${date}::date, 'FMday')::weekday)))`;
+    AND (${isOpenOn(hairdressers.calendarId, date)}
+      OR (NOT ${calendarHasHours(hairdressers.calendarId, today)}
+        AND ${isOpenOn(salons.calendarId, date)})))`;
 }
