@@ -91,6 +91,8 @@ export const fr = {
     'Le nom et la description d’une coiffure du catalogue ne peuvent pas être modifiés.',
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
+  'problem.plan.upgrade_required.title': 'Abonnement requis',
+  'problem.plan.upgrade_required.detail': 'Cette fonction est réservée aux abonnements payants.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',

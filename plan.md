@@ -471,6 +471,10 @@ become special hours; the app edits rules, not thousands of generated slots.
 `POST /me/gallery`, `DELETE /me/gallery/{fileId}`. Replaces `/upload` and the old multipart routes.
 
 **D5. Stats** (`GET /tools/stats/overview` -> `GET /me/stats`): computed from reservations and reviews.
+- Built 2026-12-22. `?period=week|month|year`. Same content as before, plus the rating of the period. Amounts are money
+  objects, `trendPct` is `trendPercent`, `reservations` has `byStatus`, `datetime` is `startsAt`.
+- Days follow the timezone of the place, weeks start on Monday, and discounts are taken off the revenue.
+- Paid plans only, as before: `plan.upgrade_required` (was `PRO_ONLY`). For salon staff the plan of the salon counts.
 
 ### Wave E. Talk and be told
 

@@ -4,6 +4,7 @@ import { CatalogueModule } from '../catalogue/catalogue.module.js';
 import { MarketingModule } from '../marketing/marketing.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { ProfessionalsModule } from '../professionals/professionals.module.js';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { ChangeReservationService } from './change-reservation.service.js';
 import { CreateReservationService } from './create-reservation.service.js';
 import { PenaltyService } from './penalty.service.js';
@@ -18,17 +19,26 @@ import { SearchController } from './search/search.controller.js';
 import { SearchService } from './search/search.service.js';
 import { SearchAnswerService } from './search/search-answer.service.js';
 import { SearchChoiceService } from './search/search-choice.service.js';
+import { StatsController } from './stats/stats.controller.js';
+import { StatsService } from './stats/stats.service.js';
 
 @Module({
   imports: [
+    SubscriptionsModule,
     NotificationsModule,
     AvailabilityModule,
     CatalogueModule,
     MarketingModule,
     ProfessionalsModule,
   ],
-  controllers: [SearchController, ReservationController, ReservationChangesController],
+  controllers: [
+    StatsController,
+    SearchController,
+    ReservationController,
+    ReservationChangesController,
+  ],
   providers: [
+    StatsService,
     ReservationWriter,
     CandidateService,
     SearchService,
