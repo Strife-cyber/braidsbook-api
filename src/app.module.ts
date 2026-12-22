@@ -17,6 +17,7 @@ import { MailModule } from './mail/mail.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -32,6 +33,7 @@ import { ShopModule } from './shop/shop.module.js';
     JobsModule,
     AuthModule,
     RateLimitModule,
+    RealtimeModule,
     FilesModule,
     IdentityModule,
     GeographyModule,

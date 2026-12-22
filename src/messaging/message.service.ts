@@ -6,7 +6,14 @@ import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { conversationParticipants, messageAttachments, messages } from '../db/schema/index.js';
 import { FileService } from '../files/file.service.js';
-import type { Message, MessagePageDto, MessageQueryDto, SendMessageDto } from './chat.contracts.js';
+import { LiveEvents } from '../realtime/live-events.js';
+import {
+  ConversationParamsDto,
+  type Message,
+  type MessagePageDto,
+  type MessageQueryDto,
+  type SendMessageDto,
+} from './chat.contracts.js';
 import { MessagePresenter } from './message-presenter.service.js';
 
 // A chat of other people answers "not found", like one that does not exist.
@@ -17,7 +24,10 @@ export class MessageService {
     private readonly clock: Clock,
     private readonly files: FileService,
     private readonly presenter: MessagePresenter,
-  ) {}
+    private readonly live: LiveEvents,
+  ) {
+    this.live.on('chat:typing', (userId, data) => this.typing(userId, data));
+  }
 
   // Newest first.
   async list(
@@ -93,6 +103,7 @@ export class MessageService {
     });
     const [message] = await this.presenter.present([saved]);
     if (!message) throw new Error('The message was not found');
+    this.live.send(await this.people(conversationId), 'chat:message', message);
     return message;
   }
 
@@ -105,10 +116,15 @@ export class MessageService {
       .where(and(eq(messages.id, lastMessageId), eq(messages.conversationId, conversationId)));
     const [row] = await seen;
     if (!row) throw new AppError('common.not_found');
-    await this.db
+    const [updated] = await this.db
       .update(conversationParticipants)
       .set({ lastReadAt: sql`greatest(${conversationParticipants.lastReadAt}, (${seen}))` })
-      .where(this.isParticipant(userId, conversationId));
+      .where(this.isParticipant(userId, conversationId))
+      .returning({ lastReadAt: conversationParticipants.lastReadAt });
+    if (!updated?.lastReadAt) return;
+    const lastReadAt = updated.lastReadAt.toISOString();
+    const people = await this.people(conversationId);
+    this.live.send(people, 'chat:read', { conversationId, userId, lastReadAt });
   }
 
   // Only for the caller; the others keep the chat.
@@ -122,7 +138,7 @@ export class MessageService {
   }
 
   async remove(userId: string, messageId: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
+    const conversationId = await this.db.transaction(async (tx) => {
       const attached = await tx
         .select({ fileId: messageAttachments.fileId })
         .from(messageAttachments)
@@ -130,13 +146,36 @@ export class MessageService {
       const removed = await tx
         .delete(messages)
         .where(and(eq(messages.id, messageId), eq(messages.senderId, userId)))
-        .returning({ id: messages.id });
-      if (removed.length === 0) throw new AppError('common.not_found');
+        .returning({ conversationId: messages.conversationId });
+      const [message] = removed;
+      if (!message) throw new AppError('common.not_found');
       await this.files.release(
         tx,
         attached.map((row) => row.fileId),
       );
+      return message.conversationId;
     });
+    const people = await this.people(conversationId);
+    this.live.send(people, 'chat:message-deleted', { conversationId, messageId });
+  }
+
+  // Never saved. Wrong input or someone else's chat is simply ignored.
+  private async typing(userId: string, data: unknown): Promise<void> {
+    const parsed = ConversationParamsDto.schema.safeParse(data);
+    if (!parsed.success) return;
+    const { conversationId } = parsed.data;
+    const people = await this.people(conversationId);
+    if (!people.includes(userId)) return;
+    const others = people.filter((id) => id !== userId);
+    this.live.send(others, 'chat:typing', { conversationId, userId });
+  }
+
+  private async people(conversationId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ userId: conversationParticipants.userId })
+      .from(conversationParticipants)
+      .where(eq(conversationParticipants.conversationId, conversationId));
+    return rows.map((row) => row.userId);
   }
 
   private async requireParticipant(userId: string, conversationId: string): Promise<void> {
