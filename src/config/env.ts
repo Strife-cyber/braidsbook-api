@@ -8,6 +8,16 @@ const LOCAL_STORAGE_SECRET = '1'.padStart(64, '0');
 const LOCAL_LIVEKIT_KEY = 'braidsbook-dev';
 const LOCAL_LIVEKIT_SECRET = 'local-livekit-secret-local-livekit-secret';
 
+// Exactly what a browser sends as its origin: no path and no final slash.
+const isOrigin = (value: string) => URL.canParse(value) && new URL(value).origin === value;
+const originsSchema = z
+  .string()
+  .default('')
+  .transform((list) => list.split(',').flatMap((origin) => origin.trim() || []))
+  .refine((origins) => origins.every(isOrigin), {
+    message: 'Addresses like https://www.example.com, separated by commas',
+  });
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -41,7 +51,15 @@ const schema = z
     LIVEKIT_URL: z.url({ protocol: /^wss?$/ }).default('ws://localhost:7880'),
     LIVEKIT_API_KEY: z.string().min(1).default(LOCAL_LIVEKIT_KEY),
     LIVEKIT_API_SECRET: z.string().min(32).default(LOCAL_LIVEKIT_SECRET),
+    // The websites whose pages may call the API and the chat. Empty: none; the app needs no entry.
+    WEB_ORIGINS: originsSchema,
   })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      env.WEB_ORIGINS.every((origin) => origin.startsWith('https://')),
+    { path: ['WEB_ORIGINS'], message: 'Only https addresses in production' },
+  )
   .refine((env) => env.NODE_ENV !== 'production' || env.FILES_PUBLIC_URL.startsWith('https://'), {
     path: ['FILES_PUBLIC_URL'],
     message: 'Required in production',

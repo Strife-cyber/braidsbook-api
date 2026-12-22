@@ -940,8 +940,11 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 
 What the website needs beyond the contracts of the app. Approved: `WEB_ORIGINS`, `cities`, `city_intros` and `articles`.
 
-**J1. Calls from a browser.** Browsers refuse the API today: no web origin is allowed. Needs one new environment variable
-with the allowed origins (`WEB_ORIGINS`), for the API and the chat socket. Everything else on the website depends on it.
+**J1. Calls from a browser.** Built 2026-12-22. `WEB_ORIGINS` lists the websites that may call the API and the chat socket
+(`https://www.example.com`, separated by commas, no final slash). Empty, no website may. The app is not concerned.
+- The website sends its token in `Authorization`, as the app does. The API sets and reads no cookie.
+- To do at deployment: pictures go straight from the browser to the storage bucket, which has its own list of allowed
+  websites (CORS of the bucket, set in the Google console).
 
 **J2. Browser push.** Nothing to build: `PUT /me/devices` already takes `platform: web`. To check once with a real browser.
 
@@ -1023,7 +1026,7 @@ Tick when merged and handed over. Phase 0 first.
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | I1 and I2 built; I3 needs its design first |
-| J | J1 to J6 | J2 needs nothing; J4 waits for Stripe; the rest to do |
+| J | J1 to J6 | J1 built; J2 needs nothing; J4 waits for Stripe; J3, J5, J6 to do |
 
 ## 9. Cutover
 

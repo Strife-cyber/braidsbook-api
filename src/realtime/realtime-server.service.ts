@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import {
   type BeforeApplicationShutdown,
+  Inject,
   Injectable,
   Logger,
   type OnApplicationBootstrap,
@@ -10,6 +11,8 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { Server, type Socket } from 'socket.io';
 import { AccessTokenService } from '../auth/access-token.service.js';
 import { Clock } from '../common/clock/clock.js';
+import type { Env } from '../config/env.js';
+import { ENV } from '../db/db.module.js';
 import { RedisService } from '../redis/redis.service.js';
 import { LiveEvents } from './live-events.js';
 
@@ -25,6 +28,7 @@ export class RealtimeServer implements OnApplicationBootstrap, BeforeApplication
   private io: Server | undefined;
 
   constructor(
+    @Inject(ENV) private readonly env: Env,
     private readonly host: HttpAdapterHost,
     private readonly tokens: AccessTokenService,
     private readonly redis: RedisService,
@@ -37,6 +41,7 @@ export class RealtimeServer implements OnApplicationBootstrap, BeforeApplication
     const io = new Server(http, {
       serveClient: false,
       maxHttpBufferSize: MAX_MESSAGE_BYTES,
+      cors: { origin: this.env.WEB_ORIGINS },
       adapter: this.adapter(),
     });
     io.use((socket, next) => {
