@@ -1,6 +1,7 @@
 import type { Language } from '../common/i18n/language.js';
 import type { Text } from './notification-text.js';
 import { type SalonNotice, salonNoticeText } from './salon-notice-text.js';
+import { type ServiceNotice, serviceNoticeText } from './service-notice-text.js';
 import { type TimeOffNotice, timeOffNoticeText } from './time-off-notice-text.js';
 
 export const MISSING = ['picture', 'services', 'hours', 'gallery'] as const;
@@ -10,6 +11,7 @@ export type Notice =
   | { kind: 'account_suspended'; days: number }
   | { kind: 'account_reactivated' }
   | SalonNotice
+  | ServiceNotice
   | TimeOffNotice
   | { kind: 'profile_incomplete'; missing: Missing[] };
 
@@ -82,6 +84,10 @@ export function noticeText(notice: Notice, language: Language): Text {
             body: `Add ${list}: a complete profile gets more requests.`,
           };
     }
+    case 'service_proposed':
+    case 'service_approved':
+    case 'service_rejected':
+      return serviceNoticeText(notice, language);
     case 'time_off_requested':
     case 'time_off_added':
     case 'time_off_approved':

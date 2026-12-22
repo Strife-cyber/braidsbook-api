@@ -7,6 +7,7 @@ import {
   primaryKey,
   smallint,
   text,
+  timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -102,5 +103,29 @@ export const salonServiceHairdressers = pgTable(
       name: 'salon_service_hairdressers_pkey',
     }),
     check('salon_service_hairdressers_values', sql`(price >= 0) AND (duration_minutes > 0)`),
+  ],
+);
+
+export const serviceProposals = pgTable(
+  'service_proposals',
+  {
+    id: uuid().primaryKey(),
+    hairdresserId: uuid('hairdresser_id')
+      .notNull()
+      .references(() => salonMembers.hairdresserId, { onDelete: 'cascade' }),
+    hairstyleId: uuid('hairstyle_id')
+      .notNull()
+      .references(() => hairstyles.id, { onDelete: 'restrict' }),
+    price: bigint({ mode: 'number' }).notNull(),
+    durationMinutes: smallint('duration_minutes').notNull(),
+    note: text().default('').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique('service_proposals_hairdresser_id_hairstyle_id_key').on(
+      table.hairdresserId,
+      table.hairstyleId,
+    ),
+    check('service_proposals_values', sql`(price >= 0) AND (duration_minutes > 0)`),
   ],
 );

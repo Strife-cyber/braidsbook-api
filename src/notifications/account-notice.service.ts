@@ -12,6 +12,7 @@ import { notificationEmail } from '../mail/templates.js';
 import { MISSING, type Notice, noticeText } from './account-notice-text.js';
 import { DeviceService } from './device.service.js';
 import { SALON_KINDS } from './salon-notice-text.js';
+import { SERVICE_KINDS } from './service-notice-text.js';
 import { TIME_OFF_KINDS } from './time-off-notice-text.js';
 
 const notice: z.ZodType<Notice> = z.discriminatedUnion('kind', [
@@ -22,6 +23,12 @@ const notice: z.ZodType<Notice> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('account_suspended'), days: z.number() }),
   z.object({ kind: z.literal('account_reactivated') }),
   z.object({ kind: z.enum(SALON_KINDS), name: z.string() }),
+  z.object({
+    kind: z.enum(SERVICE_KINDS),
+    name: z.string(),
+    service: z.string(),
+    reason: z.string(),
+  }),
   z.object({
     kind: z.enum(TIME_OFF_KINDS),
     name: z.string(),

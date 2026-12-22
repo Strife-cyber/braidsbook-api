@@ -9,6 +9,7 @@ import {
   hairstyles,
   reservations,
   salonServices,
+  serviceProposals,
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { FileService } from '../files/file.service.js';
@@ -59,15 +60,15 @@ export class OwnHairstyleService {
     if (changed.length === 0) throw new AppError('service.official_hairstyle');
   }
 
-  // Called once the service is gone. A booking or another service may still point at it.
+  // Called once the service is gone. A booking, a proposal or another service may still point at it.
   async removeIfUnused(tx: Tx, userId: string, hairstyleId: string): Promise<void> {
     const one = { one: sql`1` };
     const pictures = await tx
       .select({ fileId: hairstyleImages.fileId })
       .from(hairstyleImages)
       .where(eq(hairstyleImages.hairstyleId, hairstyleId));
-    const users = [reservations, salonServices, hairdresserServices].map((table) =>
-      notExists(tx.select(one).from(table).where(eq(table.hairstyleId, hairstyles.id))),
+    const users = [reservations, salonServices, hairdresserServices, serviceProposals].map(
+      (table) => notExists(tx.select(one).from(table).where(eq(table.hairstyleId, hairstyles.id))),
     );
     const deleted = await tx
       .delete(hairstyles)

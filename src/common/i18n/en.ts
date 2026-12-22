@@ -85,6 +85,9 @@ export const en = {
   'problem.service.managed_by_salon.detail': 'Your services are managed by your salon.',
   'problem.service.already_offered.title': 'Service already offered',
   'problem.service.already_offered.detail': 'You already offer this hairstyle.',
+  'problem.service.already_proposed.title': 'Service already proposed',
+  'problem.service.already_proposed.detail':
+    'You already proposed this hairstyle: wait for the answer of the salon or take it back.',
   'problem.service.official_hairstyle.title': 'Catalogue hairstyle',
   'problem.service.official_hairstyle.detail':
     'The name and description of a catalogue hairstyle cannot be changed.',

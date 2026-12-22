@@ -50,6 +50,13 @@
       "when": 1797930613867,
       "tag": "0006_discount_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797936484188,
+      "tag": "0007_service_proposals",
+      "breakpoints": true
     }
   ]
 }

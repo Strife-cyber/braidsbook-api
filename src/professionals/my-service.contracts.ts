@@ -16,16 +16,18 @@ const ownHairstyleSchema = z.object({
 });
 
 // A hairstyle of the catalogue, or one of their own.
-export const addServiceSchema = z
-  .object({
-    ...serviceTerms,
-    hairstyleId: z.uuid().optional(),
-    hairstyle: ownHairstyleSchema.optional(),
-  })
-  .refine((body) => Boolean(body.hairstyleId) !== Boolean(body.hairstyle), {
-    path: ['hairstyleId'],
-    message: 'give either hairstyleId or hairstyle',
-  });
+export const addServiceFields = {
+  ...serviceTerms,
+  hairstyleId: z.uuid().optional(),
+  hairstyle: ownHairstyleSchema.optional(),
+};
+export const isOneHairstyle = (body: { hairstyleId?: unknown; hairstyle?: unknown }) =>
+  Boolean(body.hairstyleId) !== Boolean(body.hairstyle);
+export const oneHairstyle = {
+  path: ['hairstyleId'],
+  message: 'give either hairstyleId or hairstyle',
+};
+export const addServiceSchema = z.object(addServiceFields).refine(isOneHairstyle, oneHairstyle);
 
 export const myServiceSchema = offeredServiceSchema.extend({
   description: z.string(),
