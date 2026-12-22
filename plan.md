@@ -386,6 +386,12 @@ the active announcements, newest first, at most 50.
 salon views stay under `/salons/{id}/reservations`).
 - Notes: statuses follow G3. Old "awaiting payment" no longer exists (no payments). `updated` becomes
   the `rescheduling` flow (C5).
+- Built 2026-12-22. `GET /reservations` serves clients, hairdressers and salon owners: the role decides which bookings.
+  Filters: `status` (several, comma-separated), `from`, `to` (instants), `order` (`desc` by default), `offset`, `limit`.
+  `GET /salons/{id}/reservations` adds `hairdresserId`; `.../today` is the same call with `from` and `to`, and
+  `/salons/{id}/reservations/{id}` is `GET /reservations/{id}`.
+- Each side sees the other's name, picture and phone. Email addresses are no longer sent.
+- Someone else's booking answers 404.
 
 **C5. Change a reservation:** accept, refuse, cancel, complete, mark no-show, propose a new time, accept
 or refuse the proposal (`PUT /salons/{id}/reservations/{id}/status` and the hairdresser calls in
