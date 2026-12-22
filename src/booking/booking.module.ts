@@ -19,6 +19,7 @@ import { SearchController } from './search/search.controller.js';
 import { SearchService } from './search/search.service.js';
 import { SearchAnswerService } from './search/search-answer.service.js';
 import { SearchChoiceService } from './search/search-choice.service.js';
+import { PlatformStatsService } from './stats/platform-stats.service.js';
 import { SalonClientController } from './stats/salon-client.controller.js';
 import { SalonClientService } from './stats/salon-client.service.js';
 import { SalonDashboardService } from './stats/salon-dashboard.service.js';
@@ -49,6 +50,7 @@ import { StatsService } from './stats/stats.service.js';
     SalonStatsService,
     SalonDashboardService,
     SalonClientService,
+    PlatformStatsService,
     ReservationWriter,
     CandidateService,
     SearchService,
@@ -61,6 +63,6 @@ import { StatsService } from './stats/stats.service.js';
     ReservationReader,
     ReservationService,
   ],
-  exports: [ChangeReservationService],
+  exports: [ChangeReservationService, PlatformStatsService, ReservationService],
 })
 export class BookingModule {}

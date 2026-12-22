@@ -6,6 +6,7 @@ import { makePage } from '../common/pagination/pagination.js';
 import { DB, type Db } from '../db/db.module.js';
 import { reservations } from '../db/schema/index.js';
 import type {
+  ListAllReservationsDto,
   ListReservationsDto,
   ListSalonReservationsDto,
   Reservation,
@@ -31,12 +32,21 @@ export class ReservationService {
     query: ListSalonReservationsDto,
   ): Promise<ReservationPageDto> {
     await requireOwnSalon(this.db, ownerId, salonId);
+    return this.listAll({ ...query, salonId });
+  }
+
+  // Whoever they belong to: callers check first who may see them.
+  listAll(query: ListAllReservationsDto): Promise<ReservationPageDto> {
     const where = and(
-      eq(reservations.salonId, salonId),
+      query.salonId ? eq(reservations.salonId, query.salonId) : undefined,
       query.hairdresserId ? eq(reservations.hairdresserId, query.hairdresserId) : undefined,
       query.clientId ? eq(reservations.clientId, query.clientId) : undefined,
     );
     return this.page(where, query);
+  }
+
+  any(reservationId: string): Promise<Reservation> {
+    return this.reader.one(reservationId);
   }
 
   // Someone else's reservation answers like one that does not exist.

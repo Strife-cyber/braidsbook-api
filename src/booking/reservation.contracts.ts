@@ -85,11 +85,13 @@ export class ProposeTimeDto extends createZodDto(
   z.object({ startsAt: instant, reason: z.string().trim().min(1).max(500) }),
 ) {}
 export class ListReservationsDto extends createZodDto(listReservationsSchema) {}
-export class ListSalonReservationsDto extends createZodDto(
-  listReservationsSchema.extend({
-    hairdresserId: z.uuid().optional(),
-    clientId: z.uuid().optional(),
-  }),
+const listSalonReservationsSchema = listReservationsSchema.extend({
+  hairdresserId: z.uuid().optional(),
+  clientId: z.uuid().optional(),
+});
+export class ListSalonReservationsDto extends createZodDto(listSalonReservationsSchema) {}
+export class ListAllReservationsDto extends createZodDto(
+  listSalonReservationsSchema.extend({ salonId: z.uuid().optional() }),
 ) {}
 export class ReservationParamsDto extends createZodDto(z.object({ reservationId: z.uuid() })) {}
 export class ReservationPageDto extends createZodDto(pageSchema(reservationSchema)) {}
