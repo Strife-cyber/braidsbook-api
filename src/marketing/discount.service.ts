@@ -1,0 +1,95 @@
+import { Injectable } from '@nestjs/common';
+import { and, count, eq } from 'drizzle-orm';
+import { Clock } from '../common/clock/clock.js';
+import { AppError } from '../common/errors/app-error.js';
+import {
+  couponRedemptions,
+  coupons,
+  promoCodeRedemptions,
+  promoCodes,
+  reservations,
+} from '../db/schema/index.js';
+import type { Tx } from '../db/tx.js';
+import { discountAmount } from './discount.js';
+
+type Purchase = {
+  clientId: string;
+  salonId: string | null;
+  total: number;
+  couponCode?: string | undefined;
+  promoCode?: string | undefined;
+};
+
+export type Discount = { kind: 'coupon' | 'promo_code'; id: string; amount: number };
+
+// A cancelled or refused booking gives its code back, so a redemption row means "used".
+@Injectable()
+export class DiscountService {
+  constructor(private readonly clock: Clock) {}
+
+  // Locks the code until the transaction ends, so it cannot be used twice at the same moment.
+  async find(tx: Tx, purchase: Purchase): Promise<Discount | null> {
+    if (purchase.couponCode) return this.coupon(tx, purchase, purchase.couponCode);
+    if (purchase.promoCode) return this.promoCode(tx, purchase, purchase.promoCode);
+    return null;
+  }
+
+  async redeem(tx: Tx, reservationId: string, { kind, id, amount }: Discount): Promise<void> {
+    if (kind === 'coupon') {
+      await tx.insert(couponRedemptions).values({ couponId: id, reservationId, amount });
+    } else {
+      await tx.insert(promoCodeRedemptions).values({ promoCodeId: id, reservationId, amount });
+    }
+  }
+
+  private async coupon(tx: Tx, purchase: Purchase, code: string): Promise<Discount> {
+    const [coupon] = await tx
+      .select()
+      .from(coupons)
+      .where(and(eq(coupons.code, code), eq(coupons.clientId, purchase.clientId)))
+      .for('update');
+    if (!coupon || !this.isCurrent(coupon)) throw new AppError('discount.invalid');
+    const used = await tx
+      .select({ id: couponRedemptions.couponId })
+      .from(couponRedemptions)
+      .where(eq(couponRedemptions.couponId, coupon.id));
+    if (used.length > 0) throw new AppError('discount.invalid');
+    this.requireMinimum(coupon.minAmount, purchase.total);
+    return { kind: 'coupon', id: coupon.id, amount: discountAmount(coupon, purchase.total) };
+  }
+
+  // Once per client, up to its number of uses.
+  private async promoCode(tx: Tx, purchase: Purchase, code: string): Promise<Discount> {
+    const [promo] = await tx
+      .select()
+      .from(promoCodes)
+      .where(eq(promoCodes.code, code))
+      .for('update');
+    const wrongSalon = promo?.salonId && promo.salonId !== purchase.salonId;
+    if (!promo?.active || !this.isCurrent(promo) || wrongSalon) {
+      throw new AppError('discount.invalid');
+    }
+    const used = eq(promoCodeRedemptions.promoCodeId, promo.id);
+    const [[all], [mine]] = await Promise.all([
+      tx.select({ total: count() }).from(promoCodeRedemptions).where(used),
+      tx
+        .select({ total: count() })
+        .from(promoCodeRedemptions)
+        .innerJoin(reservations, eq(reservations.id, promoCodeRedemptions.reservationId))
+        .where(and(used, eq(reservations.clientId, purchase.clientId))),
+    ]);
+    const isUsedUp = promo.maxUses !== null && (all?.total ?? 0) >= promo.maxUses;
+    if (isUsedUp || (mine?.total ?? 0) > 0) throw new AppError('discount.invalid');
+    this.requireMinimum(promo.minAmount, purchase.total);
+    return { kind: 'promo_code', id: promo.id, amount: discountAmount(promo, purchase.total) };
+  }
+
+  private isCurrent(code: { validFrom: Date; validUntil: Date | null }): boolean {
+    const now = this.clock.now();
+    return code.validFrom <= now && (code.validUntil === null || code.validUntil > now);
+  }
+
+  private requireMinimum(minimum: number, total: number): void {
+    if (total < minimum) throw new AppError('discount.minimum_not_reached');
+  }
+}

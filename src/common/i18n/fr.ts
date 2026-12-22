@@ -43,6 +43,25 @@ export const fr = {
   'problem.registration.currency_mismatch.detail': 'Les prix doivent être dans la devise du pays.',
   'problem.reservation.overlap.title': 'Créneau indisponible',
   'problem.reservation.overlap.detail': 'Ce créneau chevauche une réservation existante.',
+  'problem.reservation.time_unavailable.title': 'Horaire indisponible',
+  'problem.reservation.time_unavailable.detail':
+    'Ce rendez-vous n’est pas possible à cette heure. Choisissez un autre horaire.',
+  'problem.reservation.hairdresser_full.title': 'Agenda complet',
+  'problem.reservation.hairdresser_full.detail':
+    'Cette personne ne prend plus de rendez-vous ce mois-ci.',
+  'problem.reservation.mode_unavailable.title': 'Lieu non proposé',
+  'problem.reservation.mode_unavailable.detail':
+    'Cette prestation n’est pas proposée à cet endroit.',
+  'problem.reservation.home_required.title': 'Adresse manquante',
+  'problem.reservation.home_required.detail': 'Ajoutez votre adresse avant de réserver à domicile.',
+  'problem.reservation.home_too_far.title': 'Adresse trop éloignée',
+  'problem.reservation.home_too_far.detail':
+    'Votre adresse est dans un autre pays que ce professionnel.',
+  'problem.discount.invalid.title': 'Code non valable',
+  'problem.discount.invalid.detail': 'Ce code n’existe pas, a expiré ou a déjà été utilisé.',
+  'problem.discount.minimum_not_reached.title': 'Montant insuffisant',
+  'problem.discount.minimum_not_reached.detail':
+    'Le montant de la réservation est trop bas pour ce code.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',
