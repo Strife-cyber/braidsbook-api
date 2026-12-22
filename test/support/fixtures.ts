@@ -147,12 +147,14 @@ export async function startTestApp() {
     method: 'GET' | 'PUT' | 'POST' | 'DELETE',
     url: string,
     as?: { userId: string; role: RoleName },
+    body?: object,
   ) => {
     const token = as && (await app.get(AccessTokenService).sign({ ...as, language: 'fr' }));
     return app.inject({
       method,
       url: `/api/v2/${url}`,
       headers: token ? { authorization: `Bearer ${token}` } : {},
+      ...(body && { payload: body }),
       // A new address per call keeps the rate limiter out of the way.
       remoteAddress: `10.20.${Math.floor(++calls / 250)}.${calls % 250}`,
     });

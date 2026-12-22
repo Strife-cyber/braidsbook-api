@@ -344,6 +344,8 @@ the active announcements, newest first, at most 50.
 
 **C1. Client home places.** New contract, needed because the old API took a text address:
 `GET/PUT /me/home` (client_homes). The app sends a place picked from search (coordinates and label).
+- Built 2026-12-22. `PUT` takes `{ label, latitude, longitude, countryCode, googlePlaceId? }`; both answer
+  `{ place }`, where `place` is null until the client gives an address. The server works out the timezone.
 
 **C2. Availability, read side** (`GET /tools/dispo` as read by clients,
 `GET /salons/{id}/availability/merged`, `.../merged/dates` -> `GET /hairdressers/{id}/availability?from&to&hairstyleId`,
