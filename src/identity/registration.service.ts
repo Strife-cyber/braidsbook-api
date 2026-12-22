@@ -1,10 +1,10 @@
-import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { PasswordService } from '../auth/password.service.js';
 import type { RoleName } from '../auth/roles.js';
 import { SessionService } from '../auth/session.service.js';
+import { randomCode } from '../common/codes/random-code.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { isDbError, UNIQUE_VIOLATION } from '../db/errors.js';
@@ -23,6 +23,7 @@ import {
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { PlaceService } from '../geography/place.service.js';
+import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import type {
   RegisterClient,
@@ -44,8 +45,6 @@ type Person = WithAccount<RegisterClient | RegisterHairdresser | RegisterSalonOw
 type RegistrationRole = keyof typeof ROLE_IDS;
 type WeeklyHour = RegisterHairdresser['weeklyHours'][number];
 
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
 @Injectable()
 export class RegistrationService {
   constructor(
@@ -54,6 +53,7 @@ export class RegistrationService {
     private readonly sessions: SessionService,
     private readonly places: PlaceService,
     private readonly verification: EmailVerificationService,
+    private readonly points: LoyaltyPoints,
   ) {}
 
   registerClient(
@@ -61,6 +61,7 @@ export class RegistrationService {
     social?: SocialIdentity,
   ): Promise<RegistrationResponse> {
     return this.register('client', input, social, async (tx, userId) => {
+      await this.points.earn(tx, userId, 'registration');
       await this.createReferralCode(tx, userId);
       if (input.referralCode) await this.linkSponsor(tx, userId, input.referralCode);
     });
@@ -224,10 +225,7 @@ export class RegistrationService {
 
   private async createReferralCode(tx: Tx, clientId: string): Promise<void> {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const code = Array.from(
-        { length: 8 },
-        () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
-      ).join('');
+      const code = randomCode(8);
       const inserted = await tx
         .insert(referralCodes)
         .values({ clientId, code })

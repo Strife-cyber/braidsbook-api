@@ -428,6 +428,14 @@ Schema: `reviews`. One review per finished reservation, rating 1 to 5.
 `GET /me/loyalty`, `POST /me/loyalty/rewards/{id}/redeem`). Schema: `loyalty_rewards`,
 `loyalty_point_entries`, `coupons`, `coupon_redemptions`. Notes: the points balance is computed from
 entries, not stored.
+- Built 2026-12-22. `GET /me/coupons` lists the usable ones, in pages. A coupon has `discountType`, `percentOff` or
+  `amountOff`, `minAmount`, `maxDiscount`, `validFrom`, `validUntil`. No more `clientId`, `couponRuleId`, `isUsed`.
+- `GET /me/loyalty`: `{ points, rewards }`. The client chooses a reward and **pays with points** (new: coupons used to be
+  created by themselves and cost nothing, so the same points gave coupons again and again). `check-generate` is gone.
+- Points (`loyalty.points` in `settings`): 15 for registering, 10 for a completed booking, 5 for a review.
+- `loyalty_rewards` starts empty. The old rules were 100, 200, 300, 500 and 1000 points.
+- **To decide:** coupons, promo codes and rewards have no currency. Percentages are fine; a fixed amount, a minimum or a
+  maximum is shown in the currency of the client's country and used in the currency of the booking.
 
 **C8. Referral** (`GET /referral/my-code`, `/my-stats`, `/verify` -> `GET /me/referral`,
 `GET /referral-codes/{code}`). Schema: `referral_codes`, `referrals`.

@@ -6,6 +6,7 @@ import { rescheduleProposals, reservationCancellations, reservations } from '../
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
+import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PenaltyService } from './penalty.service.js';
 import { completeReservation, expireReservation } from './reservation-jobs.js';
@@ -21,6 +22,7 @@ export class ReservationLifecycle implements OnModuleInit {
     private readonly discounts: DiscountService,
     private readonly penalties: PenaltyService,
     private readonly notifications: NotificationService,
+    private readonly points: LoyaltyPoints,
   ) {}
 
   onModuleInit(): void {
@@ -71,6 +73,7 @@ export class ReservationLifecycle implements OnModuleInit {
       const reservation = await this.lock(tx, reservationId);
       if (reservation?.status !== 'accepted' || reservation.startsAt > this.clock.now()) return;
       await this.setStatus(tx, reservationId, 'completed');
+      await this.points.earn(tx, reservation.clientId, 'booking', reservationId);
       await this.notifications.tell(tx, [reservation.clientId], 'service_ended', reservation.id);
     });
   }

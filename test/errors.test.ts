@@ -110,6 +110,7 @@ test('error codes carry their HTTP statuses', () => {
     'search.closed': { status: 409 },
     'search.already_answered': { status: 409 },
     'search.offer_unavailable': { status: 409 },
+    'loyalty.not_enough_points': { status: 409 },
     'discount.invalid': { status: 422 },
     'discount.minimum_not_reached': { status: 422 },
     'common.too_many_requests': { status: 429 },

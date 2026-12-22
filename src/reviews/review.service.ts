@@ -14,6 +14,7 @@ import {
   reviews,
   userProfiles,
 } from '../db/schema/index.js';
+import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { HairdresserService } from '../professionals/hairdresser.service.js';
 import { SalonService } from '../professionals/salon.service.js';
 import type {
@@ -38,6 +39,7 @@ export class ReviewService {
     private readonly fileUrls: FileUrls,
     private readonly hairdressers: HairdresserService,
     private readonly salons: SalonService,
+    private readonly points: LoyaltyPoints,
   ) {}
 
   // Only the client of a completed booking. Changing a review keeps its date and the reply to it.
@@ -57,6 +59,7 @@ export class ReviewService {
         .returning({ id: reviews.reservationId });
       if (changed.length > 0) return;
       await tx.insert(reviews).values({ ...input, reservationId, createdAt: this.clock.now() });
+      await this.points.earn(tx, clientId, 'review', reservationId);
     });
     const [review] = await this.rows().where(eq(reviews.reservationId, reservationId));
     if (!review) throw new AppError('common.not_found');
