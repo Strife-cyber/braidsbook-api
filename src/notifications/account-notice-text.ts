@@ -1,5 +1,6 @@
 import type { Language } from '../common/i18n/language.js';
 import type { Text } from './notification-text.js';
+import { type OrderNotice, orderNoticeText } from './order-notice-text.js';
 import { type SalonNotice, salonNoticeText } from './salon-notice-text.js';
 import { type ServiceNotice, serviceNoticeText } from './service-notice-text.js';
 import { type TimeOffNotice, timeOffNoticeText } from './time-off-notice-text.js';
@@ -10,6 +11,7 @@ export type Notice =
   | { kind: 'welcome'; role: 'client' | 'hairdresser' | 'salon_owner' }
   | { kind: 'account_suspended'; days: number }
   | { kind: 'account_reactivated' }
+  | OrderNotice
   | SalonNotice
   | ServiceNotice
   | TimeOffNotice
@@ -93,6 +95,14 @@ export function noticeText(notice: Notice, language: Language): Text {
     case 'time_off_approved':
     case 'time_off_rejected':
       return timeOffNoticeText(notice, language);
+    case 'order_placed':
+    case 'order_confirmed':
+    case 'order_ready':
+    case 'order_delivered':
+    case 'order_received':
+    case 'order_cancelled':
+    case 'order_withdrawn':
+      return orderNoticeText(notice, language);
     default:
       return salonNoticeText(notice, language);
   }
