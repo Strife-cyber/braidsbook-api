@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
@@ -19,6 +19,7 @@ import { HairdresserService } from '../professionals/hairdresser.service.js';
 import { SalonService } from '../professionals/salon.service.js';
 import type {
   ListReviewsDto,
+  ListSalonReviewsDto,
   ReviewDto,
   ReviewPageDto,
   ReviewSummaryDto,
@@ -61,7 +62,11 @@ export class ReviewService {
       await tx.insert(reviews).values({ ...input, reservationId, createdAt: this.clock.now() });
       await this.points.earn(tx, clientId, 'review', reservationId);
     });
-    const [review] = await this.rows().where(eq(reviews.reservationId, reservationId));
+    return this.one(reservationId);
+  }
+
+  async one(reviewId: string): Promise<ReviewDto> {
+    const [review] = await this.rows().where(eq(reviews.reservationId, reviewId));
     if (!review) throw new AppError('common.not_found');
     return this.present(review);
   }
@@ -71,9 +76,15 @@ export class ReviewService {
     return this.page(eq(reservations.hairdresserId, hairdresserId), query);
   }
 
-  async ofSalon(salonId: string, query: ListReviewsDto): Promise<ReviewPageDto> {
+  async ofSalon(salonId: string, query: ListSalonReviewsDto): Promise<ReviewPageDto> {
     await this.salons.requireVisible(salonId);
-    return this.page(eq(reservations.salonId, salonId), query);
+    const replied = query.hasReply ? isNotNull : isNull;
+    const about = and(
+      eq(reservations.salonId, salonId),
+      query.hairdresserId ? eq(reservations.hairdresserId, query.hairdresserId) : undefined,
+      query.hasReply === undefined ? undefined : replied(reviewReplies.reviewId),
+    );
+    return this.page(about, query);
   }
 
   async salonSummary(salonId: string): Promise<ReviewSummaryDto> {
@@ -87,7 +98,7 @@ export class ReviewService {
     return summarize(counts);
   }
 
-  private async page(about: SQL, query: ListReviewsDto): Promise<ReviewPageDto> {
+  private async page(about: SQL | undefined, query: ListReviewsDto): Promise<ReviewPageDto> {
     const where = and(about, query.rating ? eq(reviews.rating, query.rating) : undefined);
     const [rows, [counted]] = await Promise.all([
       this.rows()
@@ -99,6 +110,7 @@ export class ReviewService {
         .select({ total: count() })
         .from(reviews)
         .innerJoin(reservations, eq(reservations.id, reviews.reservationId))
+        .leftJoin(reviewReplies, eq(reviewReplies.reviewId, reviews.reservationId))
         .where(where),
     ]);
     const items = rows.map((row) => this.present(row));

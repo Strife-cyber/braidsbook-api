@@ -754,6 +754,12 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - A new client is one served for the first time (was: one who booked). Days follow the timezone of the salon.
 - Hours of the day, days of the week, lapsed clients and the list of best clients are not moved: the app does not use them.
 **F7. Reviews management** (`/reviews/manage`, `/reviews/{id}/reply`): `review_replies`.
+- Built 2026-12-22. `GET /salons/{id}/reviews/manage` is gone: `GET /salons/{id}/reviews` (B) already has the replies and
+  takes `?rating&hairdresserId&hasReply`.
+- `POST /salons/{id}/reviews/{reviewId}/reply { reply }` is `PUT` with `{ body }`; it answers the review. Sending it again
+  replaces the text and keeps the date. Owner only.
+- New: push and mail to the client at the first reply.
+
 **F8. Audit** (`/audit/role-changes` -> `GET /salons/{id}/audit`): reads `audit_log`.
 
 ### Small copies of photos (decided 2026-12-22, not started)
@@ -820,7 +826,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F6 built |
+| F | F1 to F8 | F1 to F7 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |
