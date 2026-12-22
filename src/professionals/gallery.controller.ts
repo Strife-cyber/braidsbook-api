@@ -1,0 +1,57 @@
+import { Controller, Delete, Get, HttpCode, Param, Query } from '@nestjs/common';
+import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ZodSerializerDto } from 'nestjs-zod';
+import { CurrentUser, type CurrentUserData, Public, Roles } from '../auth/auth.decorators.js';
+import {
+  GalleryPageDto,
+  GalleryQueryDto,
+  HairdresserMediaParamsDto,
+  SalonMediaParamsDto,
+} from './gallery.contracts.js';
+import { GalleryService } from './gallery.service.js';
+import { HairdresserParamsDto } from './hairdresser.contracts.js';
+import { SalonParamsDto } from './salon.contracts.js';
+
+@ApiTags('galleries')
+@Controller()
+export class GalleryController {
+  constructor(private readonly gallery: GalleryService) {}
+
+  @Public()
+  @Get('hairdressers/:hairdresserId/gallery')
+  @ZodSerializerDto(GalleryPageDto)
+  @ApiOkResponse({ type: GalleryPageDto })
+  ofHairdresser(@Param() params: HairdresserParamsDto, @Query() query: GalleryQueryDto) {
+    return this.gallery.ofHairdresser(params.hairdresserId, query);
+  }
+
+  @Roles('hairdresser')
+  @Delete('hairdressers/:hairdresserId/gallery/:mediaId')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  deleteFromHairdresser(
+    @CurrentUser() user: CurrentUserData,
+    @Param() params: HairdresserMediaParamsDto,
+  ): Promise<void> {
+    return this.gallery.deleteFromHairdresser(user.userId, params.hairdresserId, params.mediaId);
+  }
+
+  @Public()
+  @Get('salons/:salonId/gallery')
+  @ZodSerializerDto(GalleryPageDto)
+  @ApiOkResponse({ type: GalleryPageDto })
+  ofSalon(@Param() params: SalonParamsDto, @Query() query: GalleryQueryDto) {
+    return this.gallery.ofSalon(params.salonId, query);
+  }
+
+  @Roles('salon_owner')
+  @Delete('salons/:salonId/gallery/:mediaId')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  deleteFromSalon(
+    @CurrentUser() user: CurrentUserData,
+    @Param() params: SalonMediaParamsDto,
+  ): Promise<void> {
+    return this.gallery.deleteFromSalon(user.userId, params.salonId, params.mediaId);
+  }
+}

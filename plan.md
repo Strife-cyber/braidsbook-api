@@ -277,10 +277,15 @@ temps_moy, description, images }], currentPage, totalPages, totalElements, ... }
 - The second path part is the **service** id, not the hairstyle id. Lookup by username is gone.
 - Blocked, suspended and deleted users, and staff of a closed or suspended salon, are `404`.
 
-**B4. Gallery** (`GET /users/hairdressers/{id}/galery`, `DELETE .../galery/{mediaId}`,
-`GET/DELETE /salons/{id}/gallery...` -> `GET /hairdressers/{id}/gallery`, `GET /salons/{id}/gallery`,
-and the owner's delete). Schema: `hairdresser_photos`, `salon_photos`, `files`. Uploading is the S3
-presigned flow (see D4).
+**B4. Gallery** (built): `GET /api/v2/hairdressers/{hairdresserId}/gallery` (was `/users/hairdressers/{id}/galery`)
+and `GET /salons/{salonId}/gallery`, public, paged, oldest first. `DELETE .../gallery/{mediaId}` for the
+hairdresser themself or the salon's owner (`204`; `403 auth.forbidden` for anyone else).
+- Both galleries have the same item: `{ id, type: image | video, url, mimeType, uploadedAt }`. `fileUrl`
+  and `image_url` become `url`; `createdDate` and `created_at` become `uploadedAt`.
+- Gone, not in the schema: `fileName`, `caption`, `uploaded_by`, `uploader_name`, `sort_order`.
+- Deleting removes the picture from the gallery only. The stored file and its `files` row stay, because an
+  imported file can also be an avatar or a hairstyle picture. **Left for D4:** cleaning up unused files.
+- Uploading is the S3 presigned flow (D4).
 
 **B5. Salons** (built): `GET /api/v2/salons`, `GET /salons/{salonId}` (was `/salons/{id}/public`) and
 `GET /salons/{salonId}/services` (was `/salons/{id}/catalog`), all public.
@@ -461,7 +466,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | B1 to B3 and B5 built |
+| B | B1 to B8 | B1 to B5 built |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |
