@@ -34,6 +34,7 @@ export class ReservationService {
     const where = and(
       eq(reservations.salonId, salonId),
       query.hairdresserId ? eq(reservations.hairdresserId, query.hairdresserId) : undefined,
+      query.clientId ? eq(reservations.clientId, query.clientId) : undefined,
     );
     return this.page(where, query);
   }

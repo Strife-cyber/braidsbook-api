@@ -86,7 +86,10 @@ export class ProposeTimeDto extends createZodDto(
 ) {}
 export class ListReservationsDto extends createZodDto(listReservationsSchema) {}
 export class ListSalonReservationsDto extends createZodDto(
-  listReservationsSchema.extend({ hairdresserId: z.uuid().optional() }),
+  listReservationsSchema.extend({
+    hairdresserId: z.uuid().optional(),
+    clientId: z.uuid().optional(),
+  }),
 ) {}
 export class ReservationParamsDto extends createZodDto(z.object({ reservationId: z.uuid() })) {}
 export class ReservationPageDto extends createZodDto(pageSchema(reservationSchema)) {}

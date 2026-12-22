@@ -19,6 +19,8 @@ import { SearchController } from './search/search.controller.js';
 import { SearchService } from './search/search.service.js';
 import { SearchAnswerService } from './search/search-answer.service.js';
 import { SearchChoiceService } from './search/search-choice.service.js';
+import { SalonClientController } from './stats/salon-client.controller.js';
+import { SalonClientService } from './stats/salon-client.service.js';
 import { SalonDashboardService } from './stats/salon-dashboard.service.js';
 import { SalonStatsController } from './stats/salon-stats.controller.js';
 import { SalonStatsService } from './stats/salon-stats.service.js';
@@ -37,6 +39,7 @@ import { StatsService } from './stats/stats.service.js';
   controllers: [
     StatsController,
     SalonStatsController,
+    SalonClientController,
     SearchController,
     ReservationController,
     ReservationChangesController,
@@ -45,6 +48,7 @@ import { StatsService } from './stats/stats.service.js';
     StatsService,
     SalonStatsService,
     SalonDashboardService,
+    SalonClientService,
     ReservationWriter,
     CandidateService,
     SearchService,
