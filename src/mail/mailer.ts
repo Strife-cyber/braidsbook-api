@@ -3,7 +3,13 @@ import { createTransport, type Transporter } from 'nodemailer';
 import type { Env } from '../config/env.js';
 import { ENV } from '../db/db.module.js';
 
-export type MailMessage = { to: string; subject: string; text: string; html: string };
+export type MailMessage = {
+  to: string;
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html: string;
+};
 
 export abstract class Mailer {
   abstract send(message: MailMessage): Promise<void>;

@@ -160,6 +160,8 @@ export const en = {
   'problem.promo_code.exists.detail': 'Another promo code already has this code.',
   'problem.promo_code.in_use.title': 'Deletion not possible',
   'problem.promo_code.in_use.detail': 'Bookings used this code. Switch it off instead.',
+  'problem.contact.unavailable.title': 'Message not sent',
+  'problem.contact.unavailable.detail': 'The contact form is not available at the moment.',
   'problem.website.slug_taken.title': 'Address already used',
   'problem.website.slug_taken.detail': 'Another page already has this address.',
   'problem.hairstyle.exists.title': 'Hairstyle already there',

@@ -57,6 +57,7 @@ export const ERROR_CODES = {
   'product.category_exists': { status: 409 },
   'promo_code.exists': { status: 409 },
   'promo_code.in_use': { status: 409 },
+  'contact.unavailable': { status: 503 },
   'website.slug_taken': { status: 409 },
   'hairstyle.exists': { status: 409 },
   'hairstyle.in_use': { status: 409 },

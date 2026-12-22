@@ -964,8 +964,11 @@ salon) has a paid plan, and an email that already has an account must sign in.
   (`user_profiles.phone` always has a value, and the hairdresser needs it). A home visit needs an address in the request.
 - Decided: built after Stripe (G-2, G-3), as no professional has a paid plan before.
 
-**J5. Contact form** (`POST /contact`). No new table: a mail to the support address, sent by a job, with a strict limit per
-IP address. The old table was only ever a copy of that mail. Needs the support address as a setting.
+**J5. Contact form** (`POST /contact`). Built 2026-12-22, no table: the message is a mail, sent by a job.
+- `{ name, email, phone?, subject, message }` answers 204. An answer to the mail goes to the visitor (`Reply-To`).
+- The mail goes to the setting `contact.address`, which a `super_admin` must set first; until then `503 contact.unavailable`.
+- At most 5 messages an hour per IP address (setting `rate_limit.contact`).
+- The old `Contact` table was only a copy of the mails and is not imported.
 
 **J6. Articles** (`GET /articles`, `GET /articles/{slug}`, `/admin/articles`). Built 2026-12-22, table `articles`.
 - `GET /articles?language` (paged, latest first): `{ slug, language, title, summary, coverUrl, author, publishedAt }`; one article
@@ -1030,7 +1033,7 @@ Tick when merged and handed over. Phase 0 first.
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | I1 and I2 built; I3 needs its design first |
-| J | J1 to J6 | J1, J3 and J6 built; J2 needs nothing; J4 waits for Stripe; J5 to do |
+| J | J1 to J6 | J1, J3, J5 and J6 built; J2 needs nothing; J4 waits for Stripe |
 
 ## 9. Cutover
 
