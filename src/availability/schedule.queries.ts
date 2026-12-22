@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/db.module.js';
 import {
   calendarDaysOff,
@@ -75,6 +75,7 @@ export async function loadBusy(
   db: Reader,
   hairdresserIds: string[],
   range: Period,
+  ignoredReservationId?: string,
 ): Promise<Map<string, Period[]>> {
   const rows = await db
     .select({
@@ -89,6 +90,7 @@ export async function loadBusy(
       and(
         inArray(reservations.hairdresserId, hairdresserIds),
         inArray(reservations.status, ['pending', 'accepted', 'rescheduling']),
+        ignoredReservationId ? ne(reservations.id, ignoredReservationId) : undefined,
         lt(
           sql`least(${reservations.startsAt}, ${rescheduleProposals.proposedStartsAt})`,
           new Date(range.end).toISOString(),
