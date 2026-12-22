@@ -420,6 +420,9 @@ or refuse the proposal (`PUT /salons/{id}/reservations/{id}/status` and the hair
 
 **C6. Rate a reservation** (`POST /note-coment/by-reservation` -> `PUT /reservations/{id}/review`).
 Schema: `reviews`. One review per finished reservation, rating 1 to 5.
+- Built 2026-12-22. Body `{ rating, comment? }`, answers the review. Sending it again replaces it (new: before, each call
+  added one more), and keeps its date and the reply. Only a `completed` booking: otherwise `reservation.status_conflict`.
+- The link in the review email that worked without signing in is not moved.
 
 **C7. Coupons and loyalty** (`GET /coupons/my-coupons`, `POST /coupons/check-generate` -> `GET /me/coupons`,
 `GET /me/loyalty`, `POST /me/loyalty/rewards/{id}/redeem`). Schema: `loyalty_rewards`,
