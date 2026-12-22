@@ -11,7 +11,7 @@ import { FileService } from './file.service.js';
 export class FileController {
   constructor(private readonly files: FileService) {}
 
-  @Roles('client', 'hairdresser', 'salon_owner')
+  @Roles('client', 'hairdresser', 'salon_owner', 'admin', 'super_admin')
   @RateLimit('upload')
   @Post('uploads')
   @ZodSerializerDto(UploadDto)

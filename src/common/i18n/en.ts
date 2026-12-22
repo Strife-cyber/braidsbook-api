@@ -130,6 +130,11 @@ export const en = {
   'problem.order.status_conflict.detail': 'This order has already moved on. Refresh the page.',
   'problem.product.not_received.title': 'Review not possible',
   'problem.product.not_received.detail': 'You can review this product once you have received it.',
+  'problem.product.category_in_use.title': 'Category in use',
+  'problem.product.category_in_use.detail':
+    'Some products are in this category. Rename it instead.',
+  'problem.product.category_exists.title': 'Category already exists',
+  'problem.product.category_exists.detail': 'There is already a category with this name.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.plan.upgrade_required.title': 'Paid plan required',

@@ -52,6 +52,8 @@ export const ERROR_CODES = {
   'order.other_country': { status: 422 },
   'order.status_conflict': { status: 409 },
   'product.not_received': { status: 409 },
+  'product.category_in_use': { status: 409 },
+  'product.category_exists': { status: 409 },
   'plan.limit_reached': { status: 403 },
   'file.too_large': { status: 413 },
   'file.wrong_type': { status: 422 },

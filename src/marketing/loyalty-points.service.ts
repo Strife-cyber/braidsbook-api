@@ -11,7 +11,7 @@ import { type Setting, SettingsService } from '../settings/settings.service.js';
 const points = z.number().int().min(0);
 
 // Zero turns a reason off.
-const loyaltyPoints = {
+export const loyaltyPoints = {
   key: 'loyalty.points',
   value: z.object({
     registration: points,
