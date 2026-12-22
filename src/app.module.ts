@@ -11,11 +11,13 @@ import { DbModule } from './db/db.module.js';
 import { GeographyModule } from './geography/geography.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 import { ShopModule } from './shop/shop.module.js';
 
 @Module({
@@ -24,6 +26,8 @@ import { ShopModule } from './shop/shop.module.js';
     MailModule,
     DbModule,
     RedisModule,
+    SettingsModule,
+    JobsModule,
     AuthModule,
     RateLimitModule,
     IdentityModule,

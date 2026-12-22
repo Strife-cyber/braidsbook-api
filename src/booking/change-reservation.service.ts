@@ -14,11 +14,14 @@ import {
   reservations,
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
+import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
 import { OfferService } from '../professionals/offer.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import type { ProposeTimeDto, Reservation } from './reservation.contracts.js';
 import { visibleTo } from './reservation-access.js';
 import { type ChangeName, changeRule } from './reservation-changes.js';
+import { autoCompleteHours, completeReservation, expireReservation } from './reservation-jobs.js';
 import { ReservationReader } from './reservation-reader.service.js';
 
 type ReservationRow = typeof reservations.$inferSelect;
@@ -32,6 +35,8 @@ export class ChangeReservationService {
     private readonly discounts: DiscountService,
     private readonly offers: OfferService,
     private readonly schedules: ScheduleService,
+    private readonly jobs: JobService,
+    private readonly settings: SettingsService,
   ) {}
 
   change(
@@ -61,6 +66,7 @@ export class ChangeReservationService {
       await tx
         .insert(rescheduleProposals)
         .values({ reservationId: id, proposedStartsAt, reason: input.reason });
+      await this.jobs.schedule(tx, expireReservation, { reservationId: id }, proposedStartsAt);
       return {};
     });
   }
@@ -104,6 +110,9 @@ export class ChangeReservationService {
           .set({ status: to, ...more })
           .where(eq(reservations.id, id));
         if (to === 'refused' || to === 'cancelled') await this.discounts.giveBack(tx, id);
+        if (to === 'accepted') {
+          await this.planCompletion(tx, id, more?.startsAt ?? reservation.startsAt);
+        }
         await this.notify(tx, user, reservation, name);
       })
       .catch((error: unknown) => {
@@ -111,6 +120,12 @@ export class ChangeReservationService {
         throw error;
       });
     return this.reader.one(id);
+  }
+
+  private async planCompletion(tx: Tx, reservationId: string, startsAt: Date): Promise<void> {
+    const hours = await this.settings.get(autoCompleteHours, tx);
+    const at = new Date(startsAt.getTime() + hours * 3_600_000);
+    await this.jobs.schedule(tx, completeReservation, { reservationId }, at);
   }
 
   // Two people changing the same reservation go one after the other; the second sees the new status.

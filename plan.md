@@ -57,7 +57,8 @@ Nothing here is an endpoint, but every contract needs it. Each item is its own s
 - [x] Throttler with limits read from the `settings` table.
 - [x] Redis (decided 2026-12-22): shared rate limits, with a fallback in memory when Redis is down. Socket.IO
   between instances, presence and typing use it when the chat is built (E1).
-- [ ] Jobs: start pg-boss with the API (needed by E3, then emails and reminders).
+- [x] Jobs (2026-12-22): pg-boss, saved in the same transaction as what they belong to. It keeps its own tables in the
+  `pgboss` schema. `JOBS_WORKER=false` makes a process that saves jobs but runs none.
 - [ ] Logging (pino, request ids, redaction), Sentry, OpenTelemetry.
 - [ ] Dockerfile for the API, `docker-compose` for a VPS (API, Postgres/PostGIS, reverse proxy), health checks.
 - [ ] CI: add the build, the openapi diff and the Dart client generation check.
@@ -410,8 +411,12 @@ or refuse the proposal (`PUT /salons/{id}/reservations/{id}/status` and the hair
 - A proposed time must now be free and inside working hours. Refusing a proposal ends the booking as `refused`, as
   before.
 - A refused or cancelled booking gives its coupon or promo code back (new).
-- Still to do with the jobs: unanswered requests expire at the time of the appointment and count as a missed
-  answer; accepted ones complete by themselves after a delay; reminders.
+- By themselves (2026-12-22): a request nobody answered is cancelled by the system at the time of the appointment; a
+  new time the client never answered becomes `refused`; an accepted appointment completes 24 h after its start
+  (`reservation.auto_complete_hours`).
+- Three requests in a row without an answer suspend the hairdresser for 7 days (`penalty.unanswered`), as before. The
+  count is read from the bookings, not stored, and starts again after a suspension.
+- Still to do with E2: appointment reminders.
 
 **C6. Rate a reservation** (`POST /note-coment/by-reservation` -> `PUT /reservations/{id}/review`).
 Schema: `reviews`. One review per finished reservation, rating 1 to 5.
