@@ -860,7 +860,26 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 
 ### Wave I. Later
 
-**I1. Calls (LiveKit)**
+**I1. Calls (LiveKit)** (`/chat/conversations/{id}/calls`, `/chat/calls/{id}`): `calls`. New: the old API had none.
+- Built 2026-12-22. Audio or video between two people of a booking's chat. One call per chat at a time.
+- `POST /chat/conversations/{id}/calls` `{ kind: audio | video }` rings the others; `POST /chat/calls/{id}/answer` takes the
+  call. Both answer `{ call, url, token }`: give `url` and `token` to the LiveKit client at once (the token opens the call
+  for 10 minutes; LiveKit renews it inside). An audio call cannot turn the camera on.
+- `POST /chat/calls/{id}/end` hangs up, gives up or refuses, whichever applies. Call it before leaving the LiveKit room.
+- Call: `{ id, conversationId, kind, status, caller: { id, firstName, lastName, avatarUrl }, startedAt, answeredAt, endedAt }`,
+  `status` is `ringing`, `in_progress`, `finished` or `missed`. `GET /chat/calls/{id}` reads one,
+  `GET /chat/conversations/{id}/calls` the history (paged, newest first).
+- It rings for 45 seconds. In a salon chat the hairdresser and the owner both ring; the first to answer has the call, and one
+  refusing does not stop it for the other.
+- Live events: `call:ringing` (the call, to the others), `call:answered` `{ callId, conversationId, userId }` (stop ringing on
+  the other devices) and `call:ended` `{ callId, conversationId, reason }`: `hung_up`, `cancelled`, `declined`, `no_answer`
+  or `disconnected`. The reason is not kept: a refused call is `missed` in the history.
+- Pushes: `data: { type: 'incoming_call' | 'missed_call', callId, conversationId, kind }`. The missed call replaces the ringing
+  one. When opened from a push, read the call first: it may be over.
+- Errors: `call.in_progress`, `call.already_answered`, `call.ended`, and `call.unavailable` (503) when LiveKit is down.
+- An iPhone shows a normal notification, not the full-screen ringing: that needs Apple's VoIP push. Not built.
+- The LiveKit server needs `room.auto_create: false` and a webhook to `/api/v2/webhooks/livekit`, so a crashed app ends its
+  call. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
 
 **I2. Admin panel API** (users, salons, products, announcements, settings, audit)
 - Built 2026-12-22 under `/admin`, for `admin` and `super_admin`. They sign in like everyone, with `/auth/login`.

@@ -11,6 +11,15 @@ export async function createApp(logger: boolean | undefined = undefined) {
     ...(logger === false ? { logger: false } : {}),
   });
   app.setGlobalPrefix(API_PREFIX);
+  // LiveKit signs the exact text it sends, so it is kept as it came.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      'application/webhook+json',
+      { parseAs: 'string' },
+      (_request, body, done) => done(null, body),
+    );
   app.enableShutdownHooks();
   return app;
 }

@@ -47,7 +47,24 @@ services:
       timeout: 3s
       retries: 20
 
-  # Calls (module 9) will add a self-hosted LiveKit server here.
+  # Calls. To try them on a real phone, put this computer's network address in .env, in
+  # LIVEKIT_NODE_IP and in LIVEKIT_URL: on a phone, localhost is the phone itself.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    command: ['--config', '/etc/livekit.yaml', '--node-ip', '${LIVEKIT_NODE_IP:-127.0.0.1}']
+    ports:
+      - '7880:7880'
+      - '7881:7881'
+      - '7882:7882/udp'
+    volumes:
+      - ./dev/livekit.yaml:/etc/livekit.yaml:ro
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7880']
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
 volumes:
   db-data:
