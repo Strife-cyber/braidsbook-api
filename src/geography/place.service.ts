@@ -12,23 +12,34 @@ export class PlaceService {
   // Returns the place id; a known Google place id is reused instead of duplicated.
   async findOrCreate(tx: Tx, input: PlaceInput): Promise<string> {
     await this.requireCountry(tx, input.countryCode);
-    if (input.googlePlaceId) {
-      const [known] = await tx
-        .select({ id: places.id })
-        .from(places)
-        .where(eq(places.googlePlaceId, input.googlePlaceId));
-      if (known) return known.id;
-    }
-    const id = uuidv7();
-    await tx.insert(places).values({
-      id,
+    const known = await this.findByGoogleId(tx, input.googlePlaceId);
+    if (known) return known;
+    const values = {
+      id: uuidv7(),
       googlePlaceId: input.googlePlaceId ?? null,
       label: input.label,
       location: sql`ST_SetSRID(ST_MakePoint(${input.longitude}, ${input.latitude}), 4326)::geography`,
       countryCode: input.countryCode,
       timezone: tzLookup(input.latitude, input.longitude),
-    });
+    };
+    const [created] = await tx
+      .insert(places)
+      .values(values)
+      .onConflictDoNothing({ target: places.googlePlaceId })
+      .returning({ id: places.id });
+    // No row means another request saved the same Google place a moment ago.
+    const id = created?.id ?? (await this.findByGoogleId(tx, input.googlePlaceId));
+    if (!id) throw new Error('The place was neither created nor found');
     return id;
+  }
+
+  private async findByGoogleId(tx: Tx, googlePlaceId?: string): Promise<string | undefined> {
+    if (!googlePlaceId) return undefined;
+    const [known] = await tx
+      .select({ id: places.id })
+      .from(places)
+      .where(eq(places.googlePlaceId, googlePlaceId));
+    return known?.id;
   }
 
   async requireCountry(tx: Tx, code: string): Promise<{ currencyCode: string }> {
