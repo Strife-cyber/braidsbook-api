@@ -33,6 +33,13 @@ export const reviewSummarySchema = z.object({
   }),
 });
 
+export class WriteReviewDto extends createZodDto(
+  z.object({
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().max(2000).default(''),
+  }),
+) {}
+export class ReviewDto extends createZodDto(reviewSchema) {}
 export class ListReviewsDto extends createZodDto(listReviewsSchema) {}
 export class ReviewPageDto extends createZodDto(pageSchema(reviewSchema)) {}
 export class ReviewSummaryDto extends createZodDto(reviewSummarySchema) {}
