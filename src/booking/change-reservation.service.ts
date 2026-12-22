@@ -10,6 +10,7 @@ import { rescheduleProposals, reservationCancellations, reservations } from '../
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
+import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { OfferService } from '../professionals/offer.service.js';
 import type { ProposeTimeDto, Reservation } from './reservation.contracts.js';
@@ -32,6 +33,7 @@ export class ChangeReservationService {
     private readonly jobs: JobService,
     private readonly writer: ReservationWriter,
     private readonly notifications: NotificationService,
+    private readonly points: LoyaltyPoints,
     private readonly searches: SearchService,
   ) {}
 
@@ -106,6 +108,7 @@ export class ChangeReservationService {
           .set({ status: to, ...more })
           .where(eq(reservations.id, id));
         await this.followSearch(tx, { ...reservation, status: to }, name);
+        if (to === 'completed') await this.points.earn(tx, reservation.clientId, 'booking', id);
         if (to === 'accepted') {
           await this.writer.planCompletion(tx, id, more?.startsAt ?? reservation.startsAt);
         }

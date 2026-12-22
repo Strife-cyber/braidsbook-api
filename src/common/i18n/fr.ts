@@ -76,6 +76,9 @@ export const fr = {
   'problem.search.offer_unavailable.title': 'Offre indisponible',
   'problem.search.offer_unavailable.detail':
     'Cette personne n’est plus disponible. Choisissez-en une autre.',
+  'problem.loyalty.not_enough_points.title': 'Pas assez de points',
+  'problem.loyalty.not_enough_points.detail':
+    'Vous n’avez pas assez de points pour cette récompense.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',
