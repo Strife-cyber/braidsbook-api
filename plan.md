@@ -789,12 +789,29 @@ pushes (E2), emails and lists use the copy, and `file.remove_unused` removes bot
 
 ### Wave G. Pay for the app
 
+Stripe is skipped for now (decided 2026-12-22): G-2 and G-3 wait. Nobody can subscribe through this API, so everyone is on
+the free plan. The plans and their limits still have to be entered: until then nothing is limited.
+
 **G-1. Plans and limits** (`/subscriptions/plans`, `/plan-limits`): `plans`, `plan_limits`.
-**G-2. My subscription** (`my-subscription`, `history`, `invoices`, `cancel`, `create-portal-session`):
+- Built 2026-12-22. `GET /subscriptions/plans`: `[{ id, code, price, limits }]`, a null limit means none. `name` is `code`;
+  names, descriptions and features are for the app to write in its languages. Prices are per month.
+- `GET /subscriptions/plan-limits`: `{ plan, isPaid, limits }`, also for salon owners. `is_free` is `isPaid` reversed,
+  `catalog` is `services`, `gallery` is `photos`, `monthly_reservations` is `monthlyReservations` with `resetsAt`, and
+  `teamMembers` is new. For salon staff, the plan is the one of the salon.
+- The refusal is always `plan.limit_reached` (were three codes); a paid feature is `plan.upgrade_required`.
+
+**G-2. My subscription** (`my-subscription`, `history`, `invoices`, `cancel`, `create-portal-session`): waits for Stripe.
 `subscriptions`, `billing_customers`; Stripe is the source for invoices.
-**G-3. Subscribe** (`create-payment-intent`, `payment-status/{id}`): replaced by a Stripe-hosted
-checkout or setup flow; webhooks are idempotent. Decide at the start of this wave.
+**G-3. Subscribe** (`create-payment-intent`, `payment-status/{id}`): waits for Stripe. What the old backend did, read
+2026-12-22: the app pays once for 30 days (`create-payment-intent`) and never renews; only the website makes a real
+subscription. Proposed: the Stripe-hosted page for both, with idempotent webhooks. Check first: Apple's rules on paying
+outside the App Store, and one-time payers, who need a Stripe subscription before the import (the old repo has a script).
+
 **G-4. Promo codes** (`POST /promo-codes/validate`): `promo_codes`, `promo_code_redemptions`.
+- Built 2026-12-22. Same path: `{ promoCode, total, salonId? }` with `total` as money; answers `{ discount, total }`.
+  It is for bookings, and uses the same rules; the code is only used by the booking.
+- An unusable code is an error with its reason (`discount.invalid`, `discount.wrong_currency`,
+  `discount.minimum_not_reached`), not a 400 with `INVALID_PROMO_CODE`.
 
 ### Wave H. Shop
 
@@ -845,7 +862,7 @@ Tick when merged and handed over. Phase 0 first.
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
 | F | F1 to F8 | F1 to F8 built (wave F done) |
-| G | G-1 to G-4 | [ ] |
+| G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |
 

@@ -25,6 +25,7 @@ import { ReviewsModule } from './reviews/reviews.module.js';
 import { SalonTeamModule } from './salon-team/salon-team.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { ShopModule } from './shop/shop.module.js';
+import { PlansModule } from './subscriptions/plans.module.js';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { ShopModule } from './shop/shop.module.js';
     NotificationsModule,
     ReviewsModule,
     SalonTeamModule,
+    PlansModule,
     ShopModule,
   ],
   controllers: [HealthController],
