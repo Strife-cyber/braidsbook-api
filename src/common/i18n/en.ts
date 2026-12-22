@@ -88,6 +88,9 @@ export const en = {
   'problem.service.official_hairstyle.title': 'Catalogue hairstyle',
   'problem.service.official_hairstyle.detail':
     'The name and description of a catalogue hairstyle cannot be changed.',
+  'problem.salon.currency_change.title': 'Another currency',
+  'problem.salon.currency_change.detail':
+    'A salon cannot move to a country that uses another currency.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.plan.upgrade_required.title': 'Paid plan required',
