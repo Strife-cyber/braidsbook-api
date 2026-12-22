@@ -1,0 +1,16 @@
+# Local call server. Production needs its own key, TLS, TURN and public address.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+room:
+  # Only the API opens calls, so an old token cannot bring one back.
+  auto_create: false
+keys:
+  braidsbook-dev: local-livekit-secret-local-livekit-secret
+webhook:
+  api_key: braidsbook-dev
+  urls:
+    # The API runs on the host (pnpm dev).
+    - http://host.docker.internal:3000/api/v2/webhooks/livekit

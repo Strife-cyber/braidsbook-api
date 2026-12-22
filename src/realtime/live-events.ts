@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Call, CallEndReason } from '../messaging/call.contracts.js';
 import type { Message } from '../messaging/chat.contracts.js';
 import type { Notification } from '../notifications/notification.contracts.js';
 
@@ -12,6 +13,9 @@ export type LiveEventMap = {
   // Ask the API again: offers came in, were withdrawn or the search ended.
   'search:changed': { reservationId: string };
   'chat:typing': { conversationId: string; userId: string };
+  'call:ringing': Call;
+  'call:answered': { callId: string; conversationId: string; userId: string };
+  'call:ended': { callId: string; conversationId: string; reason: CallEndReason };
 };
 
 type Sender = (userIds: string[], event: string, payload: object) => void;

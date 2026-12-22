@@ -16,6 +16,7 @@ import {
 } from './chat.contracts.js';
 import { ChatPush } from './chat-push.service.js';
 import { MessagePresenter } from './message-presenter.service.js';
+import { peopleOf } from './participants.js';
 
 // A chat of other people answers "not found", like one that does not exist.
 @Injectable()
@@ -173,12 +174,8 @@ export class MessageService {
     this.live.send(others, 'chat:typing', { conversationId, userId });
   }
 
-  private async people(conversationId: string): Promise<string[]> {
-    const rows = await this.db
-      .select({ userId: conversationParticipants.userId })
-      .from(conversationParticipants)
-      .where(eq(conversationParticipants.conversationId, conversationId));
-    return rows.map((row) => row.userId);
+  private people(conversationId: string): Promise<string[]> {
+    return peopleOf(this.db, conversationId);
   }
 
   private async requireParticipant(userId: string, conversationId: string): Promise<void> {

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -6,6 +7,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { files, users } from './01-identity.js';
@@ -43,19 +45,27 @@ export const messages = pgTable(
   ],
 );
 
-export const calls = pgTable('calls', {
-  id: uuid().primaryKey(),
-  conversationId: uuid('conversation_id')
-    .notNull()
-    .references(() => conversations.id, { onDelete: 'cascade' }),
-  callerId: uuid('caller_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'restrict' }),
-  kind: callKind().notNull(),
-  startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
-  answeredAt: timestamp('answered_at', { withTimezone: true }),
-  endedAt: timestamp('ended_at', { withTimezone: true }),
-});
+export const calls = pgTable(
+  'calls',
+  {
+    id: uuid().primaryKey(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    callerId: uuid('caller_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    kind: callKind().notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('calls_one_open_per_conversation')
+      .on(table.conversationId)
+      .where(sql`ended_at IS NULL`),
+  ],
+);
 
 export const messageAttachments = pgTable(
   'message_attachments',

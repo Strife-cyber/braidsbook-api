@@ -4,6 +4,10 @@ import { z } from 'zod';
 const LOCAL_STORAGE_KEY = 'GK000000000000000000000001';
 const LOCAL_STORAGE_SECRET = '1'.padStart(64, '0');
 
+// The key of a local LiveKit server; it opens nothing else.
+const LOCAL_LIVEKIT_KEY = 'braidsbook-dev';
+const LOCAL_LIVEKIT_SECRET = 'local-livekit-secret-local-livekit-secret';
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -33,6 +37,10 @@ const schema = z
     STORAGE_PRIVATE_BUCKET: z.string().min(1).default('braidsbook-private'),
     STORAGE_ACCESS_KEY: z.string().min(1).default(LOCAL_STORAGE_KEY),
     STORAGE_SECRET_KEY: z.string().min(1).default(LOCAL_STORAGE_SECRET),
+    // The call server; the app and the API reach it at the same address.
+    LIVEKIT_URL: z.url({ protocol: /^wss?$/ }).default('ws://localhost:7880'),
+    LIVEKIT_API_KEY: z.string().min(1).default(LOCAL_LIVEKIT_KEY),
+    LIVEKIT_API_SECRET: z.string().min(32).default(LOCAL_LIVEKIT_SECRET),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.FILES_PUBLIC_URL.startsWith('https://'), {
     path: ['FILES_PUBLIC_URL'],
@@ -48,6 +56,18 @@ const schema = z
       path: ['STORAGE_ENDPOINT'],
       message:
         'STORAGE_ENDPOINT, STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY are required in production',
+    },
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      (env.LIVEKIT_URL.startsWith('wss://') &&
+        env.LIVEKIT_API_KEY !== LOCAL_LIVEKIT_KEY &&
+        env.LIVEKIT_API_SECRET !== LOCAL_LIVEKIT_SECRET),
+    {
+      path: ['LIVEKIT_URL'],
+      message:
+        'LIVEKIT_URL (wss), LIVEKIT_API_KEY and LIVEKIT_API_SECRET are required in production',
     },
   )
   .refine((env) => env.STORAGE_PRIVATE_BUCKET !== env.STORAGE_BUCKET, {

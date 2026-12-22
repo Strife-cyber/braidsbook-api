@@ -16,7 +16,7 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:up": "docker compose up -d --wait db redis files && ./dev/setup-storage.sh",
+    "db:up": "docker compose up -d --wait db redis files livekit && ./dev/setup-storage.sh",
     "db:migrate": "drizzle-kit migrate",
     "openapi": "node --import @swc-node/register/esm-register src/openapi/generate.ts",
     "import:staging": "node --import @swc-node/register/esm-register import/run.ts",

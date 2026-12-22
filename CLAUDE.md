@@ -113,7 +113,7 @@ A contract is done only when all of this passes:
 
 | Command | What it does |
 |---|---|
-| `pnpm db:up` | Starts the development PostGIS database and Redis |
+| `pnpm db:up` | Starts the development PostGIS database, Redis, file storage and LiveKit |
 | `pnpm db:generate` / `pnpm db:migrate` | Writes / applies drizzle migrations |
 | `pnpm dev` | Runs the API with reload on `http://localhost:3000`, docs at `/docs` |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` | The checks above |

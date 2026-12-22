@@ -142,6 +142,10 @@ test('error codes carry their HTTP statuses', () => {
     'discount.invalid': { status: 422 },
     'discount.wrong_currency': { status: 422 },
     'discount.minimum_not_reached': { status: 422 },
+    'call.in_progress': { status: 409 },
+    'call.already_answered': { status: 409 },
+    'call.ended': { status: 409 },
+    'call.unavailable': { status: 503 },
     'common.too_many_requests': { status: 429 },
     'common.internal': { status: 500 },
   });
