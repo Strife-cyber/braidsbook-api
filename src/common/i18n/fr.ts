@@ -89,6 +89,9 @@ export const fr = {
   'problem.service.official_hairstyle.title': 'Coiffure du catalogue',
   'problem.service.official_hairstyle.detail':
     'Le nom et la description d’une coiffure du catalogue ne peuvent pas être modifiés.',
+  'problem.salon.currency_change.title': 'Autre devise',
+  'problem.salon.currency_change.detail':
+    'Un salon ne peut pas déménager dans un pays qui utilise une autre devise.',
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.plan.upgrade_required.title': 'Abonnement requis',

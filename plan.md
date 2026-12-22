@@ -630,6 +630,15 @@ client is choosing, the first to commit wins and the other gets a clear error co
 ### Wave F. Run a salon
 
 **F1. Salon profile and onboarding** (`GET /salons/my-salon`, `PUT /salons/{id}`) -> `GET /me/salon`, `PUT /salons/{id}`.
+- Built 2026-12-22. `GET /me/salon` answers the owner and the team: the salon, its `status`, `openingHours` and
+  `access { isOwner, role, memberStatus }` (was `access { role, level, is_owner, hdrs_id }`). No salon is `common.not_found`.
+- `PUT /salons/{id}`, owner only: any of `name`, `description`, `phone` (E.164), `email`, `place`, `logoFileId`,
+  `coverFileId` (`null` removes it). The address is a `place` picked from search, no longer a text. It replaces
+  `POST /salons/{id}/photo/{logo|cover}`: upload with D4, then send the `fileId`. Opening hours move to F5.
+- A salon cannot move to a country with another currency (`salon.currency_change`). Bookings keep the place they had.
+- `POST /salons/{id}/gallery` `{ fileId }`, by the owner or an active member, as before; the owner's plan limits how many
+  (new). Only the owner deletes (before: members deleted their own). Captions and reordering are gone.
+
 **F2. Team and roles** (`/salons/{id}/hairdressers`, `.../role`, `.../approve`, `DELETE ...`, `/roles`, `POST /employees`).
 Schema: `salon_members`, `staff_roles`. Notes: role names are the four in `staff_roles`; permissions
 live in code, not in a table.
@@ -642,6 +651,13 @@ live in code, not in a table.
 `/analytics/revenue`, `/analytics/hairdressers/performance`): computed on read; no commission.
 **F7. Reviews management** (`/reviews/manage`, `/reviews/{id}/reply`): `review_replies`.
 **F8. Audit** (`/audit/role-changes` -> `GET /salons/{id}/audit`): reads `audit_log`.
+
+### Small copies of photos (decided 2026-12-22, not started)
+
+Photos may be 10 MB, but phones ignore notification pictures over about 1 MB, iPhones refuse WebP there, and lists
+load slowly. A job makes a small JPEG of every public photo after its upload, with the package `sharp` (approved).
+To settle first: how a file records its copy (a small schema change, to be shown before it is applied). Then the
+pushes (E2), emails and lists use the copy, and `file.remove_unused` removes both.
 
 ### Wave G. Pay for the app
 
@@ -700,7 +716,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | [ ] |
+| F | F1 to F8 | F1 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

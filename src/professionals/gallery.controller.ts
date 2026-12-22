@@ -54,6 +54,18 @@ export class GalleryController {
     return this.gallery.ofSalon(params.salonId, query);
   }
 
+  @Roles('hairdresser', 'salon_owner')
+  @Post('salons/:salonId/gallery')
+  @ZodSerializerDto(GalleryItemDto)
+  @ApiCreatedResponse({ type: GalleryItemDto })
+  addToSalon(
+    @CurrentUser() user: CurrentUserData,
+    @Param() params: SalonParamsDto,
+    @Body() input: FileIdDto,
+  ): Promise<GalleryItemDto> {
+    return this.gallery.addToSalon(user.userId, params.salonId, input.fileId);
+  }
+
   @Roles('salon_owner')
   @Delete('salons/:salonId/gallery/:mediaId')
   @HttpCode(204)

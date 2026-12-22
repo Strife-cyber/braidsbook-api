@@ -5,11 +5,13 @@ import { FileUrls } from '../common/files/file-urls.js';
 import { makePage, type PaginationQuery } from '../common/pagination/pagination.js';
 import { DB, type Db } from '../db/db.module.js';
 import { files, hairdresserPhotos, hairdressers, salonPhotos, salons } from '../db/schema/index.js';
+import type { Tx } from '../db/tx.js';
 import { FileService } from '../files/file.service.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { GalleryItemDto, GalleryPageDto } from './gallery.contracts.js';
 import { HairdresserService } from './hairdresser.service.js';
 import { SalonService } from './salon.service.js';
+import { SalonAccessService } from './salon-access.service.js';
 import { WorkplaceService } from './workplace.service.js';
 
 const mediaColumns = {
@@ -31,6 +33,7 @@ export class GalleryService {
     private readonly files: FileService,
     private readonly plans: PlanService,
     private readonly workplaces: WorkplaceService,
+    private readonly access: SalonAccessService,
   ) {}
 
   async ofHairdresser(hairdresserId: string, page: PaginationQuery): Promise<GalleryPageDto> {
@@ -84,15 +87,47 @@ export class GalleryService {
         .onConflictDoNothing()
         .returning({ id: hairdresserPhotos.fileId });
       if (added.length === 0) return;
-      const limit = (await this.plans.limits(tx, [planOwnerId], 'photos')).get(planOwnerId);
       const [owned] = await tx
         .select({ total: count() })
         .from(hairdresserPhotos)
         .where(eq(hairdresserPhotos.hairdresserId, hairdresserId));
-      if (limit !== undefined && (owned?.total ?? 0) > limit) {
-        throw new AppError('plan.limit_reached');
-      }
+      await this.requireRoom(tx, planOwnerId, owned?.total ?? 0);
     });
+    return this.item(fileId);
+  }
+
+  // The whole team shows its work; only the owner takes pictures out.
+  async addToSalon(userId: string, salonId: string, fileId: string): Promise<GalleryItemDto> {
+    await this.access.requireActive(userId, salonId);
+    await this.files.requireUploaded(userId, [fileId], ['image', 'video']);
+    await this.db.transaction(async (tx) => {
+      const [salon] = await tx
+        .select({ ownerId: salons.ownerId })
+        .from(salons)
+        .where(eq(salons.id, salonId))
+        .for('no key update');
+      if (!salon) throw new AppError('common.not_found');
+      const added = await tx
+        .insert(salonPhotos)
+        .values({ salonId, fileId })
+        .onConflictDoNothing()
+        .returning({ id: salonPhotos.fileId });
+      if (added.length === 0) return;
+      const [owned] = await tx
+        .select({ total: count() })
+        .from(salonPhotos)
+        .where(eq(salonPhotos.salonId, salonId));
+      await this.requireRoom(tx, salon.ownerId, owned?.total ?? 0);
+    });
+    return this.item(fileId);
+  }
+
+  private async requireRoom(tx: Tx, planOwnerId: string, total: number): Promise<void> {
+    const limit = (await this.plans.limits(tx, [planOwnerId], 'photos')).get(planOwnerId);
+    if (limit !== undefined && total > limit) throw new AppError('plan.limit_reached');
+  }
+
+  private async item(fileId: string): Promise<GalleryItemDto> {
     const [item] = this.toItems(
       await this.db.select(mediaColumns).from(files).where(eq(files.id, fileId)),
     );
@@ -118,12 +153,7 @@ export class GalleryService {
   }
 
   async deleteFromSalon(userId: string, salonId: string, mediaId: string) {
-    const [salon] = await this.db
-      .select({ ownerId: salons.ownerId })
-      .from(salons)
-      .where(eq(salons.id, salonId));
-    if (!salon) throw new AppError('common.not_found');
-    if (salon.ownerId !== userId) throw new AppError('auth.forbidden');
+    await this.access.requireOwner(userId, salonId);
     await this.db.transaction(async (tx) => {
       const deleted = await tx
         .delete(salonPhotos)
