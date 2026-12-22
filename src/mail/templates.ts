@@ -102,3 +102,25 @@ export function notificationEmail(
     html: layout(language, title, lines.map(escapeHtml), imageUrl),
   };
 }
+
+type Contact = {
+  name: string;
+  email: string;
+  phone?: string | undefined;
+  subject: string;
+  message: string;
+};
+
+// For our own team, so in French only.
+export function contactEmail({ name, email, phone, subject, message }: Contact): MailContent {
+  const lines = [`De : ${name}`, `E-mail : ${email}`, ...(phone ? [`Téléphone : ${phone}`] : [])];
+  const blocks = [
+    lines.map(escapeHtml).join('<br>'),
+    escapeHtml(message).replace(/\r?\n/g, '<br>'),
+  ];
+  return {
+    subject: `[Contact] ${subject}`,
+    text: `${lines.join('\n')}\n\n${message}`,
+    html: layout('fr', subject, blocks),
+  };
+}
