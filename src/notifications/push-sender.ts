@@ -14,7 +14,7 @@ export type Push = {
   tag: string;
   ttlSeconds: number;
 };
-export type PushResult = 'sent' | 'dead_token';
+export type PushResult = 'sent' | 'dead_token' | 'refused';
 
 export abstract class PushSender {
   // Throws when it is worth trying again.
@@ -77,6 +77,9 @@ export class FirebasePushSender extends PushSender {
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String(error.code) : '';
       if (DEAD_TOKEN.includes(code)) return 'dead_token';
+      // A malformed token or a malformed message: trying again changes nothing, and it may not be
+      // the phone's fault.
+      if (code === 'messaging/invalid-argument') return 'refused';
       throw error;
     }
   }

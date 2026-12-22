@@ -10,7 +10,7 @@ import {
   pushNotification,
 } from '../src/notifications/notification.service.js';
 import { type NotificationKind, notificationText } from '../src/notifications/notification-text.js';
-import { type Push, PushSender } from '../src/notifications/push-sender.js';
+import { type Push, type PushResult, PushSender } from '../src/notifications/push-sender.js';
 import { startChat } from './support/chat.js';
 import { startTestApp } from './support/fixtures.js';
 
@@ -18,7 +18,7 @@ let t: Awaited<ReturnType<typeof startTestApp>>;
 let braids: string;
 type As = NonNullable<Parameters<typeof t.call>[2]>;
 const sent: { token: string; push: Push }[] = [];
-let answer: (token: string) => 'sent' | 'dead_token';
+let answer: (token: string) => PushResult;
 
 beforeAll(async () => {
   t = await startTestApp();
@@ -135,6 +135,11 @@ test('dead phones are forgotten; a passing failure is tried again', async () => 
   const left = await t.sql`SELECT push_token FROM devices WHERE user_id = ${c.client.userId}`;
   expect(left.map((row) => row.push_token)).toEqual([busy.pushToken]);
   expect(dead.status).toBe(204);
+  // Refused as invalid: neither tried again nor forgotten.
+  answer = () => 'refused';
+  await run(id);
+  const kept = await t.sql`SELECT 1 FROM devices WHERE user_id = ${c.client.userId}`;
+  expect(kept).toHaveLength(1);
 });
 
 test('a phone belongs to whoever signed in last, and leaves on sign-out', async () => {

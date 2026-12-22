@@ -63,6 +63,9 @@ export class DeviceService {
       const tokens = dead.map((row) => row.token);
       await this.db.delete(devices).where(inArray(devices.pushToken, tokens));
     }
+    if (results.some((result) => result.status === 'fulfilled' && result.value === 'refused')) {
+      this.logger.error(`Firebase refused a push to user ${userId} as invalid`);
+    }
     const failed = results.find((result) => result.status === 'rejected');
     if (failed) {
       this.logger.warn(`A push to user ${userId} failed and will be tried again`);
