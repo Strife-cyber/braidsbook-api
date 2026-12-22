@@ -1,23 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, eq, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, eq, type SQL } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { HairstyleService } from '../catalogue/hairstyle.service.js';
 import { AppError } from '../common/errors/app-error.js';
 import type { Currency } from '../common/money/money.js';
 import { DB, type Db } from '../db/db.module.js';
 import { isDbError, UNIQUE_VIOLATION } from '../db/errors.js';
-import {
-  hairdresserServices,
-  hairdressers,
-  hairstyleImages,
-  hairstyles,
-  reservations,
-  salonServices,
-} from '../db/schema/index.js';
+import { hairdresserServices, hairdressers, hairstyles } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
-import { FileService } from '../files/file.service.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { AddServiceDto, ChangeServiceDto, MyServiceDto } from './my-service.contracts.js';
+import { OwnHairstyleService } from './own-hairstyle.service.js';
 import { WorkplaceService } from './workplace.service.js';
 
 // Every method works on the caller's own services.
@@ -28,7 +21,7 @@ export class MyServiceService {
     private readonly catalogue: HairstyleService,
     private readonly workplaces: WorkplaceService,
     private readonly plans: PlanService,
-    private readonly files: FileService,
+    private readonly hairstyles: OwnHairstyleService,
   ) {}
 
   // By name. The plan limits how many there can be, so there are no pages.
@@ -46,7 +39,8 @@ export class MyServiceService {
     await this.db
       .transaction(async (tx) => {
         await this.requireRoom(tx, hairdresserId);
-        const hairstyleId = await this.hairstyleFor(tx, hairdresserId, input);
+        const names = await this.offeredNames(tx, hairdresserId);
+        const hairstyleId = await this.hairstyles.forService(tx, hairdresserId, input, names);
         await tx.insert(hairdresserServices).values({
           id,
           hairdresserId,
@@ -78,12 +72,7 @@ export class MyServiceService {
         .returning({ hairstyleId: hairdresserServices.hairstyleId });
       if (!service) throw new AppError('common.not_found');
       if (!input.hairstyle) return;
-      const changed = await tx
-        .update(hairstyles)
-        .set(input.hairstyle)
-        .where(this.isOwnHairstyle(hairdresserId, service.hairstyleId))
-        .returning({ id: hairstyles.id });
-      if (changed.length === 0) throw new AppError('service.official_hairstyle');
+      await this.hairstyles.change(tx, hairdresserId, service.hairstyleId, input.hairstyle);
     });
     return this.one(serviceId, currency);
   }
@@ -96,34 +85,7 @@ export class MyServiceService {
         .where(this.isOwn(hairdresserId, serviceId))
         .returning({ hairstyleId: hairdresserServices.hairstyleId });
       if (!service) throw new AppError('common.not_found');
-      const one = { one: sql`1` };
-      const pictures = await tx
-        .select({ fileId: hairstyleImages.fileId })
-        .from(hairstyleImages)
-        .where(eq(hairstyleImages.hairstyleId, service.hairstyleId));
-      const deleted = await tx
-        .delete(hairstyles)
-        .where(
-          and(
-            this.isOwnHairstyle(hairdresserId, service.hairstyleId),
-            notExists(
-              tx.select(one).from(reservations).where(eq(reservations.hairstyleId, hairstyles.id)),
-            ),
-            notExists(
-              tx
-                .select(one)
-                .from(salonServices)
-                .where(eq(salonServices.hairstyleId, hairstyles.id)),
-            ),
-          ),
-        )
-        .returning({ id: hairstyles.id });
-      if (deleted.length > 0) {
-        await this.files.release(
-          tx,
-          pictures.map((picture) => picture.fileId),
-        );
-      }
+      await this.hairstyles.removeIfUnused(tx, hairdresserId, service.hairstyleId);
     });
   }
 
@@ -144,30 +106,13 @@ export class MyServiceService {
     if ((owned?.total ?? 0) >= limit) throw new AppError('plan.limit_reached');
   }
 
-  private async hairstyleFor(tx: Tx, hairdresserId: string, input: AddServiceDto): Promise<string> {
-    if (input.hairstyleId) {
-      const [known] = await tx
-        .select({ id: hairstyles.id })
-        .from(hairstyles)
-        .where(and(eq(hairstyles.id, input.hairstyleId), eq(hairstyles.isOfficial, true)));
-      if (!known) throw new AppError('registration.unknown_hairstyle');
-      return known.id;
-    }
-    if (!input.hairstyle) throw new AppError('registration.unknown_hairstyle');
-    const [sameName] = await tx
-      .select({ id: hairstyles.id })
+  private async offeredNames(tx: Tx, hairdresserId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ name: hairstyles.name })
       .from(hairdresserServices)
       .innerJoin(hairstyles, eq(hairstyles.id, hairdresserServices.hairstyleId))
-      .where(
-        and(
-          eq(hairdresserServices.hairdresserId, hairdresserId),
-          sql`lower(${hairstyles.name}) = lower(${input.hairstyle.name})`,
-        ),
-      );
-    if (sameName) throw new AppError('service.already_offered');
-    const id = uuidv7();
-    await tx.insert(hairstyles).values({ ...input.hairstyle, id, createdBy: hairdresserId });
-    return id;
+      .where(eq(hairdresserServices.hairdresserId, hairdresserId));
+    return rows.map((row) => row.name);
   }
 
   private requireCurrency(input: { price: { currency: Currency } }, currency: Currency): void {
@@ -181,15 +126,22 @@ export class MyServiceService {
     );
   }
 
-  private isOwnHairstyle(hairdresserId: string, hairstyleId: string) {
-    return and(
-      eq(hairstyles.id, hairstyleId),
-      eq(hairstyles.createdBy, hairdresserId),
-      eq(hairstyles.isOfficial, false),
-    );
+  async setPictures(
+    hairdresserId: string,
+    serviceId: string,
+    fileIds: string[],
+  ): Promise<MyServiceDto> {
+    const { currency } = await this.workplaces.of(hairdresserId);
+    const [service] = await this.db
+      .select({ hairstyleId: hairdresserServices.hairstyleId })
+      .from(hairdresserServices)
+      .where(this.isOwn(hairdresserId, serviceId));
+    if (!service) throw new AppError('common.not_found');
+    await this.hairstyles.setPictures(hairdresserId, service.hairstyleId, fileIds);
+    return this.one(serviceId, currency);
   }
 
-  async one(serviceId: string, currency: Currency): Promise<MyServiceDto> {
+  private async one(serviceId: string, currency: Currency): Promise<MyServiceDto> {
     const [service] = await this.present(eq(hairdresserServices.id, serviceId), currency);
     if (!service) throw new AppError('common.not_found');
     return service;
