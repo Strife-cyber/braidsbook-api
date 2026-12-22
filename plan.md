@@ -718,7 +718,22 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - The member is told by push and mail that the owner changed their hours, once for changes within 15 minutes
   (replaces `notify_hairdresser`). `/schedules/validate` is gone: hours outside those of the salon simply do not count.
   `/shift-templates` never existed on the server.
-- Still to do: time off.
+- Time off built 2026-12-22.
+
+| Old | New |
+|---|---|
+| `GET`, `POST /salons/{id}/hairdressers/{id}/time-off` by the member | `GET`, `POST /me/time-off`; `DELETE /me/time-off/{id}` takes back a request (new) |
+| the same `POST` by the owner (waited for an approval) | `POST /salons/{id}/hairdressers/{id}/time-off`: approved at once |
+| `GET /salons/{id}/time-off`, `/time-off/pending` | `GET /salons/{id}/time-off?status&hairdresserId&from&to`, paged |
+| `PUT .../time-off/{id}/approve`, `/reject { reason }` | `POST`, same paths; the reason is sent to the member, not kept |
+
+- Fields: `{ type, fromDate, toDate, reason }`. Types are `vacation`, `sick`, `personal`, `other` (were `sick_day`,
+  `personal_day`, `bereavement`, `training`).
+- `conflictingReservations` counts the bookings to come on those days (was a list of working days, `scheduling_conflicts`).
+  Approving does not cancel them: the owner or the member handles each one.
+- Approved time off now really stops new bookings. An approved one can still be rejected. Two absences may not overlap
+  (`time_off.overlap`). Without a salon it is `time_off.no_salon`: use days off (D2).
+- New: push and mail to the owner (request) and to the member (answer, or added by the owner).
 
 **F6. Salon reservations and dashboard** (`/salons/{id}/reservations`, `/dashboard/summary`,
 `/analytics/revenue`, `/analytics/hairdressers/performance`): computed on read; no commission.
@@ -789,7 +804,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F5 (without time off) built |
+| F | F1 to F8 | F1 to F5 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

@@ -13,6 +13,9 @@ import { RosterService } from './roster.service.js';
 import { SalonHoursController } from './salon-hours.controller.js';
 import { SalonHoursService } from './salon-hours.service.js';
 import { ScheduleService } from './schedule.service.js';
+import { TimeOffController } from './time-off.controller.js';
+import { TimeOffService } from './time-off.service.js';
+import { TimeOffReader } from './time-off-reader.service.js';
 
 @Module({
   imports: [NotificationsModule, ProfessionalsModule, SubscriptionsModule],
@@ -22,6 +25,7 @@ import { ScheduleService } from './schedule.service.js';
     SalonHoursController,
     MemberScheduleController,
     RosterController,
+    TimeOffController,
   ],
   providers: [
     AvailabilityService,
@@ -30,7 +34,9 @@ import { ScheduleService } from './schedule.service.js';
     ScheduleService,
     SalonHoursService,
     RosterService,
+    TimeOffReader,
+    TimeOffService,
   ],
-  exports: [ScheduleService],
+  exports: [ScheduleService, TimeOffService],
 })
 export class AvailabilityModule {}

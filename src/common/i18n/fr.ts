@@ -100,6 +100,13 @@ export const fr = {
   'problem.salon.member_status_conflict.title': 'Impossible pour le moment',
   'problem.salon.member_status_conflict.detail':
     'Cette action ne correspond pas au statut actuel de ce membre de l’équipe.',
+  'problem.time_off.no_salon.title': 'Pas dans un salon',
+  'problem.time_off.no_salon.detail':
+    'Vous n’êtes pas dans une équipe : ajoutez plutôt un jour de repos.',
+  'problem.time_off.overlap.title': 'Congé déjà demandé',
+  'problem.time_off.overlap.detail': 'Un autre congé couvre déjà une partie de ces jours.',
+  'problem.time_off.already_answered.title': 'Demande déjà traitée',
+  'problem.time_off.already_answered.detail': 'Cette demande de congé a déjà reçu une réponse.',
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.plan.upgrade_required.title': 'Abonnement requis',

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AvailabilityModule } from '../availability/availability.module.js';
 import { BookingModule } from '../booking/booking.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
@@ -14,6 +15,7 @@ import { TeamReader } from './team-reader.service.js';
 // Apart from `professionals`, because a departure also cancels bookings.
 @Module({
   imports: [
+    AvailabilityModule,
     BookingModule,
     IdentityModule,
     NotificationsModule,
