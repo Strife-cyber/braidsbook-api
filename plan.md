@@ -936,6 +936,40 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 
 **I3. Compliance and data erasure** (needs its own schema design first).
 
+### Wave J. The website (decided 2026-12-22)
+
+What the website needs beyond the contracts of the app. Approved: `WEB_ORIGINS`, `cities`, `city_intros` and `articles`.
+
+**J1. Calls from a browser.** Browsers refuse the API today: no web origin is allowed. Needs one new environment variable
+with the allowed origins (`WEB_ORIGINS`), for the API and the chat socket. Everything else on the website depends on it.
+
+**J2. Browser push.** Nothing to build: `PUT /me/devices` already takes `platform: web`. To check once with a real browser.
+
+**J3. City pages** (`GET /cities`, `GET /cities/{slug}`, `/admin/cities`). For search engines: a page per city with its own text.
+- `cities`: the city `slug` is called `name`, in `region` of `country_code`, is centred on `location` with `radius_km`, shows
+  the picture `hero_file_id`, and is published or not.
+- `city_intros` (`city_id`, `language`, `body`): the text of a city in a language. One row per language, not one column each.
+- The number of hairdressers is counted on read, never stored. A city with fewer than 5 is not shown (a setting), as before.
+- The page's list is `GET /hairdressers` around the centre. The nightly job that suggested new cities is not moved.
+
+**J4. Booking without an account** (`POST /reservations/guest`). No new table. Creates a client without a password and the
+booking in one transaction, then answers like a registration, with the booking. As before: only where the hairdresser (or the
+salon) has a paid plan, and an email that already has an account must sign in.
+- Changed: no temporary password is mailed; the person chooses one with the password reset. The phone becomes required
+  (`user_profiles.phone` always has a value, and the hairdresser needs it). A home visit needs an address in the request.
+- Decided: built after Stripe (G-2, G-3), as no professional has a paid plan before.
+
+**J5. Contact form** (`POST /contact`). No new table: a mail to the support address, sent by a job, with a strict limit per
+IP address. The old table was only ever a copy of that mail. Needs the support address as a setting.
+
+**J6. Articles** (`GET /articles`, `GET /articles/{slug}`, `/admin/articles`).
+- `articles`: the article `slug` is called `title`, is summed up by `summary`, says `body` in `language`, shows the picture
+  `cover_file_id`, was written by `author_id` and is public since `published_at` (empty: a draft).
+- Changed: only administrators write. Before, anyone signed in could, change or delete any article, and it went public by
+  itself after 24 hours.
+
+**J7. Comments on articles**: dropped 2026-12-22, no table.
+
 ## 6. Things in the app that have no new contract
 
 The new schema removed these on purpose, so they get no endpoint. The app's screens for them stay
@@ -966,8 +1000,7 @@ Compared with `staging` (7ff82b5, 2026-12-16), which contains all of `production
 
 - **Built:** the salon's client list (F9); in the admin panel (I2), promo codes, loyalty rewards, plans and limits, the
   hairstyle catalogue, reservations and statistics.
-- **To plan:** the website will use this API: articles and comments, city pages, contact form, browser push, booking
-  without an account.
+- **Planned:** the website will use this API (wave J).
 - **After Stripe:** the platform commission (10 % on the free plan, and promo code discounts paid back to the
   professional). It needs tables, to be shown first.
 - **With I3:** identity documents and their verification.
@@ -990,6 +1023,7 @@ Tick when merged and handed over. Phase 0 first.
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | I1 and I2 built; I3 needs its design first |
+| J | J1 to J6 | J2 needs nothing; J4 waits for Stripe; the rest to do |
 
 ## 9. Cutover
 
