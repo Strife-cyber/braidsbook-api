@@ -1,15 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, gte, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { FileUrls } from '../common/files/file-urls.js';
 import { type Currency, moneySchema } from '../common/money/money.js';
-import { makePage } from '../common/pagination/pagination.js';
+import { makePage, type PaginationQuery } from '../common/pagination/pagination.js';
 import { contains } from '../db/contains.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
   countries,
   files,
+  hairdresserFavorites,
   hairdressers,
   places,
   salonMembers,
@@ -74,19 +75,46 @@ export class HairdresserService {
     private readonly hours: WeeklyHoursService,
   ) {}
 
-  async list(query: ListHairdressersDto): Promise<HairdresserPageDto> {
-    const where = this.listFilter(query);
+  list(query: ListHairdressersDto): Promise<HairdresserPageDto> {
+    return this.page(this.listFilter(query), this.order(query), query, query);
+  }
+
+  // By name. Someone who can no longer be shown is left out, and comes back if that changes.
+  favoritesOf(userId: string, pagination: PaginationQuery): Promise<HairdresserPageDto> {
+    const saved = this.db
+      .select({ id: hairdresserFavorites.hairdresserId })
+      .from(hairdresserFavorites)
+      .where(eq(hairdresserFavorites.userId, userId));
+    const where = and(
+      inArray(hairdressers.userId, saved),
+      isActiveUser(this.clock.now()),
+      worksSomewhere,
+    );
+    const order = [
+      asc(userProfiles.firstName),
+      asc(userProfiles.lastName),
+      asc(hairdressers.userId),
+    ];
+    return this.page(where, order, pagination);
+  }
+
+  private async page(
+    where: SQL | undefined,
+    order: SQL[],
+    pagination: PaginationQuery,
+    search?: ListHairdressersDto,
+  ): Promise<HairdresserPageDto> {
     const [rows, [counted]] = await Promise.all([
-      this.rows(query)
+      this.rows(search)
         .where(where)
-        .orderBy(...this.order(query))
-        .offset(query.offset)
-        .limit(query.limit),
+        .orderBy(...order)
+        .offset(pagination.offset)
+        .limit(pagination.limit),
       this.db.select({ total: count() }).from(this.rows().where(where).as('matches')),
     ]);
     const offered = await this.services.byHairdresser(
       new Map(rows.map((row) => [row.id, currencyOf(row)])),
-      { hairstyleId: query.hairstyleId },
+      { hairstyleId: search?.hairstyleId },
     );
     const items = rows.map((row) => {
       const services = offered.get(row.id) ?? [];
@@ -97,7 +125,7 @@ export class HairdresserService {
         services: services.slice(0, SERVICES_IN_LIST),
       };
     });
-    return makePage(items, counted?.total ?? 0, query);
+    return makePage(items, counted?.total ?? 0, pagination);
   }
 
   async profile(hairdresserId: string): Promise<HairdresserProfileDto> {

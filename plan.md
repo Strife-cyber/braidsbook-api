@@ -320,10 +320,17 @@ all public. The lists are paged, newest first, with an optional `rating` filter 
 - A hairdresser's reviews include those from salon bookings; a salon's are only its own bookings.
 - `/salons/{id}/reviews/manage` and the reply are wave F.
 
-**B7. Favourites** (`GET /tools/favorite`, `PUT /tools/favorite/add`, `PUT /tools/favorite/remove` ->
-`GET /me/favorites`, `PUT /me/favorites/{hairdresserId}`, `DELETE /me/favorites/{hairdresserId}`).
-- **Schema gap:** there is no table for favourite hairdressers (only `product_favorites`). Needs a
-  schema decision before this contract (see section 7).
+**B7. Favourites** (built): `GET /api/v2/me/favorites` (was `GET /tools/favorite`), `PUT /me/favorites/{hairdresserId}`
+(was `PUT /tools/favorite/add`) and `DELETE /me/favorites/{hairdresserId}` (was `PUT /tools/favorite/remove`),
+for clients only. Schema: `hairdresser_favorites` (new, migration `0005`, decided 2026-12-22).
+- The list is a page of B2 items, by name (was a bare array). `cover_link` and `email` are gone, as in B2.
+- `PUT` and `DELETE` take no body, answer `204`, and can be repeated safely. Saving an unknown or hidden
+  hairdresser is `404`.
+- A hairdresser who is blocked is left out of the list and comes back when unblocked. Deleting an account
+  removes its favourites on both sides (A9).
+- Only hairdressers can be saved, not salons, as before.
+- **For the import (parked):** old favourites are in `Client.fav_list`, a comma-separated list of ids. The
+  import does not read it yet, so clients would lose their saved hairdressers.
 
 **B8. Announcements** (built): `GET /api/v2/announcements` (was `/annonces/all`), public. Still a bare array:
 the active announcements, newest first, at most 50.
@@ -462,7 +469,7 @@ dead until the app's owner removes them:
 These are the only places where the app needs something the schema does not have. None is built
 until you decide (schema changes need your yes).
 
-1. **Favourite hairdressers** (B7): add a `hairdresser_favorites` table, or drop the feature.
+1. ~~Favourite hairdressers (B7)~~: settled 2026-12-22, `hairdresser_favorites` was added.
 2. **Salon client notes and tags** (`/salons/{id}/clients/...`, F-side CRM): add a small `salon_client_notes`
    table, or drop the feature.
 3. **Service categories** (`/salons/{id}/service-categories`, `/service-submissions`, modification
@@ -479,7 +486,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | B1 to B6 and B8 built; B7 waits for a schema decision |
+| B | B1 to B8 | B1 to B8 built (wave B done) |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |

@@ -78,6 +78,24 @@ export const hairdresserPhotos = pgTable(
   ],
 );
 
+export const hairdresserFavorites = pgTable(
+  'hairdresser_favorites',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    hairdresserId: uuid('hairdresser_id')
+      .notNull()
+      .references(() => hairdressers.userId, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.userId, table.hairdresserId],
+      name: 'hairdresser_favorites_pkey',
+    }),
+  ],
+);
+
 export const salonPhotos = pgTable(
   'salon_photos',
   {

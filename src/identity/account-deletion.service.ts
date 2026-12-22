@@ -12,6 +12,7 @@ import {
   coupons,
   devices,
   files,
+  hairdresserFavorites,
   hairdresserPhotos,
   hairdressers,
   loginSessions,
@@ -158,6 +159,11 @@ export class AccountDeletionService {
     await tx.delete(notifications).where(eq(notifications.userId, userId));
     await tx.delete(profileReminders).where(eq(profileReminders.userId, userId));
     await tx.delete(productFavorites).where(eq(productFavorites.userId, userId));
+    await tx
+      .delete(hairdresserFavorites)
+      .where(
+        or(eq(hairdresserFavorites.userId, userId), eq(hairdresserFavorites.hairdresserId, userId)),
+      );
     await tx.delete(referralCodes).where(eq(referralCodes.clientId, userId));
     // Redeemed coupons stay: a past reservation points at them.
     await tx
