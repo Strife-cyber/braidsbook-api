@@ -850,6 +850,12 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
   `order.other_country`, `order.status_conflict`.
 
 **H3. Favourites and reviews**: `product_favorites`, `product_reviews`.
+- Built 2026-12-22. `GET /products/me/favorites` answers products, the newest first. Saving is `PUT .../favorite` (was
+  `POST`), answered 204 like removing. A product taken off sale leaves the list, and comes back with it.
+- `GET /products/{id}/reviews`: `{ rating, comment, createdAt, author }`; the average is on the product.
+  `GET`, `PUT` and `DELETE .../reviews/me` keep their paths. One review per client and product.
+- Only someone who received the product may review it (`product.not_received`); the old API let any client do so. The app
+  should offer it from a delivered order. Old reviews without a delivered order cannot be imported.
 
 ### Wave I. Later
 
@@ -894,7 +900,7 @@ Tick when merged and handed over. Phase 0 first.
 | E | E1 to E3 | [x] |
 | F | F1 to F8 | F1 to F8 built (wave F done) |
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
-| H | H1 to H3 | [ ] |
+| H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | [ ] |
 
 ## 9. Cutover

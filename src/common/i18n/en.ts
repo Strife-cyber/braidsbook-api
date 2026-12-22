@@ -128,6 +128,8 @@ export const en = {
   'problem.order.other_country.detail': 'The seller only delivers within their country.',
   'problem.order.status_conflict.title': 'Action not possible',
   'problem.order.status_conflict.detail': 'This order has already moved on. Refresh the page.',
+  'problem.product.not_received.title': 'Review not possible',
+  'problem.product.not_received.detail': 'You can review this product once you have received it.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.plan.upgrade_required.title': 'Paid plan required',

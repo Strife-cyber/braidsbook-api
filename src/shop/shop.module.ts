@@ -10,18 +10,28 @@ import { OrderService } from './order.service.js';
 import { OrderNotices } from './order-notices.service.js';
 import { OrderReader } from './order-reader.service.js';
 import { ProductController } from './product.controller.js';
+import { ProductFavoriteService } from './product-favorite.service.js';
+import { ProductFeedbackController } from './product-feedback.controller.js';
 import { ProductReader } from './product-reader.service.js';
+import { ProductReviewService } from './product-review.service.js';
 
 @Module({
   imports: [FilesModule, GeographyModule, NotificationsModule],
-  controllers: [AnnouncementController, OrderController, ProductController],
+  controllers: [
+    AnnouncementController,
+    OrderController,
+    ProductController,
+    ProductFeedbackController,
+  ],
   providers: [
     AnnouncementService,
     MyProductService,
     OrderNotices,
     OrderReader,
     OrderService,
+    ProductFavoriteService,
     ProductReader,
+    ProductReviewService,
   ],
 })
 export class ShopModule {}
