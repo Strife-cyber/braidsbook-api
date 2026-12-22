@@ -10,6 +10,10 @@ export const paginationQuerySchema = z.object({
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export type Page<T> = { items: T[]; total: number; hasNext: boolean };
 
+export function pageSchema<T extends z.ZodType>(item: T) {
+  return z.object({ items: z.array(item), total: z.number().int(), hasNext: z.boolean() });
+}
+
 export function makePage<T>(items: T[], total: number, pagination: PaginationQuery): Page<T> {
   return {
     items,
