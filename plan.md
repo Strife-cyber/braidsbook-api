@@ -468,7 +468,7 @@ become special hours; the app edits rules, not thousands of generated slots.
 
 **D4. Uploads:** `POST /files/uploads` returns a presigned S3 URL and creates the `files` row;
 `POST /me/gallery`. Replaces `/upload` and the old multipart routes.
-- Built 2026-12-22. Three steps for the app: `POST /files/uploads` `{ mimeType, sizeBytes }` ->
+- Built 2026-12-22. Three steps for the app: `POST /files/uploads` `{ mimeType, sizeBytes, visibility? }` ->
   `{ fileId, uploadUrl, headers, expiresAt }`; `PUT` the bytes to `uploadUrl` with those headers within 10 minutes;
   then give the `fileId` to the call that uses it.
 - JPEG, PNG, WebP up to 10 MB, MP4 and MOV up to 100 MB (setting `upload.max_bytes`). HEIC, GIF, AVIF and SVG are
@@ -496,16 +496,21 @@ become special hours; the app edits rules, not thousands of generated slots.
 Schema: `conversations`, `conversation_participants`, `messages`, `message_attachments`. Notes:
 conversations are per reservation; unread counts are computed from `last_read_at`; attachments (images,
 audio) go through the upload flow.
-- Built 2026-12-22 (REST part). **Still to do:** live events (Socket.IO), attachments, and the push (E2).
+- Built 2026-12-22 (REST part). **Still to do:** live events (Socket.IO) and the push (E2).
 - `POST /chat/conversations` is gone: every booking has its chat, its id is `conversationId` on the reservation. One
   chat per reservation; before, one per client and hairdresser. The salon owner takes part in salon bookings, as before.
 - `GET /chat/conversations` (paged, latest first, only chats with a message) and `GET /chat/conversations/{id}`:
   `{ id, reservation: { id, status, startsAt, timezone, hairstyleName }, participants: [{ id, firstName, lastName,
   avatarUrl, lastReadAt }], lastMessage, unreadCount, createdAt }`. `unreadCount` is the caller's own number.
-- Message: `{ id, conversationId, senderId, body, sentAt }`. `content` is `body`, `createdAt` is `sentAt`. No `status` or
+- Message: `{ id, conversationId, senderId, body, attachments, sentAt }`. `content` is `body`, `createdAt` is `sentAt`. No `status` or
   `readAt`: a message is read by someone when `sentAt <= lastReadAt` of that participant.
 - `GET .../messages?before={messageId}&limit=` answers `{ items, hasNext }`, newest first. It has no `offset` or `total`,
-  because new messages would shift the pages. `POST .../messages` takes `{ body }`; the sender is who is signed in.
+  because new messages would shift the pages. `POST .../messages` takes `{ body?, fileIds? }`; the sender is who is signed in.
+- Attachments: up to 10 images or videos a message, uploaded first (D4) with `visibility: 'private'`. They are read as
+  `[{ id, type, mimeType, url, expiresAt }]`. The link works for an hour and changes each time, so the app caches by `id`
+  and asks for the messages again when it expired. Before, a picture was a message of type `image` with a link as text.
+- Chat files are in a second bucket without public reading (`STORAGE_PRIVATE_BUCKET`; create it before going live).
+  Deleting the message erases them. Audio is not accepted yet.
 - `PUT .../read` takes `{ lastMessageId }`, the newest message on screen. `GET /chat/unread` gives the badge number.
 - `DELETE /chat/conversations/{id}` hides it for the caller until a new message; `DELETE /chat/messages/{id}` removes
   one's own message. Someone else's chat is `common.not_found`.

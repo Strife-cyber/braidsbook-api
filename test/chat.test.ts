@@ -3,6 +3,8 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { ReservationWriter } from '../src/booking/reservation-writer.service.js';
 import { DB, type Db } from '../src/db/db.module.js';
+import { removeUnusedFile } from '../src/files/file.service.js';
+import { JobService } from '../src/jobs/jobs.service.js';
 import { startTestApp } from './support/fixtures.js';
 
 let t: Awaited<ReturnType<typeof startTestApp>>;
@@ -129,6 +131,47 @@ test('people delete their own messages only', async () => {
   expect([await remove(c.pro), await remove(c.client), await remove(c.client)]).toEqual([
     404, 204, 404,
   ]);
+});
+
+test('images and videos open only through links that expire, and go with the message', async () => {
+  const c = await chat();
+  const upload = async (mimeType: string, visibility = 'private', as = c.client) => {
+    const body = { mimeType, sizeBytes: 5, visibility };
+    const { fileId, uploadUrl } = (await t.call('POST', 'files/uploads', as, body)).json();
+    const headers = { 'content-type': mimeType };
+    expect((await fetch(uploadUrl, { method: 'PUT', body: 'hello', headers })).status).toBe(200);
+    return fileId as string;
+  };
+  const send = (body: object) => t.call('POST', `${c.url}/messages`, c.client, body);
+  const fileIds = [await upload('video/mp4'), await upload('image/jpeg')];
+  const sent = await send({ fileIds });
+  expect(sent.statusCode).toBe(201);
+  expect(sent.json()).toMatchObject({
+    body: '',
+    attachments: [{ type: 'video' }, { type: 'image' }],
+  });
+
+  const { items } = (await t.call('GET', `${c.url}/messages`, c.pro)).json();
+  const [video] = items[0].attachments;
+  expect(video.id).toBe(fileIds[0]);
+  expect(await (await fetch(video.url)).text()).toBe('hello');
+  expect((await fetch(video.url.split('?')[0])).status).toBe(403);
+  expect(new URL(video.url).pathname).toContain('/braidsbook-private/private/');
+  expect((await list(c.pro)).items[0].lastMessage.attachments).toHaveLength(2);
+
+  const refused = [
+    await send({ fileIds: [await upload('image/png', 'public')] }),
+    await send({ fileIds: [await upload('image/png', 'private', c.pro)] }),
+    await t.call('POST', 'me/gallery', c.pro, {
+      fileId: await upload('image/png', 'private', c.pro),
+    }),
+  ];
+  expect(refused.map((res) => res.statusCode)).toEqual([404, 404, 404]);
+
+  await t.call('DELETE', `chat/messages/${sent.json().id}`, c.client);
+  const jobs = t.app.get(JobService);
+  for (const fileId of fileIds) await jobs.run(removeUnusedFile, { fileId });
+  expect((await fetch(video.url)).status).toBe(404);
 });
 
 test('the salon owner takes part in the chat of a salon booking', async () => {

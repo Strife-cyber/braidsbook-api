@@ -74,7 +74,7 @@ export class ChatController {
     @Param() params: ConversationParamsDto,
     @Body() input: SendMessageDto,
   ): Promise<MessageDto> {
-    return this.messages.send(user.userId, params.conversationId, input.body);
+    return this.messages.send(user.userId, params.conversationId, input);
   }
 
   @Put('conversations/:conversationId/read')

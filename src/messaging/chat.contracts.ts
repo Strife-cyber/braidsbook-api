@@ -7,7 +7,17 @@ export const messageSchema = z.object({
   id: z.uuid(),
   conversationId: z.uuid(),
   senderId: z.uuid(),
+  // Empty when there are only attachments.
   body: z.string(),
+  attachments: z.array(
+    z.object({
+      id: z.uuid(),
+      type: z.enum(['image', 'video']),
+      mimeType: z.string(),
+      url: z.string(),
+      expiresAt: z.iso.datetime(),
+    }),
+  ),
   sentAt: z.iso.datetime(),
 });
 
@@ -57,6 +67,14 @@ export class MessagePageDto extends createZodDto(
   z.object({ items: z.array(messageSchema), hasNext: z.boolean() }),
 ) {}
 export class SendMessageDto extends createZodDto(
-  z.object({ body: z.string().trim().min(1).max(4000) }),
+  z
+    .object({
+      body: z.string().trim().max(4000).default(''),
+      fileIds: z.array(z.uuid()).max(10).default([]),
+    })
+    .refine((message) => message.body || message.fileIds.length > 0, {
+      path: ['body'],
+      message: 'a text or a file is needed',
+    }),
 ) {}
 export class MarkReadDto extends createZodDto(z.object({ lastMessageId: z.uuid() })) {}

@@ -26,6 +26,13 @@ export async function setup() {
       .start(),
   ]);
   process.env.REDIS_URL = `redis://${redis.getHost()}:${redis.getMappedPort(6379)}`;
+  for (const command of [
+    ['create', 'braidsbook-private'],
+    ['allow', '--read', '--write', 'braidsbook-private', '--key', 'GK000000000000000000000001'],
+  ]) {
+    const { exitCode, output } = await storage.exec(['/garage', 'bucket', ...command]);
+    if (exitCode !== 0) throw new Error(`The private bucket is not ready: ${output}`);
+  }
   process.env.STORAGE_ENDPOINT = `http://${storage.getHost()}:${storage.getMappedPort(3900)}`;
   process.env.FILES_PUBLIC_URL = 'http://localhost:9000/braidsbook';
   process.env.DATABASE_URL = container.getConnectionUri();

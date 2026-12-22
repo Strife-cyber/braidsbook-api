@@ -13,6 +13,8 @@ export const EXTENSIONS = {
 export type MediaType = keyof typeof EXTENSIONS;
 export type MediaKind = 'image' | 'video';
 
+export type Visibility = 'public' | 'private';
+
 export const kindOf = (mimeType: string): MediaKind =>
   mimeType.startsWith('video/') ? 'video' : 'image';
 
@@ -27,6 +29,8 @@ export class StartUploadDto extends createZodDto(
   z.object({
     mimeType: z.enum(Object.keys(EXTENSIONS) as [MediaType, ...MediaType[]]),
     sizeBytes: bytes,
+    // Private for chat attachments, public for everything shown on a profile.
+    visibility: z.enum(['public', 'private']).default('public'),
   }),
 ) {}
 
