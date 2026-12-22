@@ -37,6 +37,6 @@ import { TimeOffReader } from './time-off-reader.service.js';
     TimeOffReader,
     TimeOffService,
   ],
-  exports: [ScheduleService, TimeOffService],
+  exports: [ScheduleService, TimeOffService, RosterService],
 })
 export class AvailabilityModule {}

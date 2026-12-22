@@ -737,6 +737,22 @@ client is choosing, the first to commit wins and the other gets a clear error co
 
 **F6. Salon reservations and dashboard** (`/salons/{id}/reservations`, `/dashboard/summary`,
 `/analytics/revenue`, `/analytics/hairdressers/performance`): computed on read; no commission.
+- `GET /salons/{id}/reservations` was built with C4. The rest was built 2026-12-22, for the owner only (active members
+  could open the summary before, with the revenue of everyone).
+
+| Old | New |
+|---|---|
+| `GET /salons/{id}/dashboard/summary` | same path, new shape (below) |
+| `GET /salons/{id}/analytics/revenue?period`, `/bookings`, `/clients`, `/hairdressers/performance` | `GET /salons/{id}/stats?period=week\|month\|year` |
+
+- Stats have the shape of `/me/stats` (D5) without `upcoming`, plus `timeline` (a point per day, or per month for a year)
+  and `hairdressers` (reservations, revenue, change, rating). Shares in percent are for the app to compute.
+- Summary: `today` (`total_appointments` is `reservations`, without refused and cancelled ones; `byStatus` has them all),
+  `yesterday`, `sameDayLastWeek`, `week` and `month` each have `{ reservations, revenue, newClients }`; the app computes
+  the changes. Occupancy is `bookedMinutes` over `workingMinutes`. `upcoming` holds full reservations.
+- `current_status` is `state`: `away` (time off), `busy` (an accepted appointment is going on), `available`, `off`.
+- A new client is one served for the first time (was: one who booked). Days follow the timezone of the salon.
+- Hours of the day, days of the week, lapsed clients and the list of best clients are not moved: the app does not use them.
 **F7. Reviews management** (`/reviews/manage`, `/reviews/{id}/reply`): `review_replies`.
 **F8. Audit** (`/audit/role-changes` -> `GET /salons/{id}/audit`): reads `audit_log`.
 
@@ -804,7 +820,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F5 built |
+| F | F1 to F8 | F1 to F6 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

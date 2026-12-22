@@ -4,6 +4,8 @@ export type StatsPeriod = (typeof STATS_PERIODS)[number];
 const DAY_MS = 86_400_000;
 const text = (time: number) => new Date(time).toISOString().slice(0, 10);
 
+export const addDays = (date: string, days: number) => text(Date.parse(date) + days * DAY_MS);
+
 // The period that contains `today` and the one before it, as dates; `next` is the day after it
 // ends. Weeks start on Monday.
 export function periodAround(type: StatsPeriod, today: string) {
