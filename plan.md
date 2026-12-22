@@ -439,6 +439,10 @@ entries, not stored.
 
 **C8. Referral** (`GET /referral/my-code`, `/my-stats`, `/verify` -> `GET /me/referral`,
 `GET /referral-codes/{code}`). Schema: `referral_codes`, `referrals`.
+- Built 2026-12-22. `GET /me/referral`: `{ code, referredCount, rewardedCount }`. The list of recent events is gone.
+- `GET /referral-codes/{code}`: `{ isValid }`, without signing in. Codes no longer expire or run out, so no `reason`.
+- The sponsor gets 20 points when the person they referred completes a first booking (`loyalty.points`). Before, the rule
+  existed but the points were never given.
 
 ### Wave D. Work as a hairdresser
 
@@ -590,9 +594,9 @@ Tick when merged and handed over. Phase 0 first.
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
 | B | B1 to B8 | B1 to B8 built (wave B done) |
-| C | C1 to C8 | [ ] |
+| C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [ ] |
-| E | E1 to E3 | [ ] |
+| E | E1 to E3 | E3 built |
 | F | F1 to F8 | [ ] |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |

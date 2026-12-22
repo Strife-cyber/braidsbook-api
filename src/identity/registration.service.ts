@@ -4,7 +4,6 @@ import { uuidv7 } from 'uuidv7';
 import { PasswordService } from '../auth/password.service.js';
 import type { RoleName } from '../auth/roles.js';
 import { SessionService } from '../auth/session.service.js';
-import { randomCode } from '../common/codes/random-code.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { isDbError, UNIQUE_VIOLATION } from '../db/errors.js';
@@ -14,8 +13,6 @@ import {
   hairdresserServices,
   hairdressers,
   hairstyles,
-  referralCodes,
-  referrals,
   salons,
   socialLogins,
   userProfiles,
@@ -24,6 +21,7 @@ import {
 import type { Tx } from '../db/tx.js';
 import { PlaceService } from '../geography/place.service.js';
 import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
+import { ReferralService } from '../marketing/referral.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import type {
   RegisterClient,
@@ -54,6 +52,7 @@ export class RegistrationService {
     private readonly places: PlaceService,
     private readonly verification: EmailVerificationService,
     private readonly points: LoyaltyPoints,
+    private readonly referrals: ReferralService,
   ) {}
 
   registerClient(
@@ -62,8 +61,8 @@ export class RegistrationService {
   ): Promise<RegistrationResponse> {
     return this.register('client', input, social, async (tx, userId) => {
       await this.points.earn(tx, userId, 'registration');
-      await this.createReferralCode(tx, userId);
-      if (input.referralCode) await this.linkSponsor(tx, userId, input.referralCode);
+      await this.referrals.codeOf(tx, userId);
+      if (input.referralCode) await this.referrals.linkSponsor(tx, userId, input.referralCode);
     });
   }
 
@@ -221,27 +220,5 @@ export class RegistrationService {
         durationMinutes: service.durationMinutes,
       })),
     );
-  }
-
-  private async createReferralCode(tx: Tx, clientId: string): Promise<void> {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const code = randomCode(8);
-      const inserted = await tx
-        .insert(referralCodes)
-        .values({ clientId, code })
-        .onConflictDoNothing()
-        .returning({ code: referralCodes.code });
-      if (inserted.length > 0) return;
-    }
-    throw new Error('Could not generate a unique referral code');
-  }
-
-  // An unknown code never blocks registration.
-  private async linkSponsor(tx: Tx, referredId: string, code: string): Promise<void> {
-    const [sponsor] = await tx
-      .select({ clientId: referralCodes.clientId })
-      .from(referralCodes)
-      .where(eq(referralCodes.code, code));
-    if (sponsor) await tx.insert(referrals).values({ referredId, sponsorId: sponsor.clientId });
   }
 }
