@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { CurrentUserData } from '../auth/auth.decorators.js';
+import { TimeOffService } from '../availability/time-off.service.js';
 import { ChangeReservationService } from '../booking/change-reservation.service.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
@@ -44,6 +45,7 @@ export class TeamMemberService {
     private readonly plans: PlanService,
     private readonly notices: AccountNotices,
     private readonly bookings: ChangeReservationService,
+    private readonly timeOff: TimeOffService,
   ) {}
 
   async approve(ownerId: string, target: Target): Promise<void> {
@@ -157,6 +159,7 @@ export class TeamMemberService {
     await this.lock(tx, target);
     // What they did at the salon goes with the membership (cascade).
     await tx.delete(salonMembers).where(this.isMember(target));
+    await this.timeOff.dropRequests(tx, target.hairdresserId);
     const cancelledReservations = await this.bookings.cancelUpcoming(tx, by, target);
     await this.record(tx, by.userId, target, action, { cancelledReservations });
     return { cancelledReservations };

@@ -98,6 +98,12 @@ export const en = {
   'problem.salon.member_status_conflict.title': 'Not possible right now',
   'problem.salon.member_status_conflict.detail':
     'This does not apply to the current status of this team member.',
+  'problem.time_off.no_salon.title': 'Not in a salon',
+  'problem.time_off.no_salon.detail': 'You are not in a team: add a day off instead.',
+  'problem.time_off.overlap.title': 'Time off already asked',
+  'problem.time_off.overlap.detail': 'Another absence already covers some of these days.',
+  'problem.time_off.already_answered.title': 'Already answered',
+  'problem.time_off.already_answered.detail': 'This request has already been answered.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.plan.upgrade_required.title': 'Paid plan required',
