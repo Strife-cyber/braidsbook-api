@@ -19,6 +19,13 @@ export const ERROR_CODES = {
   'registration.unknown_hairstyle': { status: 422 },
   'registration.currency_mismatch': { status: 422 },
   'reservation.overlap': { status: 409 },
+  'reservation.time_unavailable': { status: 409 },
+  'reservation.hairdresser_full': { status: 409 },
+  'reservation.mode_unavailable': { status: 422 },
+  'reservation.home_required': { status: 422 },
+  'reservation.home_too_far': { status: 422 },
+  'discount.invalid': { status: 422 },
+  'discount.minimum_not_reached': { status: 422 },
   'common.too_many_requests': { status: 429 },
   'common.internal': { status: 500 },
 } as const;

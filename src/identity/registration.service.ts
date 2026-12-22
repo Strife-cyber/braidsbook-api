@@ -7,6 +7,7 @@ import type { RoleName } from '../auth/roles.js';
 import { SessionService } from '../auth/session.service.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
+import { isDbError, UNIQUE_VIOLATION } from '../db/errors.js';
 import {
   calendars,
   calendarWeeklyHours,
@@ -44,11 +45,6 @@ type RegistrationRole = keyof typeof ROLE_IDS;
 type WeeklyHour = RegisterHairdresser['weeklyHours'][number];
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-function isUniqueViolation(error: unknown): boolean {
-  const cause = (error as { cause?: { code?: string } } | null)?.cause;
-  return (error as { code?: string } | null)?.code === '23505' || cause?.code === '23505';
-}
 
 @Injectable()
 export class RegistrationService {
@@ -129,7 +125,7 @@ export class RegistrationService {
         await createRoleRows(tx, userId);
       });
     } catch (error) {
-      if (isUniqueViolation(error)) throw new AppError('auth.email_taken');
+      if (isDbError(error, UNIQUE_VIOLATION)) throw new AppError('auth.email_taken');
       throw error;
     }
     if (!social) await this.verification.sendCode(userId);

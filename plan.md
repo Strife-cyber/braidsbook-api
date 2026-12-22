@@ -366,9 +366,20 @@ the active announcements, newest first, at most 50.
 
 **C3. Create a reservation** (`POST /tools/reservation` -> `POST /reservations`). Schema: `reservations`,
 `coupon_redemptions`, `promo_code_redemptions`, `conversations` (one chat per reservation).
-- Notes: the app sends `hairdresserId`, `hairstyleId` (or service id), `startsAt`, `mode`, and for
-  home visits a `placeId`. Price and duration come from the service, never from the request. Overlap
-  is refused by the database rule and reported as `reservation.overlap`.
+- Built 2026-12-22. Body: `{ hairstyleId, hairdresserId?, salonId?, startsAt, mode, couponCode?, promoCode? }`.
+  Price and duration come from the service, never from the request.
+- With only `salonId`, the salon's free hairdresser with the fewest bookings that day gets it (as before). The old
+  fallback that invented a slot outside the staff's hours is gone.
+- A home visit goes to the address saved with `PUT /me/home`; the app sends no address and no `placeId`.
+- The answer is the whole reservation (same shape as C4), with `conversationId`. The booking, its discount, its chat
+  and the hairdresser's notification are saved together or not at all.
+- Errors: `reservation.overlap`, `.time_unavailable`, `.hairdresser_full` (monthly limit of the plan, counted in the
+  month of the appointment; salon staff use the salon owner's plan), `.mode_unavailable`, `.home_required`,
+  `.home_too_far`, `discount.invalid`, `discount.minimum_not_reached`.
+- A promo code works once per client. Booking without an account (website only, never in the app) is not moved.
+- Email and push for the hairdresser come with E2; only the in-app notification is written now.
+- Open for C7: coupons and promo codes have no currency, so a fixed amount is read in the currency of the booking.
+  The old backend converted it.
 
 **C4. My reservations** (`GET /tools/reservation`, `GET /salons/{id}/reservations`,
 `.../today`, `.../{id}` -> `GET /reservations` with filters, `GET /reservations/{id}`;

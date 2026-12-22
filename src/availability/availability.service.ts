@@ -10,11 +10,10 @@ import type {
   SalonAvailabilityDto,
   SalonAvailabilityQueryDto,
 } from './availability.contracts.js';
-import { freeTimes, type ToInstant, wallClockIn } from './free-times.js';
-import { loadBusy, loadCalendars, loadTimeOff } from './schedule.queries.js';
-import { datesBetween, shiftsOn } from './working-hours.js';
+import { freeTimes } from './free-times.js';
+import { ScheduleService } from './schedule.service.js';
+import { datesBetween } from './working-hours.js';
 
-const HOUR_MS = 3_600_000;
 const iso = (instant: number) => new Date(instant).toISOString();
 
 type FreeDay = { offer: BookableOffer; date: string; times: number[] };
@@ -26,6 +25,7 @@ export class AvailabilityService {
     private readonly clock: Clock,
     private readonly offers: OfferService,
     private readonly salons: SalonService,
+    private readonly schedules: ScheduleService,
   ) {}
 
   async ofHairdresser(
@@ -72,41 +72,18 @@ export class AvailabilityService {
   }
 
   private async freeDays(offers: BookableOffer[], from: string, to: string): Promise<FreeDay[]> {
-    if (offers.length === 0) return [];
-    const people = offers.map((offer) => offer.hairdresserId);
-    const calendarIds = offers.flatMap((offer) =>
-      offer.salonCalendarId ? [offer.calendarId, offer.salonCalendarId] : [offer.calendarId],
-    );
-    // These dates anywhere in the world: timezones go from UTC+14 to UTC-12.
-    const range = {
-      start: Date.parse(from) - 14 * HOUR_MS,
-      end: Date.parse(to) + (24 + 12) * HOUR_MS,
-    };
-    const [calendars, absences, busy] = await Promise.all([
-      loadCalendars(this.db, [...new Set(calendarIds)], from),
-      loadTimeOff(this.db, people, from, to),
-      loadBusy(this.db, people, range),
-    ]);
     const now = this.clock.now().getTime();
-    const clocks = new Map<string, ToInstant>();
-    return offers.flatMap((offer) => {
-      const own = calendars.get(offer.calendarId);
-      if (!own) return [];
-      const salon = offer.salonCalendarId ? calendars.get(offer.salonCalendarId) : undefined;
-      const at = clocks.get(offer.timezone) ?? wallClockIn(offer.timezone);
-      clocks.set(offer.timezone, at);
-      const away = absences.filter((absence) => absence.hairdresserId === offer.hairdresserId);
-      return datesBetween(from, to)
-        .filter((date) => !away.some((a) => a.fromDate <= date && date <= a.toDate))
-        .map((date) => {
-          const shifts = shiftsOn(date, own, salon).map((shift) => ({
-            start: at(date, shift.start),
-            end: at(date, shift.end),
-          }));
-          const taken = busy.get(offer.hairdresserId) ?? [];
-          return { offer, date, times: freeTimes(shifts, taken, offer.durationMinutes, now) };
-        })
-        .filter((day) => day.times.length > 0);
-    });
+    const dates = datesBetween(from, to);
+    const schedules = await this.schedules.load(this.db, offers, from, to);
+    return schedules.flatMap(({ offer, busy, isFull, shifts }) =>
+      dates
+        .filter((date) => !isFull(date))
+        .map((date) => ({
+          offer,
+          date,
+          times: freeTimes(shifts(date), busy, offer.durationMinutes, now),
+        }))
+        .filter((day) => day.times.length > 0),
+    );
   }
 }

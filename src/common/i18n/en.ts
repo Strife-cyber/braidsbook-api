@@ -45,6 +45,23 @@ export const en = {
   'problem.registration.currency_mismatch.detail': 'Prices must be in the currency of the country.',
   'problem.reservation.overlap.title': 'Time slot unavailable',
   'problem.reservation.overlap.detail': 'This time slot overlaps an existing reservation.',
+  'problem.reservation.time_unavailable.title': 'Time unavailable',
+  'problem.reservation.time_unavailable.detail':
+    'This appointment is not possible at that time. Choose another time.',
+  'problem.reservation.hairdresser_full.title': 'Fully booked',
+  'problem.reservation.hairdresser_full.detail':
+    'This person takes no more appointments this month.',
+  'problem.reservation.mode_unavailable.title': 'Place not offered',
+  'problem.reservation.mode_unavailable.detail': 'This service is not offered at that place.',
+  'problem.reservation.home_required.title': 'Address missing',
+  'problem.reservation.home_required.detail': 'Add your address before booking a home visit.',
+  'problem.reservation.home_too_far.title': 'Address too far',
+  'problem.reservation.home_too_far.detail':
+    'Your address is in another country than this professional.',
+  'problem.discount.invalid.title': 'Code not valid',
+  'problem.discount.invalid.detail': 'This code does not exist, has expired or was already used.',
+  'problem.discount.minimum_not_reached.title': 'Amount too low',
+  'problem.discount.minimum_not_reached.detail': 'The booking amount is too low for this code.',
   'problem.common.too_many_requests.title': 'Too many requests',
   'problem.common.too_many_requests.detail': 'Please wait before trying again.',
   'problem.common.internal.title': 'Internal error',

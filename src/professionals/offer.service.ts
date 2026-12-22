@@ -39,6 +39,7 @@ export class OfferService {
         travelFee: hairdressers.travelFee,
         calendarId: hairdressers.calendarId,
         salonId: salons.id,
+        planOwnerId: sql<string>`coalesce(${salons.ownerId}, ${hairdressers.userId})`,
         salonCalendarId: salons.calendarId,
         placeId: places.id,
         timezone: places.timezone,

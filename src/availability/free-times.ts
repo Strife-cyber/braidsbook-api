@@ -36,6 +36,10 @@ export function wallClockIn(timezone: string): ToInstant {
   };
 }
 
+// en-CA writes dates as 2030-01-07.
+export const dateIn = (timezone: string, instant: number) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(instant);
+
 export const overlaps = (a: Period, b: Period) => a.start < b.end && b.start < a.end;
 
 // Start times at which the whole service fits in a shift, touches no booking and is still to come.
