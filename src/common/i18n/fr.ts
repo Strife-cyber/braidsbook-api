@@ -135,6 +135,11 @@ export const fr = {
   'problem.product.not_received.title': 'Avis impossible',
   'problem.product.not_received.detail':
     'Vous pourrez donner votre avis après avoir reçu ce produit.',
+  'problem.product.category_in_use.title': 'Catégorie utilisée',
+  'problem.product.category_in_use.detail':
+    'Des produits sont dans cette catégorie. Renommez-la plutôt.',
+  'problem.product.category_exists.title': 'Catégorie existante',
+  'problem.product.category_exists.detail': 'Une catégorie porte déjà ce nom.',
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.plan.upgrade_required.title': 'Abonnement requis',

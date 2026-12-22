@@ -871,6 +871,12 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 - `GET /admin/salons`, `PUT /admin/salons/{id}/status`; `GET /admin/products`, `PUT /admin/products/{id}/status`
   (`active` or `blocked`; `removed` is gone). `GET /admin/audit` lists who did what.
 - Creating an administrator is not built: the first one is entered in the database.
+- `/admin/announcements` (list, read, create, change, delete) with up to 10 pictures sent through `/files/uploads`, which
+  administrators may now use. The old link, button text, promo code and push to an audience are gone: no columns for them.
+- `GET /admin/settings` lists every setting with its value; only a `super_admin` changes one (`PUT /admin/settings/{key}`
+  `{ value }`) or puts the default back (`DELETE`). `POST|PUT|DELETE /admin/product-categories`; one in use cannot be deleted.
+- Not built from the old panel: hairstyle catalogue, promo codes, plans, loyalty rewards, reservation and revenue
+  statistics, cities, identity documents.
 
 **I3. Compliance and data erasure** (needs its own schema design first).
 
