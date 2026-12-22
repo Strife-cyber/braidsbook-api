@@ -108,6 +108,10 @@ export class SalonService {
     await this.visibleRow(salonId);
   }
 
+  async timezoneOf(salonId: string): Promise<string> {
+    return (await this.visibleRow(salonId)).place.timezone;
+  }
+
   private rows(near?: ListSalonsDto) {
     return this.db
       .select({

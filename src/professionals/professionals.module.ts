@@ -6,6 +6,7 @@ import { GalleryController } from './gallery.controller.js';
 import { GalleryService } from './gallery.service.js';
 import { HairdresserController } from './hairdresser.controller.js';
 import { HairdresserService } from './hairdresser.service.js';
+import { OfferService } from './offer.service.js';
 import { OfferedServiceService } from './offered-service.service.js';
 import { SalonController } from './salon.controller.js';
 import { SalonService } from './salon.service.js';
@@ -20,10 +21,11 @@ import { WeeklyHoursService } from './weekly-hours.service.js';
     FavoriteService,
     HairdresserService,
     OfferedServiceService,
+    OfferService,
     SalonService,
     SalonCatalogueService,
     WeeklyHoursService,
   ],
-  exports: [HairdresserService, SalonService],
+  exports: [HairdresserService, OfferService, SalonService],
 })
 export class ProfessionalsModule {}

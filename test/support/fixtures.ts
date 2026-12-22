@@ -123,12 +123,15 @@ export class Fixtures {
     rating?: number;
     comment?: string;
     reviewedAt?: string;
+    startsAt?: string;
+    status?: string;
   }) {
     const id = uuidv7();
     await this.sql`INSERT INTO reservations (id, client_id, hairdresser_id, salon_id, hairstyle_id,
         starts_at, duration_minutes, price, mode, place_id, status)
       VALUES (${id}, ${input.clientId}, ${input.hairdresserId}, ${input.salonId ?? null},
-        ${input.hairstyleId}, '2026-02-01T10:00:00Z', 60, 4500, 'pro_place', ${input.placeId}, 'completed')`;
+        ${input.hairstyleId}, ${input.startsAt ?? '2026-02-01T10:00:00Z'}, 60, 4500, 'pro_place',
+        ${input.placeId}, ${input.status ?? 'completed'})`;
     if (input.rating) {
       await this.sql`INSERT INTO reviews (reservation_id, rating, comment, created_at)
         VALUES (${id}, ${input.rating}, ${input.comment ?? ''}, ${input.reviewedAt ?? '2026-02-02'})`;

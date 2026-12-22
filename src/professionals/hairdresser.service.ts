@@ -197,7 +197,7 @@ export class HairdresserService {
         ? or(eq(hairdressers.serviceMode, query.mode), eq(hairdressers.serviceMode, 'both'))
         : undefined,
       query.minRating ? gte(hairdresserRating.average, query.minRating) : undefined,
-      query.availableOn ? worksOn(query.availableOn) : undefined,
+      query.availableOn ? worksOn(query.availableOn, this.today()) : undefined,
       query.hairstyleId ? offersService(this.db, query.hairstyleId) : undefined,
       // Browsing shows only people who can be booked; a search by name finds anyone.
       query.search

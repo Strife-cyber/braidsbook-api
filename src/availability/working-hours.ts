@@ -1,0 +1,61 @@
+import type { weekday } from '../db/schema/index.js';
+
+type Weekday = (typeof weekday.enumValues)[number];
+
+// Minutes since midnight on the wall clock of the place.
+export type Shift = { start: number; end: number };
+
+export type Calendar = {
+  weekly: (Shift & { weekday: Weekday })[];
+  special: (Shift & { date: string })[];
+  daysOff: Set<string>;
+};
+
+const WEEKDAYS: Weekday[] = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+];
+
+const DAY_MS = 86_400_000;
+
+export function datesBetween(from: string, to: string): string[] {
+  const dates: string[] = [];
+  for (let day = Date.parse(from); day <= Date.parse(to); day += DAY_MS) {
+    dates.push(new Date(day).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+const hasHours = (calendar: Calendar) => calendar.weekly.length + calendar.special.length > 0;
+
+// A day off wins over special hours, which replace the weekly ones.
+function openOn(calendar: Calendar, date: string): Shift[] {
+  if (calendar.daysOff.has(date)) return [];
+  const special = calendar.special.filter((shift) => shift.date === date);
+  if (special.length > 0) return special;
+  const weekday = WEEKDAYS[new Date(date).getUTCDay()];
+  return calendar.weekly.filter((shift) => shift.weekday === weekday);
+}
+
+function common(a: Shift[], b: Shift[]): Shift[] {
+  return a
+    .flatMap((x) =>
+      b.map((y) => ({ start: Math.max(x.start, y.start), end: Math.min(x.end, y.end) })),
+    )
+    .filter((shift) => shift.end > shift.start);
+}
+
+// Salon staff work their own hours while the salon is open; without hours of their own they follow
+// the salon. A salon that never entered its hours only blocks its days off.
+export function shiftsOn(date: string, own: Calendar, salon?: Calendar): Shift[] {
+  if (!salon) return openOn(own, date);
+  if (salon.daysOff.has(date)) return [];
+  if (!hasHours(salon)) return openOn(own, date);
+  if (!hasHours(own)) return own.daysOff.has(date) ? [] : openOn(salon, date);
+  return common(openOn(own, date), openOn(salon, date));
+}
