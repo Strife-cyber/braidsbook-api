@@ -69,6 +69,13 @@ export const fr = {
   'problem.reservation.already_started.detail': 'L’heure de ce rendez-vous est déjà passée.',
   'problem.reservation.not_started.title': 'Rendez-vous à venir',
   'problem.reservation.not_started.detail': 'Ce rendez-vous n’a pas encore commencé.',
+  'problem.search.closed.title': 'Recherche terminée',
+  'problem.search.closed.detail': 'Cette recherche est terminée.',
+  'problem.search.already_answered.title': 'Offre déjà traitée',
+  'problem.search.already_answered.detail': 'Vous avez déjà répondu à cette offre.',
+  'problem.search.offer_unavailable.title': 'Offre indisponible',
+  'problem.search.offer_unavailable.detail':
+    'Cette personne n’est plus disponible. Choisissez-en une autre.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',

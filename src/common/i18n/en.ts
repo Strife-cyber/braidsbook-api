@@ -69,6 +69,13 @@ export const en = {
   'problem.reservation.already_started.detail': 'The time of this appointment has already passed.',
   'problem.reservation.not_started.title': 'Appointment not started',
   'problem.reservation.not_started.detail': 'This appointment has not started yet.',
+  'problem.search.closed.title': 'Search ended',
+  'problem.search.closed.detail': 'This search has ended.',
+  'problem.search.already_answered.title': 'Offer already answered',
+  'problem.search.already_answered.detail': 'You have already answered this offer.',
+  'problem.search.offer_unavailable.title': 'Offer unavailable',
+  'problem.search.offer_unavailable.detail':
+    'This person is no longer available. Choose someone else.',
   'problem.common.too_many_requests.title': 'Too many requests',
   'problem.common.too_many_requests.detail': 'Please wait before trying again.',
   'problem.common.internal.title': 'Internal error',

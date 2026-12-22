@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
@@ -10,12 +10,17 @@ import {
   salons,
   users,
 } from '../db/schema/index.js';
+import type { Tx } from '../db/tx.js';
 import { isActiveUser, offeredServices, worksSomewhere } from './hairdresser.queries.js';
 
 type OfferSearch = {
   hairstyleId: string;
   hairdresserId?: string | undefined;
+  hairdresserIds?: string[] | undefined;
   salonId?: string | undefined;
+  independentOnly?: boolean;
+  // Measures from this place, nearest first; without a radius nobody is left out.
+  around?: { placeId: string; radiusKm?: number | undefined };
 };
 
 export type BookableOffer = Awaited<ReturnType<OfferService['find']>>[number];
@@ -28,9 +33,13 @@ export class OfferService {
     private readonly clock: Clock,
   ) {}
 
-  find(search: OfferSearch) {
+  find(search: OfferSearch, db: Db | Tx = this.db) {
     const offered = offeredServices(this.db);
-    return this.db
+    const { around } = search;
+    const meters = around
+      ? sql`ST_Distance(${places.location}, (SELECT o.location FROM places o WHERE o.id = ${around.placeId}))`
+      : undefined;
+    return db
       .select({
         hairdresserId: hairdressers.userId,
         price: offered.price,
@@ -44,6 +53,13 @@ export class OfferService {
         placeId: places.id,
         timezone: places.timezone,
         currency: countries.currencyCode,
+        distanceKm: meters
+          ? sql<number | null>`round((${meters} / 1000)::numeric, 1)::float8`
+          : sql<number | null>`NULL::float8`,
+        sameCurrency: around
+          ? sql<boolean>`${countries.currencyCode} = (SELECT c.currency_code FROM places o
+              JOIN countries c ON c.code = o.country_code WHERE o.id = ${around.placeId})`
+          : sql<boolean>`true`,
       })
       .from(hairdressers)
       .innerJoin(users, eq(users.id, hairdressers.userId))
@@ -59,11 +75,14 @@ export class OfferService {
         and(
           eq(offered.hairstyleId, search.hairstyleId),
           search.hairdresserId ? eq(hairdressers.userId, search.hairdresserId) : undefined,
+          search.hairdresserIds ? inArray(hairdressers.userId, search.hairdresserIds) : undefined,
           search.salonId ? eq(salons.id, search.salonId) : undefined,
+          search.independentOnly ? isNull(salonMembers.hairdresserId) : undefined,
+          meters && around?.radiusKm ? sql`${meters} <= ${around.radiusKm * 1000}` : undefined,
           isActiveUser(this.clock.now()),
           worksSomewhere,
         ),
       )
-      .orderBy(asc(hairdressers.userId));
+      .orderBy(...(meters ? [asc(meters)] : []), asc(hairdressers.userId));
   }
 }

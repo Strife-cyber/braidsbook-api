@@ -497,7 +497,17 @@ client is choosing, the first to commit wins and the other gets a clear error co
 `GET /me/search-offers`, `POST /me/search-offers/{reservationId}/accept` and `/decline` for the hairdresser.
 `seen` and the reminder counters are gone (not stored).
 
-*Needs first:* C2 (who is free), C3 and C5 (bookings), pg-boss, and the push part of E2.
+*Built 2026-12-22:*
+- `POST /reservations/{id}/search/stop` was added: the client ends the search and keeps waiting for the first
+  hairdresser.
+- `choose` takes `{ hairdresserId }` and answers the new reservation, which has its own id and its own chat. The old
+  one becomes `cancelled` by the system, or stays `refused`. Choosing the same person twice gives the same booking.
+- After a refusal the discount stays with the booking while the search runs. It then moves to the new booking, worked
+  out again on its price, or goes back to the client.
+- An invited hairdresser sees the client's first name, the distance and their own price; the address and the family
+  name come once they are chosen. The same time cannot be promised to two clients.
+- New codes: `search.closed`, `search.already_answered`, `search.offer_unavailable`.
+- Waits for E2: the pushes, the quiet hours and the `offer.email` job. Until then offers are in-app notifications.
 
 ### Wave F. Run a salon
 

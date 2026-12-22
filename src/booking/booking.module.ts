@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AvailabilityModule } from '../availability/availability.module.js';
 import { CatalogueModule } from '../catalogue/catalogue.module.js';
 import { MarketingModule } from '../marketing/marketing.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { ProfessionalsModule } from '../professionals/professionals.module.js';
 import { ChangeReservationService } from './change-reservation.service.js';
 import { CreateReservationService } from './create-reservation.service.js';
@@ -11,11 +12,28 @@ import { ReservationService } from './reservation.service.js';
 import { ReservationChangesController } from './reservation-changes.controller.js';
 import { ReservationLifecycle } from './reservation-lifecycle.service.js';
 import { ReservationReader } from './reservation-reader.service.js';
+import { ReservationWriter } from './reservation-writer.service.js';
+import { CandidateService } from './search/candidate.service.js';
+import { SearchController } from './search/search.controller.js';
+import { SearchService } from './search/search.service.js';
+import { SearchAnswerService } from './search/search-answer.service.js';
+import { SearchChoiceService } from './search/search-choice.service.js';
 
 @Module({
-  imports: [AvailabilityModule, CatalogueModule, MarketingModule, ProfessionalsModule],
-  controllers: [ReservationController, ReservationChangesController],
+  imports: [
+    NotificationsModule,
+    AvailabilityModule,
+    CatalogueModule,
+    MarketingModule,
+    ProfessionalsModule,
+  ],
+  controllers: [SearchController, ReservationController, ReservationChangesController],
   providers: [
+    ReservationWriter,
+    CandidateService,
+    SearchService,
+    SearchAnswerService,
+    SearchChoiceService,
     PenaltyService,
     ReservationLifecycle,
     ChangeReservationService,
