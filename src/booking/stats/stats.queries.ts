@@ -13,29 +13,24 @@ import {
 
 export type Range = { from: Date; until: Date };
 
-const within = ({ from, until }: Range) =>
+export const within = ({ from, until }: Range) =>
   and(gte(reservations.startsAt, from), lt(reservations.startsAt, until));
 
 // Took place: completed, or accepted and its time has come (it completes by itself a day later).
-const served = (hairdresserId: string, now: Date) =>
-  and(
-    eq(reservations.hairdresserId, hairdresserId),
-    or(
-      eq(reservations.status, 'completed'),
-      and(eq(reservations.status, 'accepted'), lte(reservations.startsAt, now)),
-    ),
+export const served = (now: Date) =>
+  or(
+    eq(reservations.status, 'completed'),
+    and(eq(reservations.status, 'accepted'), lte(reservations.startsAt, now)),
   );
 
-const earned = sql<number>`coalesce(sum(${reservations.price} + ${reservations.travelFee}
-  - coalesce(${couponRedemptions.amount}, ${promoCodeRedemptions.amount}, 0)), 0)::float8`;
+export const amount = sql<number>`(${reservations.price} + ${reservations.travelFee}
+  - coalesce(${couponRedemptions.amount}, ${promoCodeRedemptions.amount}, 0))`;
 
-// Money in one currency only: amounts of a country they left cannot be added up.
-function earnings<T extends Record<string, SQL.Aliased | SQL | typeof hairstyles.id>>(
-  db: Db,
-  columns: T,
-) {
+type Columns = Record<string, SQL.Aliased | SQL | typeof hairstyles.id>;
+
+export function fromBookings<T extends Columns>(db: Db, columns: T) {
   return db
-    .select({ ...columns, revenue: earned, count: count() })
+    .select({ ...columns, count: count() })
     .from(reservations)
     .innerJoin(places, eq(places.id, reservations.placeId))
     .innerJoin(countries, eq(countries.code, places.countryCode))
@@ -44,30 +39,38 @@ function earnings<T extends Record<string, SQL.Aliased | SQL | typeof hairstyles
     .leftJoin(promoCodeRedemptions, eq(promoCodeRedemptions.reservationId, reservations.id));
 }
 
-export async function revenueOf(db: Db, who: string, now: Date, currency: string, range: Range) {
+// Money in one currency only: amounts of a country they left cannot be added up.
+export const earnings = <T extends Columns>(db: Db, columns: T) =>
+  fromBookings(db, {
+    ...columns,
+    revenue: sql<number>`coalesce(sum(${amount}), 0)::float8`,
+  });
+
+// `scope` says whose bookings: those of a hairdresser, or those of a salon.
+export async function revenueOf(db: Db, scope: SQL, now: Date, currency: string, range: Range) {
   const [row] = await earnings(db, {}).where(
-    and(served(who, now), within(range), eq(countries.currencyCode, currency)),
+    and(scope, served(now), within(range), eq(countries.currencyCode, currency)),
   );
   return row?.revenue ?? 0;
 }
 
-export function topServices(db: Db, who: string, now: Date, currency: string, range: Range) {
+export function topServices(db: Db, scope: SQL, now: Date, currency: string, range: Range) {
   return earnings(db, { hairstyleId: hairstyles.id, name: sql<string>`${hairstyles.name}` })
-    .where(and(served(who, now), within(range), eq(countries.currencyCode, currency)))
+    .where(and(scope, served(now), within(range), eq(countries.currencyCode, currency)))
     .groupBy(hairstyles.id)
     .orderBy(desc(count()), asc(hairstyles.id))
     .limit(5);
 }
 
-export function countByStatus(db: Db, who: string, range: Range) {
+export function countByStatus(db: Db, scope: SQL, range: Range) {
   return db
     .select({ status: reservations.status, total: count() })
     .from(reservations)
-    .where(and(eq(reservations.hairdresserId, who), within(range)))
+    .where(and(scope, within(range)))
     .groupBy(reservations.status);
 }
 
-export async function clientsOf(db: Db, who: string, now: Date, range: Range) {
+export async function clientsOf(db: Db, scope: SQL, now: Date, range: Range) {
   const perClient = db
     .select({
       visits: count().as('visits'),
@@ -76,7 +79,7 @@ export async function clientsOf(db: Db, who: string, now: Date, range: Range) {
       ),
     })
     .from(reservations)
-    .where(and(served(who, now), lt(reservations.startsAt, range.until)))
+    .where(and(scope, served(now), lt(reservations.startsAt, range.until)))
     .groupBy(reservations.clientId)
     .having(sql`max(${reservations.startsAt}) >= ${range.from.toISOString()}`)
     .as('per_client');
@@ -90,7 +93,7 @@ export async function clientsOf(db: Db, who: string, now: Date, range: Range) {
   return row ?? { total: 0, recurring: 0, new: 0 };
 }
 
-export async function ratingIn(db: Db, who: string, range: Range) {
+export async function ratingIn(db: Db, scope: SQL, range?: Range) {
   const [row] = await db
     .select({
       average: sql<number | null>`round(avg(${reviews.rating}), 1)::float8`,
@@ -100,9 +103,9 @@ export async function ratingIn(db: Db, who: string, range: Range) {
     .innerJoin(reservations, eq(reservations.id, reviews.reservationId))
     .where(
       and(
-        eq(reservations.hairdresserId, who),
-        gte(reviews.createdAt, range.from),
-        lt(reviews.createdAt, range.until),
+        scope,
+        range ? gte(reviews.createdAt, range.from) : undefined,
+        range ? lt(reviews.createdAt, range.until) : undefined,
       ),
     );
   return row ?? { average: null, count: 0 };
