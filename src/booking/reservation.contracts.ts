@@ -78,6 +78,12 @@ export const listReservationsSchema = paginationQuerySchema.extend({
   order: z.enum(['asc', 'desc']).default('desc'),
 });
 
+export class CancelReservationDto extends createZodDto(
+  z.object({ reason: z.string().trim().max(500).default('') }),
+) {}
+export class ProposeTimeDto extends createZodDto(
+  z.object({ startsAt: instant, reason: z.string().trim().min(1).max(500) }),
+) {}
 export class ListReservationsDto extends createZodDto(listReservationsSchema) {}
 export class ListSalonReservationsDto extends createZodDto(
   listReservationsSchema.extend({ hairdresserId: z.uuid().optional() }),

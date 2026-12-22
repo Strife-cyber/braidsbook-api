@@ -62,6 +62,13 @@ export const fr = {
   'problem.discount.minimum_not_reached.title': 'Montant insuffisant',
   'problem.discount.minimum_not_reached.detail':
     'Le montant de la réservation est trop bas pour ce code.',
+  'problem.reservation.status_conflict.title': 'Action impossible',
+  'problem.reservation.status_conflict.detail':
+    'L’état actuel de la réservation ne permet pas cette action.',
+  'problem.reservation.already_started.title': 'Heure dépassée',
+  'problem.reservation.already_started.detail': 'L’heure de ce rendez-vous est déjà passée.',
+  'problem.reservation.not_started.title': 'Rendez-vous à venir',
+  'problem.reservation.not_started.detail': 'Ce rendez-vous n’a pas encore commencé.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',

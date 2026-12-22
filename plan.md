@@ -401,6 +401,17 @@ or refuse the proposal (`PUT /salons/{id}/reservations/{id}/status` and the hair
 - Notes: **check-in and check-out are removed** (the app calls `.../check-in` and `.../check-out`; they
   have no contract). A cancellation records who cancelled and why; a system cancellation (nobody
   answered) has no user and feeds the penalty rule.
+- Built 2026-12-22. Every action answers the whole reservation. `/cancel` takes `{ reason? }`, `/reschedule-proposal`
+  takes `{ startsAt, reason }`; the others take no body.
+- Hairdresser and salon owner: accept or refuse while `pending`; complete or no-show once an `accepted` appointment
+  has started; propose a new time while `accepted` (a new proposal replaces the last). Client: accept or refuse
+  the proposal. Both sides can cancel until the end. The wrong moment answers `reservation.status_conflict`,
+  `.already_started` or `.not_started`.
+- A proposed time must now be free and inside working hours. Refusing a proposal ends the booking as `refused`, as
+  before.
+- A refused or cancelled booking gives its coupon or promo code back (new).
+- Still to do with the jobs: unanswered requests expire at the time of the appointment and count as a missed
+  answer; accepted ones complete by themselves after a delay; reminders.
 
 **C6. Rate a reservation** (`POST /note-coment/by-reservation` -> `PUT /reservations/{id}/review`).
 Schema: `reviews`. One review per finished reservation, rating 1 to 5.

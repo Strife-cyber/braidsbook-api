@@ -42,6 +42,13 @@ export class DiscountService {
     }
   }
 
+  async giveBack(tx: Tx, reservationId: string): Promise<void> {
+    await tx.delete(couponRedemptions).where(eq(couponRedemptions.reservationId, reservationId));
+    await tx
+      .delete(promoCodeRedemptions)
+      .where(eq(promoCodeRedemptions.reservationId, reservationId));
+  }
+
   private async coupon(tx: Tx, purchase: Purchase, code: string): Promise<Discount> {
     const [coupon] = await tx
       .select()

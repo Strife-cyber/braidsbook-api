@@ -62,6 +62,13 @@ export const en = {
   'problem.discount.invalid.detail': 'This code does not exist, has expired or was already used.',
   'problem.discount.minimum_not_reached.title': 'Amount too low',
   'problem.discount.minimum_not_reached.detail': 'The booking amount is too low for this code.',
+  'problem.reservation.status_conflict.title': 'Action not possible',
+  'problem.reservation.status_conflict.detail':
+    'The current status of the reservation does not allow this.',
+  'problem.reservation.already_started.title': 'Time has passed',
+  'problem.reservation.already_started.detail': 'The time of this appointment has already passed.',
+  'problem.reservation.not_started.title': 'Appointment not started',
+  'problem.reservation.not_started.detail': 'This appointment has not started yet.',
   'problem.common.too_many_requests.title': 'Too many requests',
   'problem.common.too_many_requests.detail': 'Please wait before trying again.',
   'problem.common.internal.title': 'Internal error',

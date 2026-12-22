@@ -31,7 +31,13 @@ export class ScheduleService {
     private readonly quota: BookingQuotaService,
   ) {}
 
-  async load(db: Db | Tx, offers: BookableOffer[], from: string, to: string): Promise<Schedule[]> {
+  async load(
+    db: Db | Tx,
+    offers: BookableOffer[],
+    from: string,
+    to: string,
+    ignoredReservationId?: string,
+  ): Promise<Schedule[]> {
     if (offers.length === 0) return [];
     const people = offers.map((offer) => offer.hairdresserId);
     const calendarIds = offers.flatMap((offer) =>
@@ -45,7 +51,7 @@ export class ScheduleService {
     const [calendars, absences, busy, fullMonths] = await Promise.all([
       loadCalendars(db, [...new Set(calendarIds)], from),
       loadTimeOff(db, people, from, to),
-      loadBusy(db, people, range),
+      loadBusy(db, people, range, ignoredReservationId),
       this.quota.fullMonths(db, offers),
     ]);
     const clocks = new Map<string, ToInstant>();
@@ -72,12 +78,17 @@ export class ScheduleService {
     });
   }
 
-  // Can each of them take a booking that starts exactly then?
-  async check(db: Db | Tx, offers: BookableOffer[], startsAt: Date): Promise<SlotCheck[]> {
+  // Can each of them take a booking that starts exactly then? A booking being moved ignores itself.
+  async check(
+    db: Db | Tx,
+    offers: BookableOffer[],
+    startsAt: Date,
+    ignoredReservationId?: string,
+  ): Promise<SlotCheck[]> {
     const start = startsAt.getTime();
     const day = (offset: number) =>
       new Date(start + offset * 24 * HOUR_MS).toISOString().slice(0, 10);
-    const schedules = await this.load(db, offers, day(-1), day(1));
+    const schedules = await this.load(db, offers, day(-1), day(1), ignoredReservationId);
     const isPast = start <= this.clock.now().getTime();
     return schedules.map(({ offer, busy, isFull, shifts }) => {
       const date = dateIn(offer.timezone, start);
