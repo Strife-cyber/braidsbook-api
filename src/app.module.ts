@@ -12,6 +12,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { RateLimitModule } from './rate-limit/rate-limit.module.js';
     GeographyModule,
     CatalogueModule,
     ProfessionalsModule,
+    ReviewsModule,
   ],
   controllers: [HealthController],
   providers: [
