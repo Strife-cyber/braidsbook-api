@@ -23,18 +23,10 @@ import { SalonAccessService } from '../professionals/salon-access.service.js';
 import type { StaffRole } from '../professionals/staff-roles.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { ChangeRoleDto, DepartureDto } from './salon-team.contracts.js';
+import type { MemberAction } from './team-history.contracts.js';
 
 type Member = { status: (typeof salonMembers.$inferSelect)['status']; role: string };
 type Target = { salonId: string; hairdresserId: string };
-type MemberAction =
-  | 'created'
-  | 'joined'
-  | 'approved'
-  | 'suspended'
-  | 'reactivated'
-  | 'removed'
-  | 'left'
-  | 'role_changed';
 
 @Injectable()
 export class TeamMemberService {
