@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogueModule } from '../catalogue/catalogue.module.js';
+import { FavoriteController } from './favorite.controller.js';
+import { FavoriteService } from './favorite.service.js';
 import { GalleryController } from './gallery.controller.js';
 import { GalleryService } from './gallery.service.js';
 import { HairdresserController } from './hairdresser.controller.js';
@@ -12,9 +14,10 @@ import { WeeklyHoursService } from './weekly-hours.service.js';
 
 @Module({
   imports: [CatalogueModule],
-  controllers: [HairdresserController, SalonController, GalleryController],
+  controllers: [HairdresserController, SalonController, GalleryController, FavoriteController],
   providers: [
     GalleryService,
+    FavoriteService,
     HairdresserService,
     OfferedServiceService,
     SalonService,
