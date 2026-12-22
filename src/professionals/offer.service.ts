@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
@@ -26,6 +27,9 @@ type OfferSearch = {
 export type BookableOffer = Awaited<ReturnType<OfferService['find']>>[number];
 
 // Who can be booked for a hairstyle, and on what terms. Says nothing about free time.
+const origin = alias(places, 'origin');
+const originCountry = alias(countries, 'origin_country');
+
 @Injectable()
 export class OfferService {
   constructor(
@@ -37,7 +41,10 @@ export class OfferService {
     const offered = offeredServices(this.db);
     const { around } = search;
     const meters = around
-      ? sql`ST_Distance(${places.location}, (SELECT o.location FROM places o WHERE o.id = ${around.placeId}))`
+      ? sql`ST_Distance(${places.location}, ${this.db
+          .select({ location: origin.location })
+          .from(origin)
+          .where(eq(origin.id, around.placeId))})`
       : undefined;
     return db
       .select({
@@ -57,8 +64,11 @@ export class OfferService {
           ? sql<number | null>`round((${meters} / 1000)::numeric, 1)::float8`
           : sql<number | null>`NULL::float8`,
         sameCurrency: around
-          ? sql<boolean>`${countries.currencyCode} = (SELECT c.currency_code FROM places o
-              JOIN countries c ON c.code = o.country_code WHERE o.id = ${around.placeId})`
+          ? sql<boolean>`${countries.currencyCode} = ${this.db
+              .select({ code: originCountry.currencyCode })
+              .from(origin)
+              .innerJoin(originCountry, eq(originCountry.code, origin.countryCode))
+              .where(eq(origin.id, around.placeId))}`
           : sql<boolean>`true`,
       })
       .from(hairdressers)
