@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ROLE_NAMES } from '../auth/roles.js';
+import { weeklyHoursSchema } from '../availability/hours.contracts.js';
 import { moneySchema } from '../common/money/money.js';
 import { placeInputSchema } from '../geography/place.contracts.js';
 
@@ -16,7 +17,6 @@ const countryCode = z
   .length(2)
   .transform((value) => value.toUpperCase());
 const language = z.enum(['fr', 'en']);
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM');
 
 const person = {
   email,
@@ -27,14 +27,6 @@ const person = {
   countryCode,
   language,
 };
-
-export const weeklyHourSchema = z
-  .object({
-    weekday: z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']),
-    startTime: time,
-    endTime: time,
-  })
-  .refine((hour) => hour.endTime > hour.startTime, { message: 'endTime must be after startTime' });
 
 export const registerClientSchema = z.object({
   ...person,
@@ -47,7 +39,7 @@ export const registerHairdresserSchema = z.object({
   travelFee: moneySchema.optional(),
   bio: z.string().trim().max(2000).default(''),
   place: placeInputSchema,
-  weeklyHours: z.array(weeklyHourSchema).max(21).default([]),
+  weeklyHours: weeklyHoursSchema.default([]),
   services: z
     .array(
       z.object({
@@ -71,7 +63,7 @@ export const registerSalonOwnerSchema = z.object({
     phone,
     email,
     place: placeInputSchema,
-    openingHours: z.array(weeklyHourSchema).max(21).default([]),
+    openingHours: weeklyHoursSchema.default([]),
   }),
 });
 
