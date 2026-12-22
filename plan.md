@@ -496,7 +496,7 @@ become special hours; the app edits rules, not thousands of generated slots.
 Schema: `conversations`, `conversation_participants`, `messages`, `message_attachments`. Notes:
 conversations are per reservation; unread counts are computed from `last_read_at`; attachments (images,
 audio) go through the upload flow.
-- Built 2026-12-22 (REST part). **Still to do:** live events (Socket.IO) and the push (E2).
+- Built 2026-12-22 (REST part). **Still to do:** the push (E2).
 - `POST /chat/conversations` is gone: every booking has its chat, its id is `conversationId` on the reservation. One
   chat per reservation; before, one per client and hairdresser. The salon owner takes part in salon bookings, as before.
 - `GET /chat/conversations` (paged, latest first, only chats with a message) and `GET /chat/conversations/{id}`:
@@ -511,6 +511,15 @@ audio) go through the upload flow.
   and asks for the messages again when it expired. Before, a picture was a message of type `image` with a link as text.
 - Chat files are in a second bucket without public reading (`STORAGE_PRIVATE_BUCKET`; create it before going live).
   Deleting the message erases them. Audio is not accepted yet.
+- **Live events** (Socket.IO, same address as the API, path `/socket.io`). The access token goes in the handshake's
+  `auth: { token }`, no longer in the address, where logs would keep it. Give `auth` as a function that reads the current
+  token: the server drops the connection when the token expires, and the client reconnects with the new one.
+  A refused token is a `connect_error` with the message `auth.unauthenticated`.
+- The server sends `chat:message` (the message, to all participants, the sender's other devices too),
+  `chat:message-deleted` `{ conversationId, messageId }`, `chat:read` `{ conversationId, userId, lastReadAt }` and
+  `chat:typing` `{ conversationId, userId }`. Gone: `chat:new-message`, `chat:message-sent`, `chat:error`, `chat:conversations-update`.
+- The app sends only `chat:typing` `{ conversationId }` (at most one a second counts). Sending and reading go through the API,
+  so there is one set of rules. Events can be lost: load the chat again after every reconnection.
 - `PUT .../read` takes `{ lastMessageId }`, the newest message on screen. `GET /chat/unread` gives the badge number.
 - `DELETE /chat/conversations/{id}` hides it for the caller until a new message; `DELETE /chat/messages/{id}` removes
   one's own message. Someone else's chat is `common.not_found`.

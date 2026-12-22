@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { jwtVerify, SignJWT } from 'jose';
+import { decodeJwt, jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 import { Clock } from '../common/clock/clock.js';
 import { type Env } from '../config/env.js';
@@ -35,6 +35,11 @@ export class AccessTokenService {
       .setIssuedAt(issuedAt)
       .setExpirationTime(issuedAt + ACCESS_TOKEN_SECONDS)
       .sign(this.key);
+  }
+
+  // Only for a token that was verified before.
+  expiryOf(token: string): Date {
+    return new Date((decodeJwt(token).exp ?? 0) * 1000);
   }
 
   // Returns undefined for any invalid, tampered or expired token.

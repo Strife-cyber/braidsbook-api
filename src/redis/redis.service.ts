@@ -27,11 +27,14 @@ function connectTo(url: string) {
 export class RedisService implements OnModuleInit, OnApplicationShutdown {
   readonly client: ReturnType<typeof connectTo>;
   private readonly prefix: string;
+  private readonly url: string;
   private readonly logger = new Logger(RedisService.name);
   private isDown = false;
+  private readonly subscribers: Pick<RedisService['client'], 'isOpen' | 'destroy'>[] = [];
 
   constructor(@Inject(ENV) env: Env) {
-    this.client = connectTo(env.REDIS_URL);
+    this.url = env.REDIS_URL;
+    this.client = connectTo(this.url);
     this.prefix = env.REDIS_KEY_PREFIX;
     this.client.on('error', (error: Error) => this.reportDown(error));
     this.client.on('ready', () => {
@@ -46,7 +49,19 @@ export class RedisService implements OnModuleInit, OnApplicationShutdown {
   }
 
   onApplicationShutdown(): void {
-    if (this.client.isOpen) this.client.destroy();
+    for (const client of [this.client, ...this.subscribers]) {
+      if (client.isOpen) client.destroy();
+    }
+  }
+
+  // Listening needs a connection of its own. Unlike the main one it waits for Redis to come back,
+  // then subscribes again by itself.
+  openSubscriber() {
+    const client = createClient({ url: this.url, socket: { connectTimeout: 2000 } });
+    client.on('error', (error: Error) => this.reportDown(error));
+    client.connect().catch((error: Error) => this.reportDown(error));
+    this.subscribers.push(client);
+    return client;
   }
 
   get isReady(): boolean {
