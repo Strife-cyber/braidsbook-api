@@ -33,7 +33,7 @@ export const salonSummarySchema = z.object({
   services: z.array(offeredServiceSchema),
 });
 
-const personSchema = z.object({
+export const personSchema = z.object({
   id: z.uuid(),
   firstName: z.string(),
   lastName: z.string(),

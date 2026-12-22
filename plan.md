@@ -680,6 +680,27 @@ client is choosing, the first to commit wins and the other gets a clear error co
 
 **F4. Salon services** (`/salons/{id}/services`, `.../services/{id}/hairdressers`, pricing, `/catalog`):
 `salon_services`, `salon_service_hairdressers`.
+- Built 2026-12-22. Same bodies and rules as D1 (own services); the owner changes, the active team only reads.
+
+| Old | New |
+|---|---|
+| `GET /salons/{id}/services` (team) | `GET /salons/{id}/services/manage`: the whole list. The public one stays `GET .../services` (B5) |
+| `POST`, `PUT /salons/{id}/services[/{id}]` (multipart) | the same paths, JSON: `{ hairstyleId or hairstyle, price, durationMinutes }` |
+| the `image` of a service, `DELETE .../image` | `PUT .../services/{id}/images { fileIds }` (up to 5, uploaded with D4) |
+| `DELETE .../services/{id}` (hid it) | deletes it. Bookings already made stay |
+| `PUT .../services/{id}/hairdressers { hairdresser_ids }` | the same path, `{ hairdresserIds }`: the whole list |
+| `PUT .../hairdressers/{id}/services { service_ids }` | the same path, `{ serviceIds }`: the whole list |
+| `POST .../hairdressers/{id}/services/{id}/pricing` | `PUT .../services/{serviceId}/hairdressers/{hairdresserId} { price, durationMinutes }` |
+| `GET .../services/{id}/hairdressers`, `.../hairdressers/{id}/services` | in `services/manage`: `hairdressers [{ id, status, price, durationMinutes, ... }]` |
+
+- Every hairdresser has a price of their own, as before. Those still at the salon's price or duration follow it when it
+  changes; `price_source` is gone. To go back to the salon's price, send it.
+- A new service has nobody: it cannot be booked until the owner says who does it (as before).
+- Gone: categories a salon makes for itself (the hairstyle `type` replaces them), order, `subcategory`, `is_active`,
+  `requires_consultation`. The plan limit (`services`) now refuses the next one instead of hiding the extra ones.
+- Not moved, to decide: services proposed by the team and approved by the owner (`/service-submissions`,
+  `/modification-request`). There is no table for them.
+
 **F5. Salon hours, time off, availability** (`/opening-hours`, `/schedule`, `/time-off`, approve/reject):
 `calendar_*`, `time_off`.
 **F6. Salon reservations and dashboard** (`/salons/{id}/reservations`, `/dashboard/summary`,
@@ -751,7 +772,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F3 built |
+| F | F1 to F8 | F1 to F4 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

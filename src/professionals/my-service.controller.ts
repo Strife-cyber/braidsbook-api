@@ -11,16 +11,12 @@ import {
   ServiceParamsDto,
 } from './my-service.contracts.js';
 import { MyServiceService } from './my-service.service.js';
-import { ServicePictureService } from './service-picture.service.js';
 
 @Roles('hairdresser')
 @ApiTags('my services')
 @Controller('me/services')
 export class MyServiceController {
-  constructor(
-    private readonly services: MyServiceService,
-    private readonly pictures: ServicePictureService,
-  ) {}
+  constructor(private readonly services: MyServiceService) {}
 
   @Get()
   @ZodSerializerDto(MyServiceListDto)
@@ -55,7 +51,7 @@ export class MyServiceController {
     @Param() params: ServiceParamsDto,
     @Body() input: ServiceImagesDto,
   ): Promise<MyServiceDto> {
-    return this.pictures.set(user.userId, params.serviceId, input.fileIds);
+    return this.services.setPictures(user.userId, params.serviceId, input.fileIds);
   }
 
   @Delete(':serviceId')

@@ -4,7 +4,7 @@ import { moneySchema } from '../common/money/money.js';
 import { hairstyleType } from '../db/schema/index.js';
 import { offeredServiceSchema } from './hairdresser.contracts.js';
 
-const terms = {
+export const serviceTerms = {
   price: moneySchema.extend({ amount: z.number().int().min(0) }),
   durationMinutes: z.number().int().min(5).max(1440),
 };
@@ -17,7 +17,11 @@ const ownHairstyleSchema = z.object({
 
 // A hairstyle of the catalogue, or one of their own.
 export const addServiceSchema = z
-  .object({ ...terms, hairstyleId: z.uuid().optional(), hairstyle: ownHairstyleSchema.optional() })
+  .object({
+    ...serviceTerms,
+    hairstyleId: z.uuid().optional(),
+    hairstyle: ownHairstyleSchema.optional(),
+  })
   .refine((body) => Boolean(body.hairstyleId) !== Boolean(body.hairstyle), {
     path: ['hairstyleId'],
     message: 'give either hairstyleId or hairstyle',
@@ -32,7 +36,7 @@ export const myServiceSchema = offeredServiceSchema.extend({
 
 export class AddServiceDto extends createZodDto(addServiceSchema) {}
 export class ChangeServiceDto extends createZodDto(
-  z.object({ ...terms, hairstyle: ownHairstyleSchema.optional() }),
+  z.object({ ...serviceTerms, hairstyle: ownHairstyleSchema.optional() }),
 ) {}
 export class ServiceImagesDto extends createZodDto(
   z.object({ fileIds: z.array(z.uuid()).max(5) }),

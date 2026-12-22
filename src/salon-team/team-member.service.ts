@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { CurrentUserData } from '../auth/auth.decorators.js';
 import { ChangeReservationService } from '../booking/change-reservation.service.js';
@@ -155,21 +155,8 @@ export class TeamMemberService {
     action: 'removed' | 'left',
   ): Promise<DepartureDto> {
     await this.lock(tx, target);
+    // What they did at the salon goes with the membership (cascade).
     await tx.delete(salonMembers).where(this.isMember(target));
-    await tx
-      .delete(salonServiceHairdressers)
-      .where(
-        and(
-          eq(salonServiceHairdressers.hairdresserId, target.hairdresserId),
-          inArray(
-            salonServiceHairdressers.serviceId,
-            tx
-              .select({ id: salonServices.id })
-              .from(salonServices)
-              .where(eq(salonServices.salonId, target.salonId)),
-          ),
-        ),
-      );
     const cancelledReservations = await this.bookings.cancelUpcoming(tx, by, target);
     await this.record(tx, by.userId, target, action, { cancelledReservations });
     return { cancelledReservations };
