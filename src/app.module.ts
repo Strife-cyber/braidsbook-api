@@ -13,6 +13,7 @@ import { MailModule } from './mail/mail.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { ShopModule } from './shop/shop.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { ReviewsModule } from './reviews/reviews.module.js';
     CatalogueModule,
     ProfessionalsModule,
     ReviewsModule,
+    ShopModule,
   ],
   controllers: [HealthController],
   providers: [

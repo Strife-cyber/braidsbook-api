@@ -325,7 +325,10 @@ all public. The lists are paged, newest first, with an optional `rating` filter 
 - **Schema gap:** there is no table for favourite hairdressers (only `product_favorites`). Needs a
   schema decision before this contract (see section 7).
 
-**B8. Announcements** (`GET /annonces/all` -> `GET /announcements`). Schema: `announcements`, `announcement_images`.
+**B8. Announcements** (built): `GET /api/v2/announcements` (was `/annonces/all`), public. Still a bare array:
+the active announcements, newest first, at most 50.
+- Item: `{ id, title, body, closingText, createdAt, images }`. `content` becomes `body`, `endMessage`
+  becomes `closingText`, `createdDate` becomes `createdAt`. `images` is still a list of URLs, in order.
 
 ### Wave C. Book
 
@@ -476,7 +479,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | B1 to B6 built |
+| B | B1 to B8 | B1 to B6 and B8 built; B7 waits for a schema decision |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |
