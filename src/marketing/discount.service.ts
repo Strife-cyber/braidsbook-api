@@ -16,6 +16,7 @@ type Purchase = {
   clientId: string;
   salonId: string | null;
   total: number;
+  currency: string;
   couponCode?: string | undefined;
   promoCode?: string | undefined;
 };
@@ -87,7 +88,7 @@ export class DiscountService {
       .from(couponRedemptions)
       .where(eq(couponRedemptions.couponId, coupon.id));
     if (used.length > 0) throw new AppError('discount.invalid');
-    this.requireMinimum(coupon.minAmount, purchase.total);
+    this.requireFits(coupon, purchase);
     return { kind: 'coupon', id: coupon.id, amount: discountAmount(coupon, purchase.total) };
   }
 
@@ -113,7 +114,7 @@ export class DiscountService {
     ]);
     const isUsedUp = promo.maxUses !== null && (all?.total ?? 0) >= promo.maxUses;
     if (isUsedUp || (mine?.total ?? 0) > 0) throw new AppError('discount.invalid');
-    this.requireMinimum(promo.minAmount, purchase.total);
+    this.requireFits(promo, purchase);
     return { kind: 'promo_code', id: promo.id, amount: discountAmount(promo, purchase.total) };
   }
 
@@ -122,7 +123,13 @@ export class DiscountService {
     return code.validFrom <= now && (code.validUntil === null || code.validUntil > now);
   }
 
-  private requireMinimum(minimum: number, total: number): void {
-    if (total < minimum) throw new AppError('discount.minimum_not_reached');
+  private requireFits(
+    code: { currencyCode: string | null; minAmount: number },
+    { currency, total }: Purchase,
+  ): void {
+    if (code.currencyCode && code.currencyCode !== currency) {
+      throw new AppError('discount.wrong_currency');
+    }
+    if (total < code.minAmount) throw new AppError('discount.minimum_not_reached');
   }
 }

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, eq, gt, isNull, lte } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, lte, or } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
 import { randomCode } from '../common/codes/random-code.js';
@@ -20,7 +20,6 @@ import type { CouponDto, CouponPageDto, ListCouponsDto, LoyaltyDto } from './loy
 import { LoyaltyPoints } from './loyalty-points.service.js';
 
 const DAY_MS = 86_400_000;
-type Currency = ReturnType<typeof moneySchema.shape.currency.parse>;
 type CouponRow = typeof coupons.$inferSelect;
 
 @Injectable()
@@ -41,7 +40,7 @@ export class LoyaltyService {
       isNull(couponRedemptions.couponId),
     );
     const unused = eq(couponRedemptions.couponId, coupons.id);
-    const [rows, [counted], currency] = await Promise.all([
+    const [rows, [counted]] = await Promise.all([
       this.db
         .select({ coupon: coupons })
         .from(coupons)
@@ -55,21 +54,19 @@ export class LoyaltyService {
         .from(coupons)
         .leftJoin(couponRedemptions, unused)
         .where(usable),
-      this.currencyOf(clientId),
     ]);
-    const items = rows.map(({ coupon }) => presentCoupon(coupon, currency));
+    const items = rows.map(({ coupon }) => presentCoupon(coupon));
     return makePage(items, counted?.total ?? 0, query);
   }
 
   async read(clientId: string): Promise<LoyaltyDto> {
-    const [points, rewards, currency] = await Promise.all([
+    const [points, rewards] = await Promise.all([
       this.points.balance(clientId),
       this.db
         .select()
         .from(loyaltyRewards)
-        .where(eq(loyaltyRewards.active, true))
+        .where(this.isOffered(clientId))
         .orderBy(asc(loyaltyRewards.pointsCost), asc(loyaltyRewards.id)),
-      this.currencyOf(clientId),
     ]);
     return {
       points,
@@ -78,7 +75,7 @@ export class LoyaltyService {
         name: reward.name,
         pointsCost: reward.pointsCost,
         validDays: reward.validDays,
-        ...presentDiscount(reward, currency),
+        ...presentDiscount(reward),
       })),
     };
   }
@@ -94,7 +91,7 @@ export class LoyaltyService {
       const [reward] = await tx
         .select()
         .from(loyaltyRewards)
-        .where(and(eq(loyaltyRewards.id, rewardId), eq(loyaltyRewards.active, true)));
+        .where(and(eq(loyaltyRewards.id, rewardId), this.isOffered(clientId)));
       if (!reward) throw new AppError('common.not_found');
       if ((await this.points.balance(clientId, tx)) < reward.pointsCost) {
         throw new AppError('loyalty.not_enough_points');
@@ -111,6 +108,7 @@ export class LoyaltyService {
           discountValue: reward.discountValue,
           minAmount: reward.minAmount,
           maxDiscount: reward.maxDiscount,
+          currencyCode: reward.currencyCode,
           validFrom,
           validUntil: new Date(validFrom.getTime() + reward.validDays * DAY_MS),
         })
@@ -118,36 +116,43 @@ export class LoyaltyService {
       return created;
     });
     if (!coupon) throw new Error('The coupon was not saved');
-    return presentCoupon(coupon, await this.currencyOf(clientId));
+    return presentCoupon(coupon);
   }
 
-  // Coupons have no currency of their own; amounts are shown in the one of the client's country.
-  private async currencyOf(clientId: string): Promise<Currency> {
-    const [row] = await this.db
+  // Active, and usable in the currency of the client's country.
+  private isOffered(clientId: string) {
+    const currency = this.db
       .select({ code: countries.currencyCode })
       .from(userProfiles)
       .innerJoin(countries, eq(countries.code, userProfiles.countryCode))
       .where(eq(userProfiles.userId, clientId));
-    if (!row) throw new AppError('common.not_found');
-    return moneySchema.shape.currency.parse(row.code);
+    return and(
+      eq(loyaltyRewards.active, true),
+      or(isNull(loyaltyRewards.currencyCode), inArray(loyaltyRewards.currencyCode, currency)),
+    );
   }
 }
 
-function presentDiscount(terms: DiscountTerms & { minAmount: number }, currency: Currency) {
+type Terms = DiscountTerms & { minAmount: number; currencyCode: string | null };
+
+function presentDiscount(terms: Terms) {
   const isPercentage = terms.discountType === 'percentage';
+  const currency = terms.currencyCode && moneySchema.shape.currency.parse(terms.currencyCode);
+  const money = (amount: number | null) =>
+    currency && amount !== null ? { amount, currency } : null;
   return {
     discountType: terms.discountType,
     percentOff: isPercentage ? terms.discountValue : null,
-    amountOff: isPercentage ? null : { amount: terms.discountValue, currency },
-    minAmount: { amount: terms.minAmount, currency },
-    maxDiscount: terms.maxDiscount === null ? null : { amount: terms.maxDiscount, currency },
+    amountOff: isPercentage ? null : money(terms.discountValue),
+    minAmount: money(terms.minAmount),
+    maxDiscount: money(terms.maxDiscount),
   };
 }
 
-const presentCoupon = (coupon: CouponRow, currency: Currency): CouponDto => ({
+const presentCoupon = (coupon: CouponRow): CouponDto => ({
   id: coupon.id,
   code: coupon.code,
   validFrom: coupon.validFrom.toISOString(),
   validUntil: coupon.validUntil.toISOString(),
-  ...presentDiscount(coupon, currency),
+  ...presentDiscount(coupon),
 });

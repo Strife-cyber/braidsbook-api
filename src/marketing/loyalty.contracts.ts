@@ -4,12 +4,13 @@ import { moneySchema } from '../common/money/money.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
 import { discountType } from '../db/schema/index.js';
 
-// A percentage has `percentOff`, a fixed discount has `amountOff`.
+// A percentage has `percentOff`, a fixed discount has `amountOff`. Amounts only work for bookings
+// in their currency; without any, the discount works everywhere.
 const discountSchema = z.object({
   discountType: z.enum(discountType.enumValues),
   percentOff: z.number().int().nullable(),
   amountOff: moneySchema.nullable(),
-  minAmount: moneySchema,
+  minAmount: moneySchema.nullable(),
   maxDiscount: moneySchema.nullable(),
 });
 

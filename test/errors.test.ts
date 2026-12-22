@@ -112,6 +112,7 @@ test('error codes carry their HTTP statuses', () => {
     'search.offer_unavailable': { status: 409 },
     'loyalty.not_enough_points': { status: 409 },
     'discount.invalid': { status: 422 },
+    'discount.wrong_currency': { status: 422 },
     'discount.minimum_not_reached': { status: 422 },
     'common.too_many_requests': { status: 429 },
     'common.internal': { status: 500 },

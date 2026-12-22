@@ -79,6 +79,9 @@ export const fr = {
   'problem.loyalty.not_enough_points.title': 'Pas assez de points',
   'problem.loyalty.not_enough_points.detail':
     'Vous n’avez pas assez de points pour cette récompense.',
+  'problem.discount.wrong_currency.title': 'Autre devise',
+  'problem.discount.wrong_currency.detail':
+    'Ce code ne fonctionne pas dans la devise de cette réservation.',
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',

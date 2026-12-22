@@ -115,6 +115,7 @@ export class CreateReservationService {
       clientId,
       salonId: offer.salonId,
       total: offer.price + travelFee,
+      currency: offer.currency,
       couponCode: input.couponCode,
       promoCode: input.promoCode,
     });

@@ -379,8 +379,6 @@ the active announcements, newest first, at most 50.
   `.home_too_far`, `discount.invalid`, `discount.minimum_not_reached`.
 - A promo code works once per client. Booking without an account (website only, never in the app) is not moved.
 - Email and push for the hairdresser come with E2; only the in-app notification is written now.
-- Open for C7: coupons and promo codes have no currency, so a fixed amount is read in the currency of the booking.
-  The old backend converted it.
 
 **C4. My reservations** (`GET /tools/reservation`, `GET /salons/{id}/reservations`,
 `.../today`, `.../{id}` -> `GET /reservations` with filters, `GET /reservations/{id}`;
@@ -434,8 +432,9 @@ entries, not stored.
   created by themselves and cost nothing, so the same points gave coupons again and again). `check-generate` is gone.
 - Points (`loyalty.points` in `settings`): 15 for registering, 10 for a completed booking, 5 for a review.
 - `loyalty_rewards` starts empty. The old rules were 100, 200, 300, 500 and 1000 points.
-- **To decide:** coupons, promo codes and rewards have no currency. Percentages are fine; a fixed amount, a minimum or a
-  maximum is shown in the currency of the client's country and used in the currency of the booking.
+- Coupons, promo codes and rewards have a `currency_code` (decided 2026-12-22). Only a plain percentage may leave it
+  empty and works everywhere; anything with an amount works for bookings in its currency, otherwise
+  `discount.wrong_currency`. A client is only offered the rewards of their country's currency.
 
 **C8. Referral** (`GET /referral/my-code`, `/my-stats`, `/verify` -> `GET /me/referral`,
 `GET /referral-codes/{code}`). Schema: `referral_codes`, `referrals`.

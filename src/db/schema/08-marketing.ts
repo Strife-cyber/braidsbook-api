@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  char,
   check,
   integer,
   pgTable,
@@ -14,6 +15,9 @@ import { users } from './01-identity.js';
 import { salons } from './03-professionals.js';
 import { reservations } from './06-booking.js';
 import { discountType, pointReason } from './enums.js';
+
+// Only a plain percentage works in every currency; any amount needs one.
+const needsCurrency = sql`(currency_code IS NOT NULL) OR (discount_type = 'percentage' AND min_amount = 0 AND max_discount IS NULL)`;
 
 export const loyaltyPointEntries = pgTable('loyalty_point_entries', {
   id: uuid().primaryKey(),
@@ -38,22 +42,27 @@ export const couponRedemptions = pgTable('coupon_redemptions', {
   amount: bigint({ mode: 'number' }).notNull(),
 });
 
-export const promoCodes = pgTable('promo_codes', {
-  id: uuid().primaryKey(),
-  code: text().notNull().unique(),
-  name: text().notNull(),
-  discountType: discountType('discount_type').notNull(),
-  discountValue: integer('discount_value').notNull(),
-  // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-  minAmount: bigint('min_amount', { mode: 'number' }).default(0).notNull(),
-  // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-  maxDiscount: bigint('max_discount', { mode: 'number' }),
-  salonId: uuid('salon_id').references(() => salons.id, { onDelete: 'cascade' }),
-  maxUses: integer('max_uses'),
-  validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
-  validUntil: timestamp('valid_until', { withTimezone: true }),
-  active: boolean().default(true).notNull(),
-});
+export const promoCodes = pgTable(
+  'promo_codes',
+  {
+    id: uuid().primaryKey(),
+    code: text().notNull().unique(),
+    name: text().notNull(),
+    discountType: discountType('discount_type').notNull(),
+    discountValue: integer('discount_value').notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    minAmount: bigint('min_amount', { mode: 'number' }).default(0).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    maxDiscount: bigint('max_discount', { mode: 'number' }),
+    currencyCode: char('currency_code', { length: 3 }),
+    salonId: uuid('salon_id').references(() => salons.id, { onDelete: 'cascade' }),
+    maxUses: integer('max_uses'),
+    validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
+    validUntil: timestamp('valid_until', { withTimezone: true }),
+    active: boolean().default(true).notNull(),
+  },
+  (_table) => [check('promo_codes_currency', needsCurrency)],
+);
 
 export const promoCodeRedemptions = pgTable('promo_code_redemptions', {
   reservationId: uuid('reservation_id')
@@ -97,10 +106,14 @@ export const coupons = pgTable(
     minAmount: bigint('min_amount', { mode: 'number' }).default(0).notNull(),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     maxDiscount: bigint('max_discount', { mode: 'number' }),
+    currencyCode: char('currency_code', { length: 3 }),
     validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
     validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
   },
-  (_table) => [check('coupons_dates', sql`valid_until > valid_from`)],
+  (_table) => [
+    check('coupons_dates', sql`valid_until > valid_from`),
+    check('coupons_currency', needsCurrency),
+  ],
 );
 
 export const loyaltyRewards = pgTable(
@@ -115,6 +128,7 @@ export const loyaltyRewards = pgTable(
     minAmount: bigint('min_amount', { mode: 'number' }).default(0).notNull(),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     maxDiscount: bigint('max_discount', { mode: 'number' }),
+    currencyCode: char('currency_code', { length: 3 }),
     validDays: smallint('valid_days').notNull(),
     active: boolean().default(true).notNull(),
   },
@@ -123,5 +137,6 @@ export const loyaltyRewards = pgTable(
       'loyalty_rewards_values',
       sql`(points_cost > 0) AND (valid_days > 0) AND (discount_value > 0)`,
     ),
+    check('loyalty_rewards_currency', needsCurrency),
   ],
 );
