@@ -17,6 +17,7 @@ import {
 } from '../rate-limit/rate-limit.policies.js';
 import { invitationDays } from '../salon-team/invitation.service.js';
 import type { Setting } from '../settings/settings.service.js';
+import { minCityHairdressers } from '../website/city.contracts.js';
 
 // Every setting an administrator may change. A test fails when one is missing here.
 export const SETTINGS: Setting<unknown>[] = [
@@ -24,6 +25,7 @@ export const SETTINGS: Setting<unknown>[] = [
   invitationDays,
   loyaltyPoints,
   maxUploadBytes,
+  minCityHairdressers,
   nudgeMinutes,
   profileReminderPace,
   quietHours,

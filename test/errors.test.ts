@@ -137,6 +137,7 @@ test('error codes carry their HTTP statuses', () => {
     'product.category_exists': { status: 409 },
     'promo_code.exists': { status: 409 },
     'promo_code.in_use': { status: 409 },
+    'website.slug_taken': { status: 409 },
     'hairstyle.exists': { status: 409 },
     'hairstyle.in_use': { status: 409 },
     'plan.exists': { status: 409 },

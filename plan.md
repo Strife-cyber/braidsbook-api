@@ -948,12 +948,14 @@ What the website needs beyond the contracts of the app. Approved: `WEB_ORIGINS`,
 
 **J2. Browser push.** Nothing to build: `PUT /me/devices` already takes `platform: web`. To check once with a real browser.
 
-**J3. City pages** (`GET /cities`, `GET /cities/{slug}`, `/admin/cities`). For search engines: a page per city with its own text.
-- `cities`: the city `slug` is called `name`, in `region` of `country_code`, is centred on `location` with `radius_km`, shows
-  the picture `hero_file_id`, and is published or not.
-- `city_intros` (`city_id`, `language`, `body`): the text of a city in a language. One row per language, not one column each.
-- The number of hairdressers is counted on read, never stored. A city with fewer than 5 is not shown (a setting), as before.
-- The page's list is `GET /hairdressers` around the centre. The nightly job that suggested new cities is not moved.
+**J3. City pages** (`GET /cities`, `GET /cities/{slug}`, `/admin/cities`). Built 2026-12-22, tables `cities` and `city_intros`.
+- `GET /cities?countryCode`: `[{ slug, name, region, countryCode, latitude, longitude, radiusKm, imageUrl, hairdressers }]`, by name.
+  It replaces `/cities/slugs` too. The country is asked for, no longer guessed from the visitor's IP address.
+- `GET /cities/{slug}` adds `intros: { fr, en }`. The list of the page is `GET /hairdressers?latitude&longitude&radiusKm`, and
+  `hairdressers` is its total, counted on read.
+- A city with fewer than 5 hairdressers (setting `city.min_hairdressers`) is not listed and answers 404, even published.
+- `/admin/cities` lists all of them; a change (`PUT`) sends the whole object. Publishing needs both texts.
+- Gone: the nightly job that suggested new cities, and the number of salons. The 17 old cities and their texts come with the import.
 
 **J4. Booking without an account** (`POST /reservations/guest`). No new table. Creates a client without a password and the
 booking in one transaction, then answers like a registration, with the booking. As before: only where the hairdresser (or the
@@ -965,11 +967,13 @@ salon) has a paid plan, and an email that already has an account must sign in.
 **J5. Contact form** (`POST /contact`). No new table: a mail to the support address, sent by a job, with a strict limit per
 IP address. The old table was only ever a copy of that mail. Needs the support address as a setting.
 
-**J6. Articles** (`GET /articles`, `GET /articles/{slug}`, `/admin/articles`).
-- `articles`: the article `slug` is called `title`, is summed up by `summary`, says `body` in `language`, shows the picture
-  `cover_file_id`, was written by `author_id` and is public since `published_at` (empty: a draft).
-- Changed: only administrators write. Before, anyone signed in could, change or delete any article, and it went public by
-  itself after 24 hours.
+**J6. Articles** (`GET /articles`, `GET /articles/{slug}`, `/admin/articles`). Built 2026-12-22, table `articles`.
+- `GET /articles?language` (paged, latest first): `{ slug, language, title, summary, coverUrl, author, publishedAt }`; one article
+  adds `body`. The API does not read or clean `body`: the website decides its format and must display it safely.
+- `/admin/articles`: drafts too, with `search`, `language` and `published`. A change (`PUT`) sends the whole object.
+- Only administrators write. Before, anyone signed in could, change or delete any article, and it went public by itself after
+  24 hours. The free `tag` is gone. A text in two languages is two articles.
+- Only the cover is a managed picture: an uploaded picture that is only linked inside `body` is removed after a day.
 
 **J7. Comments on articles**: dropped 2026-12-22, no table.
 
@@ -1026,7 +1030,7 @@ Tick when merged and handed over. Phase 0 first.
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | I1 and I2 built; I3 needs its design first |
-| J | J1 to J6 | J1 built; J2 needs nothing; J4 waits for Stripe; J3, J5, J6 to do |
+| J | J1 to J6 | J1, J3 and J6 built; J2 needs nothing; J4 waits for Stripe; J5 to do |
 
 ## 9. Cutover
 

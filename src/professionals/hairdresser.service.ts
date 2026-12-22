@@ -19,11 +19,12 @@ import {
   users,
 } from '../db/schema/index.js';
 import { distanceKm, placeColumns, placeFilters } from '../geography/place.queries.js';
-import type {
-  HairdresserPageDto,
-  HairdresserProfileDto,
-  ListHairdressersDto,
-  OfferedServiceDetailDto,
+import {
+  type HairdresserPageDto,
+  type HairdresserProfileDto,
+  type ListHairdressersDto,
+  listHairdressersSchema,
+  type OfferedServiceDetailDto,
 } from './hairdresser.contracts.js';
 import {
   completedReservations,
@@ -77,6 +78,16 @@ export class HairdresserService {
 
   list(query: ListHairdressersDto): Promise<HairdresserPageDto> {
     return this.page(this.listFilter(query), this.order(query), query, query);
+  }
+
+  // As many as `list` finds around that point.
+  async countAround(point: { latitude: number; longitude: number; radiusKm: number }) {
+    const { latitude, longitude, radiusKm } = point;
+    const where = this.listFilter(listHairdressersSchema.parse({ latitude, longitude, radiusKm }));
+    const [counted] = await this.db
+      .select({ total: count() })
+      .from(this.rows().where(where).as('matches'));
+    return counted?.total ?? 0;
   }
 
   // By name. Someone who can no longer be shown is left out, and comes back if that changes.

@@ -166,6 +166,8 @@ export const fr = {
   'problem.promo_code.exists.detail': 'Un autre code promo porte déjà ce code.',
   'problem.promo_code.in_use.title': 'Suppression impossible',
   'problem.promo_code.in_use.detail': 'Des réservations ont utilisé ce code. Désactivez-le plutôt.',
+  'problem.website.slug_taken.title': 'Adresse déjà prise',
+  'problem.website.slug_taken.detail': 'Une autre page porte déjà cette adresse.',
   'problem.hairstyle.exists.title': 'Coiffure déjà présente',
   'problem.hairstyle.exists.detail': 'Le catalogue a déjà une coiffure de ce nom.',
   'problem.hairstyle.in_use.title': 'Suppression impossible',
