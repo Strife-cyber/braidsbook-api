@@ -3,6 +3,8 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module.js';
+import type { Env } from './config/env.js';
+import { ENV } from './db/db.module.js';
 
 export const API_PREFIX = 'api/v2';
 
@@ -11,6 +13,16 @@ export async function createApp(logger: boolean | undefined = undefined) {
     ...(logger === false ? { logger: false } : {}),
   });
   app.setGlobalPrefix(API_PREFIX);
+  const { WEB_ORIGINS: origin } = app.get<Env>(ENV);
+  if (origin.length > 0) {
+    // People sign in with a token, never a cookie, so credentials stay off.
+    app.enableCors({
+      origin,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      exposedHeaders: ['retry-after'],
+      maxAge: 3600,
+    });
+  }
   // LiveKit signs the exact text it sends, so it is kept as it came.
   app
     .getHttpAdapter()
