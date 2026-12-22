@@ -1,0 +1,62 @@
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { reservationStatus } from '../db/schema/index.js';
+
+export const messageSchema = z.object({
+  id: z.uuid(),
+  conversationId: z.uuid(),
+  senderId: z.uuid(),
+  body: z.string(),
+  sentAt: z.iso.datetime(),
+});
+
+export const conversationSchema = z.object({
+  id: z.uuid(),
+  reservation: z.object({
+    id: z.uuid(),
+    status: z.enum(reservationStatus.enumValues),
+    startsAt: z.iso.datetime(),
+    timezone: z.string(),
+    hairstyleName: z.string(),
+  }),
+  // A message is read by someone when it was sent no later than their lastReadAt.
+  participants: z.array(
+    z.object({
+      id: z.uuid(),
+      firstName: z.string(),
+      lastName: z.string(),
+      avatarUrl: z.string().nullable(),
+      lastReadAt: z.iso.datetime().nullable(),
+    }),
+  ),
+  lastMessage: messageSchema.nullable(),
+  unreadCount: z.number().int(),
+  createdAt: z.iso.datetime(),
+});
+
+export type Message = z.infer<typeof messageSchema>;
+export type Conversation = z.infer<typeof conversationSchema>;
+
+export class ConversationQueryDto extends createZodDto(paginationQuerySchema) {}
+export class ConversationDto extends createZodDto(conversationSchema) {}
+export class ConversationPageDto extends createZodDto(pageSchema(conversationSchema)) {}
+export class ConversationParamsDto extends createZodDto(z.object({ conversationId: z.uuid() })) {}
+export class MessageParamsDto extends createZodDto(z.object({ messageId: z.uuid() })) {}
+export class UnreadDto extends createZodDto(z.object({ unreadCount: z.number().int() })) {}
+export class MessageDto extends createZodDto(messageSchema) {}
+
+// `before` is the oldest message the app already has: an offset would shift with each new message.
+export class MessageQueryDto extends createZodDto(
+  z.object({
+    before: z.uuid().optional(),
+    limit: paginationQuerySchema.shape.limit,
+  }),
+) {}
+export class MessagePageDto extends createZodDto(
+  z.object({ items: z.array(messageSchema), hasNext: z.boolean() }),
+) {}
+export class SendMessageDto extends createZodDto(
+  z.object({ body: z.string().trim().min(1).max(4000) }),
+) {}
+export class MarkReadDto extends createZodDto(z.object({ lastMessageId: z.uuid() })) {}

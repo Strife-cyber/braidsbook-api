@@ -496,6 +496,19 @@ become special hours; the app edits rules, not thousands of generated slots.
 Schema: `conversations`, `conversation_participants`, `messages`, `message_attachments`. Notes:
 conversations are per reservation; unread counts are computed from `last_read_at`; attachments (images,
 audio) go through the upload flow.
+- Built 2026-12-22 (REST part). **Still to do:** live events (Socket.IO), attachments, and the push (E2).
+- `POST /chat/conversations` is gone: every booking has its chat, its id is `conversationId` on the reservation. One
+  chat per reservation; before, one per client and hairdresser. The salon owner takes part in salon bookings, as before.
+- `GET /chat/conversations` (paged, latest first, only chats with a message) and `GET /chat/conversations/{id}`:
+  `{ id, reservation: { id, status, startsAt, timezone, hairstyleName }, participants: [{ id, firstName, lastName,
+  avatarUrl, lastReadAt }], lastMessage, unreadCount, createdAt }`. `unreadCount` is the caller's own number.
+- Message: `{ id, conversationId, senderId, body, sentAt }`. `content` is `body`, `createdAt` is `sentAt`. No `status` or
+  `readAt`: a message is read by someone when `sentAt <= lastReadAt` of that participant.
+- `GET .../messages?before={messageId}&limit=` answers `{ items, hasNext }`, newest first. It has no `offset` or `total`,
+  because new messages would shift the pages. `POST .../messages` takes `{ body }`; the sender is who is signed in.
+- `PUT .../read` takes `{ lastMessageId }`, the newest message on screen. `GET /chat/unread` gives the badge number.
+- `DELETE /chat/conversations/{id}` hides it for the caller until a new message; `DELETE /chat/messages/{id}` removes
+  one's own message. Someone else's chat is `common.not_found`.
 
 **E2. Devices and notifications** (`POST /notification/initialize` -> `PUT /me/devices`;
 `GET /notifications`, `PUT /notifications/{id}/read`). Schema: `devices`, `notifications`,
