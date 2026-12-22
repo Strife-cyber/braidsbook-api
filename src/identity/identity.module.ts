@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FirebaseTokenVerifier, SocialTokenVerifier } from '../firebase/social-token-verifier.js';
-import { PlaceService } from '../geography/place.service.js';
+import { GeographyModule } from '../geography/geography.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { AccountCodesController } from './account-codes.controller.js';
 import { AccountDeletionController } from './account-deletion.controller.js';
@@ -17,7 +17,7 @@ import { SocialAuthService } from './social-auth.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
 
 @Module({
-  imports: [RateLimitModule],
+  imports: [RateLimitModule, GeographyModule],
   controllers: [
     RegistrationController,
     LoginController,
@@ -34,7 +34,6 @@ import { VerificationCodesService } from './verification-codes.service.js';
     EmailVerificationService,
     PasswordResetService,
     AccountDeletionService,
-    PlaceService,
     { provide: SocialTokenVerifier, useClass: FirebaseTokenVerifier },
   ],
 })

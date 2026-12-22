@@ -14,7 +14,13 @@ const schema = z
     SMTP_USER: z.string().min(1).optional(),
     SMTP_PASSWORD: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(3).optional(),
+    // Where public pictures are read from (S3 bucket or CDN); storage keys are appended to it.
+    FILES_PUBLIC_URL: z.url().default('http://localhost:9000/braidsbook'),
   })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || !env.FILES_PUBLIC_URL.startsWith('http://localhost'),
+    { path: ['FILES_PUBLIC_URL'], message: 'Required in production' },
+  )
   .refine((env) => env.NODE_ENV !== 'production' || env.FIREBASE_SERVICE_ACCOUNT_PATH, {
     path: ['FIREBASE_SERVICE_ACCOUNT_PATH'],
     message: 'Required in production',
