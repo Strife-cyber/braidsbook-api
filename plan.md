@@ -282,8 +282,22 @@ temps_moy, description, images }], currentPage, totalPages, totalElements, ... }
 and the owner's delete). Schema: `hairdresser_photos`, `salon_photos`, `files`. Uploading is the S3
 presigned flow (see D4).
 
-**B5. Salons** (`GET /salons`, `GET /salons/{id}/public`, `GET /salons/{id}/catalog`).
-Schema: `salons`, `salon_services`, `salon_service_hairdressers`, `salon_photos`.
+**B5. Salons** (built): `GET /api/v2/salons`, `GET /salons/{salonId}` (was `/salons/{id}/public`) and
+`GET /salons/{salonId}/services` (was `/salons/{id}/catalog`), all public.
+- The list takes the B2 filters that make sense for a salon: `search`, `latitude`, `longitude`, `radiusKm`,
+  `countryCode`, `hairstyleId`, `minRating`, and `sort` (`rating` by default, `distance`, `newest`,
+  `name`). It replaces the salon rows that were mixed into `/users/hairdressers`.
+- Item: `{ id, name, logoUrl, coverUrl, place, distanceKm, rating, serviceCount, services (first 5) }`.
+  `pp_link` becomes `logoUrl`, `cover_link` becomes `coverUrl`. The rating was always `null` in the old
+  search; it is now computed from the reviews of the salon's bookings.
+- Profile: the item plus `description`, `phone`, `email`, `openingHours`, `hairdressers` and all `services`.
+  `openingHours` is one row per open period (`{ weekday, startTime, endTime }`, two rows for a lunch
+  break); a day without a row is closed. The old `{ day, is_closed, hours }` text is gone.
+- `hairdressers[].available` is gone (free times are C1). `specialties` are the names of the services the
+  hairdresser does in this salon.
+- Services are a flat list: **categories are gone** (section 7, question 3). `basePrice` becomes `price`;
+  each hairdresser has their own `price` and `durationMinutes`.
+- Closed and suspended salons, and salons whose owner is blocked, are `404`.
 
 **B6. Reviews, read side** (`GET /note-coment/hairdresser`, `GET /salons/{id}/reviews`,
 `.../reviews/summary` -> `GET /hairdressers/{id}/reviews`, `GET /salons/{id}/reviews`,
@@ -447,7 +461,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | B1 to B3 built |
+| B | B1 to B8 | B1 to B3 and B5 built |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |
