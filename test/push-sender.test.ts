@@ -51,6 +51,9 @@ test('a phone that is gone is reported, another failure is thrown', async () => 
   const code = 'messaging/registration-token-not-registered';
   send.mockRejectedValueOnce(Object.assign(new Error('gone'), { code }));
   expect(await sender.send('token', push)).toBe('dead_token');
+  const invalid = Object.assign(new Error('bad'), { code: 'messaging/invalid-argument' });
+  send.mockRejectedValueOnce(invalid);
+  expect(await sender.send('token', push)).toBe('refused');
   send.mockRejectedValueOnce(new Error('busy'));
   await expect(sender.send('token', push)).rejects.toThrow('busy');
 });
