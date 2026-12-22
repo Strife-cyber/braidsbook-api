@@ -12,6 +12,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { RedisModule } from './redis/redis.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { ShopModule } from './shop/shop.module.js';
 
@@ -20,6 +21,7 @@ import { ShopModule } from './shop/shop.module.js';
     CommonModule,
     MailModule,
     DbModule,
+    RedisModule,
     AuthModule,
     RateLimitModule,
     IdentityModule,

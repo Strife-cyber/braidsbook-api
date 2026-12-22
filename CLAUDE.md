@@ -8,7 +8,7 @@ read-only reference. This file records decisions; change it only when a decision
 ## Stack (decided)
 
 TypeScript (strict, pinned to 5.x), NestJS on Fastify, nestjs-zod + zod 4, Drizzle ORM,
-PostgreSQL 17 + PostGIS, pg-boss (jobs), Socket.IO (chat), argon2 + short-lived JWT + stored
+PostgreSQL 17 + PostGIS, pg-boss (jobs), Redis (`@redis/client`), Socket.IO (chat), argon2 + short-lived JWT + stored
 rotating refresh tokens, Vitest + Testcontainers, Biome, pnpm. Calls: self-hosted LiveKit (own
 TURN), our own chat. No payments or deposits between client and hairdresser, ever; Stripe is only
 for hairdresser/salon subscriptions.
@@ -32,6 +32,11 @@ OpenTelemetry traces and metrics. Runs in Docker on a VPS with docker compose.
   generated Dart client (kept in this repo, never pushed into the app). `openapi.json` is committed and CI fails if it differs from the code.
 - Dependencies point one way: controller → service → Drizzle. A feature uses another feature only
   through its exported service.
+
+- **Redis holds only what may be lost** and what several API instances must share: rate-limit counters,
+  Socket.IO events between instances, presence and typing, short caches. PostgreSQL is the only source of
+  truth. Jobs stay in pg-boss, so a job and the booking it belongs to commit together. Double bookings are
+  prevented by the database, never by a Redis lock. The API must start and keep working without Redis.
 
 ## API conventions
 
@@ -108,7 +113,7 @@ A contract is done only when all of this passes:
 
 | Command | What it does |
 |---|---|
-| `pnpm db:up` | Starts the development PostGIS database |
+| `pnpm db:up` | Starts the development PostGIS database and Redis |
 | `pnpm db:generate` / `pnpm db:migrate` | Writes / applies drizzle migrations |
 | `pnpm dev` | Runs the API with reload on `http://localhost:3000`, docs at `/docs` |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` | The checks above |
@@ -117,7 +122,7 @@ A contract is done only when all of this passes:
 ## Known gaps against these standards
 
 The route prefix, `AppError`/problem+json filter, i18n catalog, `Clock`, money helper and
-pagination helper are in place. There is no throttler, pino/Sentry/OpenTelemetry setup, or
+pagination helper are in place. There is no pino/Sentry/OpenTelemetry setup, or
 Dockerfile yet. The `import/` folder is the one-time migration of the old data and is parked.
 
 ## Still open

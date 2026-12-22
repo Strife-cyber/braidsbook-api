@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { RedisService } from '../src/redis/redis.service.js';
 
 let app: NestFastifyApplication;
 
@@ -15,8 +16,10 @@ afterAll(async () => {
   await app.close();
 });
 
-test('GET /api/v2/health reports the API and the database are up', async () => {
+test('GET /api/v2/health reports the API, the database and Redis are up', async () => {
+  // Redis connects in the background.
+  await vi.waitUntil(() => app.get(RedisService).isReady, { timeout: 5000 });
   const res = await app.inject({ method: 'GET', url: '/api/v2/health' });
   expect(res.statusCode).toBe(200);
-  expect(res.json()).toEqual({ status: 'ok', database: 'up' });
+  expect(res.json()).toEqual({ status: 'ok', database: 'up', redis: 'up' });
 });

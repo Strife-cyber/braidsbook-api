@@ -20,6 +20,7 @@ import { LimitSettingsService } from '../src/rate-limit/limit-settings.service.j
 import { RateLimit } from '../src/rate-limit/rate-limit.decorator.js';
 import { RateLimitModule } from '../src/rate-limit/rate-limit.module.js';
 import { FALLBACK_LIMITS } from '../src/rate-limit/rate-limit.policies.js';
+import { RedisModule } from '../src/redis/redis.module.js';
 
 @Controller('t')
 class TestController {
@@ -37,7 +38,7 @@ class TestController {
 }
 
 @Module({
-  imports: [CommonModule, DbModule, AuthModule, RateLimitModule],
+  imports: [CommonModule, DbModule, RedisModule, AuthModule, RateLimitModule],
   controllers: [TestController],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })

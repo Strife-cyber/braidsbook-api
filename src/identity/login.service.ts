@@ -51,7 +51,7 @@ export class LoginService implements OnModuleInit {
   // Slows password guessing on one account, whichever IP it comes from.
   private async limitPerEmail(email: string): Promise<void> {
     const { limit, windowSeconds } = await this.limits.get('login');
-    if (this.store.hit(`login:email:${email}`, limit, windowSeconds) > 0) {
+    if ((await this.store.hit(`login:email:${email}`, limit, windowSeconds)) > 0) {
       throw new AppError('common.too_many_requests');
     }
   }

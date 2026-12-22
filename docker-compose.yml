@@ -15,6 +15,18 @@ services:
       timeout: 3s
       retries: 20
 
+  # Nothing in it has to survive a restart, so nothing is written to disk.
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   # Calls (module 9) will add a self-hosted LiveKit server here.
 
 volumes:
