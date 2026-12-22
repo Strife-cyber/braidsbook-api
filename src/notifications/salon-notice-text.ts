@@ -2,6 +2,7 @@ import type { Language } from '../common/i18n/language.js';
 import type { Text } from './notification-text.js';
 
 export const SALON_KINDS = [
+  'salon_account_created',
   'salon_member_approved',
   'salon_member_suspended',
   'salon_member_reactivated',
@@ -14,6 +15,10 @@ export type SalonNotice = { kind: SalonKind; name: string };
 
 const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
   fr: {
+    salon_account_created: (name) => ({
+      title: `${name} vous a créé un compte Braidsbook`,
+      body: 'Pour vous connecter, choisissez « Mot de passe oublié » dans l’application, entrez cette adresse e-mail, puis créez votre mot de passe avec le code reçu.',
+    }),
     salon_member_approved: (name) => ({
       title: `Bienvenue chez ${name}`,
       body: 'Vous faites partie de l’équipe. Les clients peuvent réserver avec vous au salon.',
@@ -36,6 +41,10 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
     }),
   },
   en: {
+    salon_account_created: (name) => ({
+      title: `${name} created a Braidsbook account for you`,
+      body: 'To sign in, choose “Forgot password” in the app, enter this email address, then create your password with the code you receive.',
+    }),
     salon_member_approved: (name) => ({
       title: `Welcome to ${name}`,
       body: 'You are part of the team. Clients can book with you at the salon.',

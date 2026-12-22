@@ -116,6 +116,33 @@ export class RegistrationService {
     });
   }
 
+  // An account opened by a salon: no password and no session. They follow the hours of the salon.
+  async createStaff(
+    person: Omit<Person, 'password'>,
+    placeId: string,
+    join: (tx: Tx, userId: string) => Promise<void>,
+  ): Promise<string> {
+    const userId = uuidv7();
+    await this.save(async (tx) => {
+      await this.createUser(tx, userId, 'hairdresser', person, null, undefined);
+      const calendarId = await this.createCalendar(tx, []);
+      await tx
+        .insert(hairdressers)
+        .values({ userId, serviceMode: 'pro_place', travelFee: 0, bio: '', placeId, calendarId });
+      await join(tx, userId);
+    });
+    return userId;
+  }
+
+  private async save(work: (tx: Tx) => Promise<void>): Promise<void> {
+    try {
+      await this.db.transaction(work);
+    } catch (error) {
+      if (isDbError(error, UNIQUE_VIOLATION)) throw new AppError('auth.email_taken');
+      throw error;
+    }
+  }
+
   private async register(
     role: RegistrationRole,
     input: Person,
@@ -124,18 +151,13 @@ export class RegistrationService {
   ): Promise<RegistrationResponse> {
     const passwordHash = input.password ? await this.passwords.hash(input.password) : null;
     const userId = uuidv7();
-    try {
-      await this.db.transaction(async (tx) => {
-        await this.createUser(tx, userId, role, input, passwordHash, social);
-        await createRoleRows(tx, userId);
-        // A little later, once the app has registered the phone.
-        const at = new Date(this.clock.now().getTime() + WELCOME_DELAY_MS);
-        await this.notices.plan(tx, userId, { kind: 'welcome', role }, at);
-      });
-    } catch (error) {
-      if (isDbError(error, UNIQUE_VIOLATION)) throw new AppError('auth.email_taken');
-      throw error;
-    }
+    await this.save(async (tx) => {
+      await this.createUser(tx, userId, role, input, passwordHash, social);
+      await createRoleRows(tx, userId);
+      // A little later, once the app has registered the phone.
+      const at = new Date(this.clock.now().getTime() + WELCOME_DELAY_MS);
+      await this.notices.plan(tx, userId, { kind: 'welcome', role }, at);
+    });
     if (!social) await this.verification.sendCode(userId);
     const session = await this.sessions.start({
       userId,

@@ -18,15 +18,16 @@ const countryCode = z
   .transform((value) => value.toUpperCase());
 const language = z.enum(['fr', 'en']);
 
-const person = {
+// Someone's details, also when another person fills them in.
+export const personFields = {
   email,
-  password,
   firstName: name,
   lastName: name,
   phone,
   countryCode,
   language,
 };
+const person = { ...personFields, password };
 
 export const registerClientSchema = z.object({
   ...person,

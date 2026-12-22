@@ -19,12 +19,14 @@ import {
 import type { Tx } from '../db/tx.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
 import { SalonAccessService } from '../professionals/salon-access.service.js';
+import type { StaffRole } from '../professionals/staff-roles.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { ChangeRoleDto, DepartureDto } from './salon-team.contracts.js';
 
 type Member = { status: (typeof salonMembers.$inferSelect)['status']; role: string };
 type Target = { salonId: string; hairdresserId: string };
-type MemberAction = 'approved' | 'suspended' | 'reactivated' | 'removed' | 'left' | 'role_changed';
+type MemberAction =
+  'created' | 'approved' | 'suspended' | 'reactivated' | 'removed' | 'left' | 'role_changed';
 
 @Injectable()
 export class TeamMemberService {
@@ -74,15 +76,31 @@ export class TeamMemberService {
     await this.db.transaction(async (tx) => {
       const { role: from } = await this.lock(tx, target);
       if (from === input.role) return;
-      const [role] = await tx
-        .select({ id: staffRoles.id })
-        .from(staffRoles)
-        .where(eq(staffRoles.name, input.role));
-      if (!role) throw new Error(`staff_roles has no ${input.role}`);
-      await tx.update(salonMembers).set({ staffRoleId: role.id }).where(this.isMember(target));
+      const staffRoleId = await this.roleId(tx, input.role);
+      await tx.update(salonMembers).set({ staffRoleId }).where(this.isMember(target));
       const details = { from, to: input.role, reason: input.reason };
       await this.record(tx, ownerId, target, 'role_changed', details);
     });
+  }
+
+  // For an account the salon has just created: nobody has to agree first.
+  async addEmployee(tx: Tx, ownerId: string, target: Target, role: StaffRole): Promise<void> {
+    const staffRoleId = await this.roleId(tx, role);
+    await tx
+      .insert(salonMembers)
+      .values({ ...target, staffRoleId, status: 'pending', joinedAt: this.clock.now() });
+    await this.activate(tx, target);
+    await this.giveServices(tx, target);
+    await this.record(tx, ownerId, target, 'created');
+  }
+
+  private async roleId(tx: Tx, name: StaffRole): Promise<number> {
+    const [role] = await tx
+      .select({ id: staffRoles.id })
+      .from(staffRoles)
+      .where(eq(staffRoles.name, name));
+    if (!role) throw new Error(`staff_roles has no ${name}`);
+    return role.id;
   }
 
   // Also turns down someone who still waits for approval.
