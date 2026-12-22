@@ -761,6 +761,10 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - New: push and mail to the client at the first reply.
 
 **F8. Audit** (`/audit/role-changes` -> `GET /salons/{id}/audit`): reads `audit_log`.
+- Built 2026-12-22. `?action&hairdresserId`, paged, newest first, owner only. `action=role_changed` gives the old list.
+- It now holds every change in the team: `created`, `joined`, `approved`, `suspended`, `reactivated`, `removed`, `left`,
+  `role_changed`. `hairdresser` and `actor` are people (were a name and an id), `old_role` and `new_role` are role names,
+  `changed_at` is `createdAt`. A person who deleted their account has empty names.
 
 ### Small copies of photos (decided 2026-12-22, not started)
 
@@ -826,7 +830,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F7 built |
+| F | F1 to F8 | F1 to F8 built (wave F done) |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |
