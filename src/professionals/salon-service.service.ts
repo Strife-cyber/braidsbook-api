@@ -18,6 +18,7 @@ import {
   salons,
   userProfiles,
 } from '../db/schema/index.js';
+import type { Tx } from '../db/tx.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { AddServiceDto, ChangeServiceDto } from './my-service.contracts.js';
 import { OwnHairstyleService } from './own-hairstyle.service.js';
@@ -48,34 +49,67 @@ export class SalonServiceService {
   async add(ownerId: string, salonId: string, input: AddServiceDto): Promise<ManagedServiceDto> {
     await this.access.requireOwner(ownerId, salonId);
     await this.requireCurrency(salonId, input.price);
-    const id = uuidv7();
-    await this.db
+    const terms = { price: input.price.amount, durationMinutes: input.durationMinutes };
+    const serviceId = await this.db
       .transaction(async (tx) => {
-        // The lock makes two additions at once count one after the other.
-        await tx
-          .select({ id: salons.id })
-          .from(salons)
-          .where(eq(salons.id, salonId))
-          .for('no key update');
-        const offered = await tx
-          .select({ name: hairstyles.name })
-          .from(salonServices)
-          .innerJoin(hairstyles, eq(hairstyles.id, salonServices.hairstyleId))
-          .where(eq(salonServices.salonId, salonId));
-        const limit = (await this.plans.limits(tx, [ownerId], 'services')).get(ownerId);
-        if (limit !== undefined && offered.length >= limit) {
-          throw new AppError('plan.limit_reached');
-        }
+        const offered = await this.offered(tx, salonId);
         const names = offered.map((row) => row.name);
+        await this.requireRoom(tx, ownerId, offered.length);
         const hairstyleId = await this.hairstyles.forService(tx, ownerId, input, names);
-        const terms = { price: input.price.amount, durationMinutes: input.durationMinutes };
-        await tx.insert(salonServices).values({ id, salonId, hairstyleId, ...terms });
+        return this.insert(tx, { salonId, hairstyleId, ...terms });
       })
       .catch((error: unknown) => {
         if (isDbError(error, UNIQUE_VIOLATION)) throw new AppError('service.already_offered');
         throw error;
       });
-    return this.one({ salonId, serviceId: id });
+    return this.one({ salonId, serviceId });
+  }
+
+  // For a proposal of the team: the service with this hairstyle, added when the salon has none.
+  async ensure(
+    tx: Tx,
+    ownerId: string,
+    salonId: string,
+    { hairstyleId, hairstyleName }: { hairstyleId: string; hairstyleName: string },
+    terms: { price: number; durationMinutes: number },
+  ): Promise<string> {
+    const offered = await this.offered(tx, salonId);
+    const existing = offered.find((row) => row.hairstyleId === hairstyleId);
+    if (existing) return existing.id;
+    const name = hairstyleName.toLowerCase();
+    if (offered.some((row) => row.name.toLowerCase() === name)) {
+      throw new AppError('service.already_offered');
+    }
+    await this.requireRoom(tx, ownerId, offered.length);
+    return this.insert(tx, { salonId, hairstyleId, ...terms });
+  }
+
+  // The lock makes two additions at once count one after the other.
+  private async offered(tx: Tx, salonId: string) {
+    await tx
+      .select({ id: salons.id })
+      .from(salons)
+      .where(eq(salons.id, salonId))
+      .for('no key update');
+    return tx
+      .select({ id: salonServices.id, hairstyleId: hairstyles.id, name: hairstyles.name })
+      .from(salonServices)
+      .innerJoin(hairstyles, eq(hairstyles.id, salonServices.hairstyleId))
+      .where(eq(salonServices.salonId, salonId));
+  }
+
+  private async requireRoom(tx: Tx, ownerId: string, used: number): Promise<void> {
+    const limit = (await this.plans.limits(tx, [ownerId], 'services')).get(ownerId);
+    if (limit !== undefined && used >= limit) throw new AppError('plan.limit_reached');
+  }
+
+  private async insert(
+    tx: Tx,
+    service: Omit<typeof salonServices.$inferInsert, 'id'>,
+  ): Promise<string> {
+    const id = uuidv7();
+    await tx.insert(salonServices).values({ ...service, id });
+    return id;
   }
 
   // Hairdressers who had the salon's price or duration keep following it; the others keep theirs.
@@ -148,7 +182,7 @@ export class SalonServiceService {
     }
   }
 
-  private async currencyOf(salonId: string): Promise<Currency> {
+  async currencyOf(salonId: string): Promise<Currency> {
     const [salon] = await this.db
       .select({ currency: countries.currencyCode })
       .from(salons)

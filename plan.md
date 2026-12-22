@@ -698,8 +698,22 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - A new service has nobody: it cannot be booked until the owner says who does it (as before).
 - Gone: categories a salon makes for itself (the hairstyle `type` replaces them), order, `subcategory`, `is_active`,
   `requires_consultation`. The plan limit (`services`) now refuses the next one instead of hiding the extra ones.
-- Not moved, to decide: services proposed by the team and approved by the owner (`/service-submissions`,
-  `/modification-request`). There is no table for them.
+
+**F4b. Services proposed by the team** (`/service-submissions`, `/modification-request`): `service_proposals` (approved and
+built 2026-12-22, migration 0007).
+
+| Old | New |
+|---|---|
+| `POST /salons/{id}/service-submissions` (multipart) | `POST /salons/{id}/service-proposals { hairstyleId or hairstyle, price, durationMinutes, note, fileIds }` |
+| `POST /salons/{id}/services/{id}/modification-request` | the same `POST`, with the `hairstyleId` of the service. Send both the price and the duration |
+| `GET /salons/{id}/service-submissions?status` | `GET /salons/{id}/service-proposals`: only those waiting; a member sees their own (replaces `my-submissions`) |
+| `POST .../{id}/approve { override_price, override_duration, admin_notes }` | `POST .../{id}/approve { price?, durationMinutes? }`; it answers the service |
+| `POST .../{id}/reject { reason }` | the same; it answers nothing (204) |
+
+- `current` is null for a new service; otherwise it has the price and duration of today (was `type`).
+- An answered proposal is deleted: the answer and the reason go to the hairdresser by push and mail. `admin_notes` is gone.
+- New: `DELETE .../{id}` takes a proposal back. One waiting proposal per hairstyle: `service.already_proposed`.
+- Approving a new service counts in the plan limit (`plan.limit_reached`), and the hairstyle then belongs to the owner.
 
 **F5. Salon hours, time off, availability** (`/opening-hours`, `/schedule`, `/time-off`, approve/reject):
 `calendar_*`, `time_off`.
@@ -812,8 +826,8 @@ until you decide (schema changes need your yes).
 1. ~~Favourite hairdressers (B7)~~: settled 2026-12-22, `hairdresser_favorites` was added.
 2. **Salon client notes and tags** (`/salons/{id}/clients/...`, F-side CRM): add a small `salon_client_notes`
    table, or drop the feature.
-3. **Service categories** (`/salons/{id}/service-categories`, `/service-submissions`, modification
-   requests): the schema has none. Drop, or add categories and a submission/approval table.
+3. **Service categories** (`/salons/{id}/service-categories`): settled. The hairstyle `type` replaces them (F4), and
+   proposals have their table (F4b).
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
 6. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?

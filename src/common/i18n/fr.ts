@@ -86,6 +86,9 @@ export const fr = {
   'problem.service.managed_by_salon.detail': 'Vos services sont gérés par votre salon.',
   'problem.service.already_offered.title': 'Service déjà proposé',
   'problem.service.already_offered.detail': 'Vous proposez déjà cette coiffure.',
+  'problem.service.already_proposed.title': 'Service déjà en attente',
+  'problem.service.already_proposed.detail':
+    'Vous avez déjà proposé cette coiffure : attendez la réponse du salon ou retirez votre demande.',
   'problem.service.official_hairstyle.title': 'Coiffure du catalogue',
   'problem.service.official_hairstyle.detail':
     'Le nom et la description d’une coiffure du catalogue ne peuvent pas être modifiés.',

@@ -20,6 +20,7 @@ import {
 import type { Tx } from '../db/tx.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
 import { SalonAccessService } from '../professionals/salon-access.service.js';
+import { ServiceProposalService } from '../professionals/service-proposal.service.js';
 import type { StaffRole } from '../professionals/staff-roles.js';
 import { PlanService } from '../subscriptions/plan.service.js';
 import type { ChangeRoleDto, DepartureDto } from './salon-team.contracts.js';
@@ -38,6 +39,7 @@ export class TeamMemberService {
     private readonly notices: AccountNotices,
     private readonly bookings: ChangeReservationService,
     private readonly timeOff: TimeOffService,
+    private readonly proposals: ServiceProposalService,
   ) {}
 
   async approve(ownerId: string, target: Target): Promise<void> {
@@ -149,6 +151,7 @@ export class TeamMemberService {
     action: 'removed' | 'left',
   ): Promise<DepartureDto> {
     await this.lock(tx, target);
+    await this.proposals.dropAll(tx, target.hairdresserId);
     // What they did at the salon goes with the membership (cascade).
     await tx.delete(salonMembers).where(this.isMember(target));
     await this.timeOff.dropRequests(tx, target.hairdresserId);

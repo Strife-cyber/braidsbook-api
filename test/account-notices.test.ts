@@ -9,6 +9,7 @@ import { sendNotice } from '../src/notifications/account-notice.service.js';
 import { MISSING, type Notice, noticeText } from '../src/notifications/account-notice-text.js';
 import { type Push, PushSender } from '../src/notifications/push-sender.js';
 import { SALON_KINDS } from '../src/notifications/salon-notice-text.js';
+import { SERVICE_KINDS } from '../src/notifications/service-notice-text.js';
 import { TIME_OFF_KINDS } from '../src/notifications/time-off-notice-text.js';
 import { remindProfiles } from '../src/professionals/profile-reminder.service.js';
 import { startTestApp } from './support/fixtures.js';
@@ -53,6 +54,7 @@ test('every notice has a text in both languages', () => {
     { kind: 'account_suspended', days: 7 },
     { kind: 'account_reactivated' },
     { kind: 'profile_incomplete', missing: [...MISSING] },
+    ...SERVICE_KINDS.map((kind) => ({ kind, name: 'Awa', service: 'Twist', reason: 'Why' })),
     ...TIME_OFF_KINDS.map((kind) => ({
       kind,
       name: 'Chez Awa',

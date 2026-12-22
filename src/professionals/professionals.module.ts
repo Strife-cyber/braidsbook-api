@@ -25,6 +25,9 @@ import { SalonCatalogueService } from './salon-catalogue.service.js';
 import { SalonServiceController } from './salon-service.controller.js';
 import { SalonServiceService } from './salon-service.service.js';
 import { SalonServiceStaffService } from './salon-service-staff.service.js';
+import { ServiceProposalController } from './service-proposal.controller.js';
+import { ServiceProposalService } from './service-proposal.service.js';
+import { ServiceProposalReader } from './service-proposal-reader.service.js';
 import { WeeklyHoursService } from './weekly-hours.service.js';
 import { WorkplaceService } from './workplace.service.js';
 
@@ -41,6 +44,7 @@ import { WorkplaceService } from './workplace.service.js';
     MySalonController,
     SalonController,
     SalonServiceController,
+    ServiceProposalController,
     GalleryController,
     FavoriteController,
     MyServiceController,
@@ -59,6 +63,8 @@ import { WorkplaceService } from './workplace.service.js';
     OwnHairstyleService,
     SalonServiceService,
     SalonServiceStaffService,
+    ServiceProposalReader,
+    ServiceProposalService,
     ProfileReminder,
     MySalonService,
     SalonAccessService,
@@ -68,6 +74,7 @@ import { WorkplaceService } from './workplace.service.js';
     OfferService,
     SalonAccessService,
     SalonService,
+    ServiceProposalService,
     WeeklyHoursService,
     WorkplaceService,
   ],
