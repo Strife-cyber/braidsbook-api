@@ -3,12 +3,21 @@ import { CatalogueModule } from '../catalogue/catalogue.module.js';
 import { HairdresserController } from './hairdresser.controller.js';
 import { HairdresserService } from './hairdresser.service.js';
 import { OfferedServiceService } from './offered-service.service.js';
+import { SalonController } from './salon.controller.js';
+import { SalonService } from './salon.service.js';
+import { SalonCatalogueService } from './salon-catalogue.service.js';
 import { WeeklyHoursService } from './weekly-hours.service.js';
 
 @Module({
   imports: [CatalogueModule],
-  controllers: [HairdresserController],
-  providers: [HairdresserService, OfferedServiceService, WeeklyHoursService],
-  exports: [HairdresserService],
+  controllers: [HairdresserController, SalonController],
+  providers: [
+    HairdresserService,
+    OfferedServiceService,
+    SalonService,
+    SalonCatalogueService,
+    WeeklyHoursService,
+  ],
+  exports: [HairdresserService, SalonService],
 })
 export class ProfessionalsModule {}
