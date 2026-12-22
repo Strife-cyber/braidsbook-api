@@ -110,6 +110,13 @@ export const fr = {
   'problem.time_off.overlap.detail': 'Un autre congé couvre déjà une partie de ces jours.',
   'problem.time_off.already_answered.title': 'Demande déjà traitée',
   'problem.time_off.already_answered.detail': 'Cette demande de congé a déjà reçu une réponse.',
+  'problem.product.blocked.title': 'Produit bloqué',
+  'problem.product.blocked.detail': "Ce produit a été bloqué par l'équipe Braidsbook.",
+  'problem.product.already_ordered.title': 'Suppression impossible',
+  'problem.product.already_ordered.detail':
+    'Ce produit a déjà été commandé. Archivez-le pour le retirer de la vente.',
+  'problem.product.unknown_category.title': 'Catégorie inconnue',
+  'problem.product.unknown_category.detail': 'Choisissez une catégorie de la liste.',
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.plan.upgrade_required.title': 'Abonnement requis',

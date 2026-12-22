@@ -816,9 +816,25 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 ### Wave H. Shop
 
 **H1. Products** (`/products`, `/products/my-products`, categories, images, archive/restore):
-`products`, `product_categories`, `product_images`. **H2. Orders** (`/products/orders/...`): `orders`,
-`order_items`; no online payment, pickup or delivery only. **H3. Favourites and reviews**:
-`product_favorites`, `product_reviews`.
+`products`, `product_categories`, `product_images`.
+- Built 2026-12-22. Same paths. Lists answer `{ items, total, hasNext }`; a product is
+  `{ id, name, description, price, stockQuantity, status, category, images, seller, rating, createdAt }`. The first
+  picture is the main one. `seller` is `{ id, type, name, avatarUrl, salonId }`, with the user id as `id`.
+- `GET /products`: `search`, `categoryId`, `sellerId`, `countryCode`, `minPrice`, `maxPrice` (minor units), and `sort`
+  (`newest`, `cheapest`, `priciest`, `rating`). Prices are only compared within one country, so they need `countryCode`.
+  The old API guessed the country from the visitor's address: the app must send it, or it mixes three currencies.
+- Creating and changing take JSON; pictures are uploaded first and sent as `imageFileIds`, the whole list in order. This
+  replaces the three `/images` routes. Changing sends only what changes. Up to 10 pictures.
+- The currency is the one of the seller's country, and `price` must be in it. Stock is required (it could be empty).
+- Archive and restore are `POST`. A blocked product stays blocked (`product.blocked`); an ordered one can be archived but
+  not deleted (`product.already_ordered`).
+- Not moved: the distance filter (salons only, unused by the app), `seller_type`, `isFavorited` (the list is public; the
+  app has the favourites list) and `visitor-country`.
+- To do: enter the product categories. The table is empty, and nothing can be sold without one.
+
+**H2. Orders** (`/products/orders/...`): `orders`, `order_items`; no online payment, pickup or delivery only.
+
+**H3. Favourites and reviews**: `product_favorites`, `product_reviews`.
 
 ### Wave I. Later
 
