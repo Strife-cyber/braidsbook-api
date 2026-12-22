@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
-import { conversationParticipants, conversations, reservations } from '../db/schema/index.js';
+import {
+  conversationParticipants,
+  conversations,
+  reservations,
+  salons,
+} from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -18,7 +24,7 @@ export class ReservationWriter {
     private readonly settings: SettingsService,
   ) {}
 
-  // A reservation always has its chat.
+  // A reservation always has its chat, with the salon owner in it when it is at a salon.
   async add(tx: Tx, input: NewReservation): Promise<ReservationRow> {
     const createdAt = this.clock.now();
     const [reservation] = await tx
@@ -30,9 +36,17 @@ export class ReservationWriter {
     await tx
       .insert(conversations)
       .values({ id: conversationId, reservationId: reservation.id, createdAt });
+    const people = new Set([input.clientId, input.hairdresserId]);
+    if (input.salonId) {
+      const [salon] = await tx
+        .select({ ownerId: salons.ownerId })
+        .from(salons)
+        .where(eq(salons.id, input.salonId));
+      if (salon) people.add(salon.ownerId);
+    }
     await tx
       .insert(conversationParticipants)
-      .values([input.clientId, input.hairdresserId].map((userId) => ({ conversationId, userId })));
+      .values([...people].map((userId) => ({ conversationId, userId })));
     return reservation;
   }
 

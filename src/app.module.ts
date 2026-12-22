@@ -14,6 +14,7 @@ import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -38,6 +39,7 @@ import { ShopModule } from './shop/shop.module.js';
     ProfessionalsModule,
     AvailabilityModule,
     BookingModule,
+    MessagingModule,
     ReviewsModule,
     ShopModule,
   ],
