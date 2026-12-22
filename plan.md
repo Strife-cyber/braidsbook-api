@@ -377,7 +377,7 @@ the active announcements, newest first, at most 50.
   month of the appointment; salon staff use the salon owner's plan), `.mode_unavailable`, `.home_required`,
   `.home_too_far`, `discount.invalid`, `discount.minimum_not_reached`.
 - A promo code works once per client. Booking without an account (website only, never in the app) is not moved.
-- Email and push for the hairdresser come with E2; only the in-app notification is written now.
+- The hairdresser gets a push and an email (E2).
 
 **C4. My reservations** (`GET /tools/reservation`, `GET /salons/{id}/reservations`,
 `.../today`, `.../{id}` -> `GET /reservations` with filters, `GET /reservations/{id}`;
@@ -413,7 +413,7 @@ or refuse the proposal (`PUT /salons/{id}/reservations/{id}/status` and the hair
   (`reservation.auto_complete_hours`).
 - Three requests in a row without an answer suspend the hairdresser for 7 days (`penalty.unanswered`), as before. The
   count is read from the bookings, not stored, and starts again after a suspension.
-- Still to do with E2: appointment reminders.
+- Appointment reminders: see E2.
 
 **C6. Rate a reservation** (`POST /note-coment/by-reservation` -> `PUT /reservations/{id}/review`).
 Schema: `reviews`. One review per finished reservation, rating 1 to 5.
@@ -496,7 +496,7 @@ become special hours; the app edits rules, not thousands of generated slots.
 Schema: `conversations`, `conversation_participants`, `messages`, `message_attachments`. Notes:
 conversations are per reservation; unread counts are computed from `last_read_at`; attachments (images,
 audio) go through the upload flow.
-- Built 2026-12-22 (REST part). **Still to do:** the push (E2).
+- Built 2026-12-22 (REST part). The push came with E2.
 - `POST /chat/conversations` is gone: every booking has its chat, its id is `conversationId` on the reservation. One
   chat per reservation; before, one per client and hairdresser. The salon owner takes part in salon bookings, as before.
 - `GET /chat/conversations` (paged, latest first, only chats with a message) and `GET /chat/conversations/{id}`:
@@ -544,8 +544,20 @@ audio) go through the upload flow.
   message replaces the older one of the same chat on the phone.
 - No price, phone number, family name or address in a push: it shows on a locked phone.
 
-*Still to do.* Part 2: appointment reminders, nudges for unanswered requests and offers, quiet hours, booking emails.
-Part 3: welcome, incomplete profile reminders. With their waves: salon team (F), subscriptions, identity checks, orders.
+*Part 2, built 2026-12-22: what is sent by itself, and emails.*
+- Appointment reminder to both, 6 h before (`reservation.reminder_hours`). If that is at night it goes at 22:00 the evening
+  before (before: at 2 in the morning for an 8 o'clock appointment). A moved or cancelled appointment is not reminded.
+- An unanswered request is pushed again after 1 h and 3 h, as before; an accepted offer the client has not looked at, after
+  10 and 20 min (before: every 5 min, six times). `reservation.nudge_minutes`. A nudge has the same `notificationId`.
+- The client is told of the first yes only. For the next ones the open app gets `search:changed` `{ reservationId }`.
+- Quiet hours (`notification.quiet_hours`, 22 to 7 at the place): searches and nudges wait for the morning unless that is
+  too late. What a person does (a request, an answer, a message) is always told at once.
+- Emails with the same text: request, confirmed, refused, cancelled, new time, reminder, review, chosen. Whoever acted gets
+  none (before: the hairdresser was mailed their own acceptance). An offer is mailed after 10 min if it still waits, only to
+  a confirmed address.
+- Gone: "confirm the end of the service", one hour after the start; appointments complete by themselves.
+
+*Still to do.* Part 3: welcome, incomplete profile reminders. With their waves: salon team (F), subscriptions, identity checks, orders.
 
 **E3. Search for another hairdresser** (the old "broadcast", reassignment of a booking). **Built right after
 C5** (decided 2026-12-22), because it is part of what happens to a booking. Schema: `reservation_searches`,
@@ -596,7 +608,7 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - An invited hairdresser sees the client's first name, the distance and their own price; the address and the family
   name come once they are chosen. The same time cannot be promised to two clients.
 - New codes: `search.closed`, `search.already_answered`, `search.offer_unavailable`.
-- Waits for E2: the pushes, the quiet hours and the `offer.email` job. Until then offers are in-app notifications.
+- Pushes, quiet hours and offer emails: see E2.
 
 ### Wave F. Run a salon
 

@@ -110,7 +110,7 @@ export class ChangeReservationService {
         await this.followSearch(tx, { ...reservation, status: to }, name);
         if (to === 'completed') await this.points.afterCompletion(tx, reservation);
         if (to === 'accepted') {
-          await this.writer.planCompletion(tx, id, more?.startsAt ?? reservation.startsAt);
+          await this.writer.planAppointment(tx, { ...reservation, ...more });
         }
         await this.notify(tx, user, reservation, name);
       })

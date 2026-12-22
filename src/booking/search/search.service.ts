@@ -12,14 +12,17 @@ import type { Tx } from '../../db/tx.js';
 import { JobService } from '../../jobs/jobs.service.js';
 import { DiscountService } from '../../marketing/discount.service.js';
 import { NotificationService } from '../../notifications/notification.service.js';
+import { QuietHours } from '../../notifications/quiet-hours.service.js';
 import { SettingsService } from '../../settings/settings.service.js';
 import type { ReservationRow } from '../reservation-writer.service.js';
 import { CandidateService } from './candidate.service.js';
 import {
   closeSearch,
+  latestEnd,
   openingTime,
   openSearch,
   radiusAt,
+  type SearchSettings,
   searchEnd,
   searchSettings,
   widenings,
@@ -41,6 +44,7 @@ export class SearchService implements OnModuleInit {
     private readonly candidates: CandidateService,
     private readonly discounts: DiscountService,
     private readonly notifications: NotificationService,
+    private readonly quiet: QuietHours,
   ) {}
 
   onModuleInit(): void {
@@ -62,7 +66,7 @@ export class SearchService implements OnModuleInit {
     if (!(await this.isPossible(tx, reservation))) return;
     const settings = await this.settings.get(searchSettings, tx);
     const at = openingTime(this.clock.now(), reservation.startsAt, settings);
-    if (at) await this.jobs.schedule(tx, openSearch, { reservationId: reservation.id }, at);
+    if (at) await this.planOpening(tx, reservation, at, settings);
   }
 
   // A refusal starts the search now. False when there will be none.
@@ -71,11 +75,21 @@ export class SearchService implements OnModuleInit {
     if (search) return search.closedAt === null;
     if (!(await this.isPossible(tx, reservation))) return false;
     const now = this.clock.now();
-    if (!searchEnd(now, reservation.startsAt, await this.settings.get(searchSettings, tx))) {
-      return false;
-    }
-    await this.jobs.schedule(tx, openSearch, { reservationId: reservation.id }, now);
+    const settings = await this.settings.get(searchSettings, tx);
+    if (!searchEnd(now, reservation.startsAt, settings)) return false;
+    await this.planOpening(tx, reservation, now, settings);
     return true;
+  }
+
+  // Nobody answers an offer at night, so the search waits for the morning when there is time.
+  private async planOpening(
+    tx: Tx,
+    { id: reservationId, startsAt, placeId }: ReservationRow,
+    usual: Date,
+    settings: SearchSettings,
+  ): Promise<void> {
+    const at = await this.quiet.orMorning(tx, usual, latestEnd(startsAt, settings), placeId);
+    await this.jobs.schedule(tx, openSearch, { reservationId }, at);
   }
 
   // Someone said no: the freed place goes to the next nearest.

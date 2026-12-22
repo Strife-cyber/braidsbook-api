@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { ScheduleService, type SlotCheck } from '../availability/schedule.service.js';
+import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import type { ErrorCode } from '../common/errors/error-codes.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -10,11 +11,13 @@ import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
+import { QuietHours } from '../notifications/quiet-hours.service.js';
 import { type BookableOffer, OfferService } from '../professionals/offer.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import type { CreateReservationDto, Reservation } from './reservation.contracts.js';
-import { expireReservation } from './reservation-jobs.js';
+import { expireReservation, nudgeMinutes } from './reservation-jobs.js';
 import { ReservationReader } from './reservation-reader.service.js';
-import { ReservationWriter } from './reservation-writer.service.js';
+import { type ReservationRow, ReservationWriter } from './reservation-writer.service.js';
 import { SearchService } from './search/search.service.js';
 
 const REFUSALS: Record<Exclude<SlotCheck['state'], 'free'>, ErrorCode> = {
@@ -27,6 +30,9 @@ const REFUSALS: Record<Exclude<SlotCheck['state'], 'free'>, ErrorCode> = {
 export class CreateReservationService {
   constructor(
     @Inject(DB) private readonly db: Db,
+    private readonly clock: Clock,
+    private readonly settings: SettingsService,
+    private readonly quiet: QuietHours,
     private readonly offers: OfferService,
     private readonly schedules: ScheduleService,
     private readonly discounts: DiscountService,
@@ -133,9 +139,21 @@ export class CreateReservationService {
     });
     const { id, startsAt } = reservation;
     if (discount) await this.discounts.redeem(tx, id, discount);
-    await this.notifications.tell(tx, [offer.hairdresserId], 'appointment_requested', id);
+    const nudges = await this.nudges(tx, reservation);
+    await this.notifications.tell(tx, [offer.hairdresserId], 'appointment_requested', id, nudges);
     await this.jobs.schedule(tx, expireReservation, { reservationId: id }, startsAt);
     await this.searches.plan(tx, reservation);
     return id;
+  }
+
+  private async nudges(tx: Tx, { startsAt, placeId }: ReservationRow): Promise<Date[]> {
+    const { request } = await this.settings.get(nudgeMinutes, tx);
+    const times = new Set<number>();
+    for (const minutes of request) {
+      const usual = new Date(this.clock.now().getTime() + minutes * 60_000);
+      const at = await this.quiet.orMorning(tx, usual, startsAt, placeId);
+      if (at < startsAt) times.add(at.getTime());
+    }
+    return [...times].map((time) => new Date(time));
   }
 }

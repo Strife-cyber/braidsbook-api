@@ -80,3 +80,20 @@ export function unansweredSuspensionEmail(
       : `Hello ${firstName}, several appointment requests were left without an answer. Your Braidsbook account is suspended for ${days} days, then it is reactivated automatically.`;
   return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
 }
+
+export function notificationEmail(
+  language: Language,
+  firstName: string,
+  { title, body }: { title: string; body: string },
+): MailContent {
+  const [hello, more] =
+    language === 'fr'
+      ? [`Bonjour ${firstName},`, 'Ouvrez l’application Braidsbook pour voir les détails.']
+      : [`Hello ${firstName},`, 'Open the Braidsbook app to see the details.'];
+  const lines = [hello, body, more];
+  return {
+    subject: title,
+    text: lines.join('\n\n'),
+    html: lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(''),
+  };
+}

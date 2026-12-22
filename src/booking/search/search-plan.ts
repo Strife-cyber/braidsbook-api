@@ -45,7 +45,7 @@ export const widenSearch = defineJob(
 );
 export const closeSearch = defineJob('search.close', z.object({ reservationId: z.uuid() }));
 
-const latestEnd = (startsAt: Date, settings: SearchSettings) =>
+export const latestEnd = (startsAt: Date, settings: SearchSettings) =>
   new Date(startsAt.getTime() - settings.leadMinutes * MINUTE_MS);
 
 // After the delay, or at once when the appointment is too close to wait. Null: too late to search.

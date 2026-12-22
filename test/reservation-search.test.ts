@@ -3,16 +3,19 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { closeSearch, openSearch, widenSearch } from '../src/booking/search/search-plan.js';
 import { JobService } from '../src/jobs/jobs.service.js';
+import { daytime } from './support/daytime.js';
 import { startTestApp } from './support/fixtures.js';
 
 // The fixture calendar: Monday 9-12 and 13-18, Tuesday 9-12, in Paris (UTC+1 in January).
 const MONDAY_9 = '2030-01-07T08:00:00.000Z';
 let t: Awaited<ReturnType<typeof startTestApp>>;
 let jobs: JobService;
+let now: () => number;
 
 beforeAll(async () => {
   t = await startTestApp();
   jobs = t.app.get(JobService);
+  now = daytime(t.app);
 });
 afterAll(() => t.stop());
 
@@ -79,7 +82,7 @@ test('from booking to choice: the whole story', async () => {
   const id = await s.book();
   const [plan] = await planned(id);
   expect(plan?.name).toBe('search.open');
-  expect(((plan?.at.getTime() ?? 0) - Date.now()) / 3_600_000).toBeCloseTo(4, 1);
+  expect(((plan?.at.getTime() ?? 0) - now()) / 3_600_000).toBeCloseTo(4, 1);
   expect((await t.call('GET', `reservations/${id}/search`, s.client)).statusCode).toBe(404);
 
   await open(id);
@@ -125,7 +128,7 @@ test('from booking to choice: the whole story', async () => {
   });
   const old = (await t.call('GET', `reservations/${id}`, s.client)).json();
   expect(old).toMatchObject({ status: 'cancelled', cancellation: { by: 'system' } });
-  expect(await kinds(s.client.userId)).toEqual(['offer_accepted', 'offer_accepted']);
+  expect(await kinds(s.client.userId)).toEqual(['offer_accepted']);
   expect(await kinds(far.id)).toEqual(['offer_received', 'offer_chosen']);
   expect(await kinds(near.id)).toEqual(['offer_received', 'search_closed']);
   expect(await kinds(outside.id)).toEqual(['offer_received']);
@@ -141,8 +144,8 @@ test('a refusal starts the search at once and the coupon follows to the new book
     VALUES (${code}, ${code}, ${s.client.userId}, 'percentage', 10, '2020-01-01', '2040-01-01')`;
   const id = await s.book({ couponCode: code });
   await t.call('POST', `reservations/${id}/refuse`, as(s.first.id));
-  const now = (await planned(id)).filter((job) => job.at.getTime() <= Date.now() + 1000);
-  expect(now.map((job) => job.name)).toEqual(['search.open']);
+  const due = (await planned(id)).filter((job) => job.at.getTime() <= now() + 1000);
+  expect(due.map((job) => job.name)).toEqual(['search.open']);
 
   await open(id);
   await answer(id, other.id, 'accept');
@@ -170,8 +173,8 @@ test('the search plans its widenings and its end', async () => {
     'search.close',
   ]);
   const [firstJob, last] = [later[0], later.at(-1)];
-  expect(((last?.at.getTime() ?? 0) - Date.now()) / 60_000).toBeCloseTo(40, 0);
-  expect(((firstJob?.at.getTime() ?? 0) - Date.now()) / 60_000).toBeCloseTo(40 / 6, 0);
+  expect(((last?.at.getTime() ?? 0) - now()) / 60_000).toBeCloseTo(40, 0);
+  expect(((firstJob?.at.getTime() ?? 0) - now()) / 60_000).toBeCloseTo(40 / 6, 0);
 });
 
 test('only people who are free, do this and work there are asked', async () => {

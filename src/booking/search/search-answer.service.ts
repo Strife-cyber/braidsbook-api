@@ -16,6 +16,9 @@ import {
 } from '../../db/schema/index.js';
 import type { Tx } from '../../db/tx.js';
 import { NotificationService } from '../../notifications/notification.service.js';
+import { LiveEvents } from '../../realtime/live-events.js';
+import { SettingsService } from '../../settings/settings.service.js';
+import { nudgeMinutes } from '../reservation-jobs.js';
 import type { ReservationRow } from '../reservation-writer.service.js';
 import { CandidateService } from './candidate.service.js';
 import type { SearchOfferListDto } from './search.contracts.js';
@@ -34,6 +37,8 @@ export class SearchAnswerService {
     private readonly schedules: ScheduleService,
     private readonly searches: SearchService,
     private readonly notifications: NotificationService,
+    private readonly settings: SettingsService,
+    private readonly live: LiveEvents,
   ) {}
 
   // Offers that can still be answered or withdrawn, soonest deadline first. There are never more
@@ -110,8 +115,15 @@ export class SearchAnswerService {
       if (await this.candidates.hasPromised(tx, check.offer, reservation.startsAt)) {
         throw new AppError('reservation.overlap');
       }
+      // Told once: the client then watches the answers come in, or already knows.
+      const isFirst = !(await this.hasAccepted(tx, reservationId));
       await this.save(tx, hairdresserId, reservationId, 'accepted');
-      await this.notifications.tell(tx, [reservation.clientId], 'offer_accepted', reservationId);
+      if (!isFirst) return;
+      const { acceptedOffer } = await this.settings.get(nudgeMinutes, tx);
+      const now = this.clock.now().getTime();
+      const nudges = acceptedOffer.map((minutes) => new Date(now + minutes * 60_000));
+      const { clientId } = reservation;
+      await this.notifications.tell(tx, [clientId], 'offer_accepted', reservationId, nudges);
     });
   }
 
@@ -124,13 +136,24 @@ export class SearchAnswerService {
     });
   }
 
+  private async hasAccepted(tx: Tx, reservationId: string): Promise<boolean> {
+    const [offer] = await tx
+      .select({ status: searchOffers.status })
+      .from(searchOffers)
+      .where(
+        and(eq(searchOffers.reservationId, reservationId), eq(searchOffers.status, 'accepted')),
+      )
+      .limit(1);
+    return offer !== undefined;
+  }
+
   private async answer(
     hairdresserId: string,
     reservationId: string,
     from: Status[],
     act: (tx: Tx, reservation: ReservationRow) => Promise<void>,
   ): Promise<void> {
-    await this.db.transaction(async (tx) => {
+    const clientId = await this.db.transaction(async (tx) => {
       const mine = and(
         eq(searchOffers.reservationId, reservationId),
         eq(searchOffers.hairdresserId, hairdresserId),
@@ -156,7 +179,9 @@ export class SearchAnswerService {
         .where(mine);
       if (!offer || !from.includes(offer.status)) throw new AppError('search.already_answered');
       await act(tx, reservation);
+      return reservation.clientId;
     });
+    this.live.send([clientId], 'search:changed', { reservationId });
   }
 
   private async save(tx: Tx, hairdresserId: string, reservationId: string, status: Status) {
