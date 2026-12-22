@@ -25,18 +25,20 @@ const bookWith = async (as: Client, codes: { couponCode?: string; promoCode?: st
 };
 const coupon = async (
   clientId: string,
-  input: { min?: number; until?: string; value?: number } = {},
+  input: { currency?: string | null; min?: number; until?: string; value?: number } = {},
 ) => {
   const code = `C-${uuidv7()}`;
-  await t.sql`INSERT INTO coupons (id, code, client_id, discount_type, discount_value, min_amount, valid_from, valid_until)
-    VALUES (${uuidv7()}, ${code}, ${clientId}, 'percentage', ${input.value ?? 10}, ${input.min ?? 0},
+  await t.sql`INSERT INTO coupons (id, code, client_id, discount_type, discount_value, min_amount, currency_code, valid_from, valid_until)
+    VALUES (${uuidv7()}, ${code}, ${clientId}, 'percentage', ${input.value ?? 10}, ${input.min ?? 0}, ${input.currency === undefined ? 'EUR' : input.currency},
       '2020-01-01', ${input.until ?? '2040-01-01'})`;
   return code;
 };
-const promo = async (input: { maxUses?: number; salonId?: string; active?: boolean } = {}) => {
+const promo = async (
+  input: { currency?: string | null; maxUses?: number; salonId?: string; active?: boolean } = {},
+) => {
   const code = `P-${uuidv7()}`;
-  await t.sql`INSERT INTO promo_codes (id, code, name, discount_type, discount_value, max_uses, salon_id, active, valid_from)
-    VALUES (${uuidv7()}, ${code}, 'Promo', 'fixed', 1000, ${input.maxUses ?? null},
+  await t.sql`INSERT INTO promo_codes (id, code, name, discount_type, discount_value, currency_code, max_uses, salon_id, active, valid_from)
+    VALUES (${uuidv7()}, ${code}, 'Promo', 'fixed', 1000, ${input.currency === undefined ? 'EUR' : input.currency}, ${input.maxUses ?? null},
       ${input.salonId ?? null}, ${input.active ?? true}, '2020-01-01')`;
   return code;
 };
@@ -103,4 +105,19 @@ test('inactive, unknown and other salons’ promo codes are refused', async () =
   ]) {
     expect((await bookWith(me, { promoCode })).code).toBe('discount.invalid');
   }
+});
+
+test('a code with amounts only works in its currency; a plain percentage works everywhere', async () => {
+  const me = await client();
+  const couponCode = await coupon(me.userId, { currency: 'CAD' });
+  expect((await bookWith(me, { couponCode })).code).toBe('discount.wrong_currency');
+  const promoCode = await promo({ currency: 'XAF' });
+  expect((await bookWith(me, { promoCode })).code).toBe('discount.wrong_currency');
+  const anywhere = await coupon(me.userId, { currency: null });
+  expect(await bookWith(me, { couponCode: anywhere })).toMatchObject({ discount: { amount: 450 } });
+  // The database itself refuses an amount without a currency.
+  await expect(promo({ currency: null })).rejects.toThrow('promo_codes_currency');
+  await expect(coupon(me.userId, { currency: null, min: 1000 })).rejects.toThrow(
+    'coupons_currency',
+  );
 });

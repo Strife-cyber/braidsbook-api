@@ -26,11 +26,17 @@ const pointsOf = async (client: Client) =>
 const redeem = (client: Client, id: string) =>
   t.call('POST', `me/loyalty/rewards/${id}/redeem`, client);
 
-async function reward(cost: number, type = 'percentage', value = 10, active = true) {
+async function reward(
+  cost: number,
+  type = 'percentage',
+  value = 10,
+  active = true,
+  currency = 'EUR',
+) {
   const id = uuidv7();
   await t.sql`INSERT INTO loyalty_rewards
-    (id, name, points_cost, discount_type, discount_value, min_amount, max_discount, valid_days, active)
-    VALUES (${id}, 'Thank you', ${cost}, ${type}, ${value}, 1000, 2500, 30, ${active})`;
+    (id, name, points_cost, discount_type, discount_value, min_amount, max_discount, currency_code, valid_days, active)
+    VALUES (${id}, 'Thank you', ${cost}, ${type}, ${value}, 1000, 2500, ${currency}, 30, ${active})`;
   return id;
 }
 let day = 0;
@@ -112,8 +118,8 @@ test('only usable coupons are listed, first to expire first', async () => {
   const client = await newClient();
   const add = async (owner: Client, from: string, until: string) => {
     const id = uuidv7();
-    await t.sql`INSERT INTO coupons (id, code, client_id, discount_type, discount_value, valid_from, valid_until)
-      VALUES (${id}, ${id}, ${owner.userId}, 'fixed', 500, ${from}, ${until})`;
+    await t.sql`INSERT INTO coupons (id, code, client_id, discount_type, discount_value, currency_code, valid_from, valid_until)
+      VALUES (${id}, ${id}, ${owner.userId}, 'fixed', 500, 'EUR', ${from}, ${until})`;
     return id;
   };
   const later = await add(client, '2020-01-01', '2041-01-01');
@@ -134,8 +140,11 @@ test('rewards that are off cannot be bought, and only clients have points', asyn
   const off = await reward(10, 'fixed', 500, false);
   expect((await redeem(client, off)).statusCode).toBe(404);
   expect((await redeem(client, 'nope')).statusCode).toBe(422);
+  const abroad = await reward(10, 'fixed', 500, true, 'CAD');
+  expect((await redeem(client, abroad)).statusCode).toBe(404);
   const listed = (await t.call('GET', 'me/loyalty', client)).json().rewards;
   expect(listed.map((item: { id: string }) => item.id)).not.toContain(off);
+  expect(listed.map((item: { id: string }) => item.id)).not.toContain(abroad);
   const hairdresser = { userId: pro.id, role: 'hairdresser' } as const;
   for (const url of ['me/loyalty', 'me/coupons']) {
     expect((await t.call('GET', url, hairdresser)).statusCode).toBe(403);

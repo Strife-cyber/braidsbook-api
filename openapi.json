@@ -3866,7 +3866,8 @@
                   "required": [
                     "amount",
                     "currency"
-                  ]
+                  ],
+                  "nullable": true
                 },
                 "maxDiscount": {
                   "type": "object",
@@ -4007,7 +4008,8 @@
                   "required": [
                     "amount",
                     "currency"
-                  ]
+                  ],
+                  "nullable": true
                 },
                 "maxDiscount": {
                   "type": "object",
@@ -4129,7 +4131,8 @@
             "required": [
               "amount",
               "currency"
-            ]
+            ],
+            "nullable": true
           },
           "maxDiscount": {
             "type": "object",

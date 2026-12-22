@@ -43,6 +43,13 @@
       "when": 1797928462514,
       "tag": "0005_hairdresser_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797930613867,
+      "tag": "0006_discount_currency",
+      "breakpoints": true
     }
   ]
 }

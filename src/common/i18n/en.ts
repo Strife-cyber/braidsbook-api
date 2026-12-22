@@ -78,6 +78,9 @@ export const en = {
     'This person is no longer available. Choose someone else.',
   'problem.loyalty.not_enough_points.title': 'Not enough points',
   'problem.loyalty.not_enough_points.detail': 'You do not have enough points for this reward.',
+  'problem.discount.wrong_currency.title': 'Different currency',
+  'problem.discount.wrong_currency.detail':
+    'This code does not work in the currency of this booking.',
   'problem.common.too_many_requests.title': 'Too many requests',
   'problem.common.too_many_requests.detail': 'Please wait before trying again.',
   'problem.common.internal.title': 'Internal error',
