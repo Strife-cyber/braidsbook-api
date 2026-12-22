@@ -304,11 +304,21 @@ hairdresser themself or the salon's owner (`204`; `403 auth.forbidden` for anyon
   each hairdresser has their own `price` and `durationMinutes`.
 - Closed and suspended salons, and salons whose owner is blocked, are `404`.
 
-**B6. Reviews, read side** (`GET /note-coment/hairdresser`, `GET /salons/{id}/reviews`,
-`.../reviews/summary` -> `GET /hairdressers/{id}/reviews`, `GET /salons/{id}/reviews`,
-`GET /salons/{id}/reviews/summary`). Schema: `reviews`, `review_replies`.
-- Notes: a review belongs to one finished reservation; the old data had many reviews with no booking
-  (not imported), and the new API never allows one without a booking.
+**B6. Reviews, read side** (built): `GET /api/v2/hairdressers/{hairdresserId}/reviews` (was
+`/note-coment/hairdresser?id`), `GET /salons/{salonId}/reviews` and `GET /salons/{salonId}/reviews/summary`,
+all public. The lists are paged, newest first, with an optional `rating` filter (1 to 5).
+- Both lists have the same item: `{ id, rating, comment, createdAt, client: { firstName, lastName,
+  avatarUrl }, hairdresser: { id, firstName, lastName }, hairstyleName, reply: { body, repliedAt } | null }`.
+  `note` becomes `rating`, `commentaire` becomes `comment`, `service_name` becomes `hairstyleName`.
+- **The client's email, username and id are no longer public.** A deleted client has an empty name: the app
+  should show its own "deleted user" text.
+- The average is not in the lists (`note`, `avg_note`): it is `rating` on the profile, or the summary.
+- Summary: `{ average, total, distribution: { "1": n, ... "5": n } }` (`average_rating` becomes `average`,
+  `null` without reviews).
+- The review id is its reservation id. A review belongs to one finished reservation; the old data had many
+  reviews with no booking (not imported), and the new API never allows one without a booking.
+- A hairdresser's reviews include those from salon bookings; a salon's are only its own bookings.
+- `/salons/{id}/reviews/manage` and the reply are wave F.
 
 **B7. Favourites** (`GET /tools/favorite`, `PUT /tools/favorite/add`, `PUT /tools/favorite/remove` ->
 `GET /me/favorites`, `PUT /me/favorites/{hairdresserId}`, `DELETE /me/favorites/{hairdresserId}`).
@@ -466,7 +476,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | B1 to B5 built |
+| B | B1 to B8 | B1 to B6 built |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |

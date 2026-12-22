@@ -1,0 +1,38 @@
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+
+export const listReviewsSchema = paginationQuerySchema.extend({
+  rating: z.coerce.number().int().min(1).max(5).optional(),
+});
+
+export const reviewSchema = z.object({
+  id: z.uuid(),
+  rating: z.number().int(),
+  comment: z.string(),
+  createdAt: z.iso.datetime(),
+  client: z.object({
+    firstName: z.string(),
+    lastName: z.string(),
+    avatarUrl: z.string().nullable(),
+  }),
+  hairdresser: z.object({ id: z.uuid(), firstName: z.string(), lastName: z.string() }),
+  hairstyleName: z.string(),
+  reply: z.object({ body: z.string(), repliedAt: z.iso.datetime() }).nullable(),
+});
+
+export const reviewSummarySchema = z.object({
+  average: z.number().nullable(),
+  total: z.number().int(),
+  distribution: z.object({
+    1: z.number().int(),
+    2: z.number().int(),
+    3: z.number().int(),
+    4: z.number().int(),
+    5: z.number().int(),
+  }),
+});
+
+export class ListReviewsDto extends createZodDto(listReviewsSchema) {}
+export class ReviewPageDto extends createZodDto(pageSchema(reviewSchema)) {}
+export class ReviewSummaryDto extends createZodDto(reviewSummarySchema) {}
