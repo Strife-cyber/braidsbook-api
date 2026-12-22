@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { Inject, Injectable } from '@nestjs/common';
-import { type App, cert, getApps, initializeApp } from 'firebase-admin/app';
+import { Injectable } from '@nestjs/common';
 import { getAuth } from 'firebase-admin/auth';
 import { AppError } from '../common/errors/app-error.js';
-import type { Env } from '../config/env.js';
-import { ENV } from '../db/db.module.js';
+import { FirebaseApp } from './firebase-app.js';
 
 export type VerifiedSocialToken = {
   provider: 'google' | 'apple' | 'facebook';
@@ -26,14 +23,12 @@ const PROVIDERS = {
 // Checks a Firebase ID token (the app signs in with Google or Apple through Firebase).
 @Injectable()
 export class FirebaseTokenVerifier extends SocialTokenVerifier {
-  private app: App | undefined;
-
-  constructor(@Inject(ENV) private readonly env: Env) {
+  constructor(private readonly firebase: FirebaseApp) {
     super();
   }
 
   async verify(idToken: string): Promise<VerifiedSocialToken> {
-    const decoded = await getAuth(this.firebase())
+    const decoded = await getAuth(this.firebase.get())
       .verifyIdToken(idToken)
       .catch(() => {
         throw new AppError('auth.invalid_social_token');
@@ -48,14 +43,5 @@ export class FirebaseTokenVerifier extends SocialTokenVerifier {
       email: decoded.email,
       emailVerified: decoded.email_verified === true,
     };
-  }
-
-  private firebase(): App {
-    if (this.app) return this.app;
-    const path = this.env.FIREBASE_SERVICE_ACCOUNT_PATH;
-    if (!path) throw new Error('FIREBASE_SERVICE_ACCOUNT_PATH is not set');
-    this.app =
-      getApps()[0] ?? initializeApp({ credential: cert(JSON.parse(readFileSync(path, 'utf8'))) });
-    return this.app;
   }
 }

@@ -14,6 +14,7 @@ import {
   type MessageQueryDto,
   type SendMessageDto,
 } from './chat.contracts.js';
+import { ChatPush } from './chat-push.service.js';
 import { MessagePresenter } from './message-presenter.service.js';
 
 // A chat of other people answers "not found", like one that does not exist.
@@ -25,6 +26,7 @@ export class MessageService {
     private readonly files: FileService,
     private readonly presenter: MessagePresenter,
     private readonly live: LiveEvents,
+    private readonly pushes: ChatPush,
   ) {
     this.live.on('chat:typing', (userId, data) => this.typing(userId, data));
   }
@@ -99,6 +101,7 @@ export class MessageService {
             eq(conversationParticipants.hidden, true),
           ),
         );
+      await this.pushes.plan(tx, message.id);
       return message;
     });
     const [message] = await this.presenter.present([saved]);

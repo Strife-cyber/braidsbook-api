@@ -9,12 +9,14 @@ import { CommonModule } from './common/common.module.js';
 import { ProblemFilter } from './common/errors/problem.filter.js';
 import { DbModule } from './db/db.module.js';
 import { FilesModule } from './files/files.module.js';
+import { FirebaseModule } from './firebase/firebase.module.js';
 import { GeographyModule } from './geography/geography.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
@@ -27,6 +29,7 @@ import { ShopModule } from './shop/shop.module.js';
   imports: [
     CommonModule,
     MailModule,
+    FirebaseModule,
     DbModule,
     RedisModule,
     SettingsModule,
@@ -42,6 +45,7 @@ import { ShopModule } from './shop/shop.module.js';
     AvailabilityModule,
     BookingModule,
     MessagingModule,
+    NotificationsModule,
     ReviewsModule,
     ShopModule,
   ],
