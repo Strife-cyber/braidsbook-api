@@ -217,10 +217,27 @@ policy `register`):
 
 ### Wave B. Browse
 
-**B1. Reference data:** `GET /hairstyles` (official catalogue with photos), countries and cities
-(`/api/cities`, `/api/autocomplete`) -> `GET /hairstyles`, `GET /countries`, `GET /places/search`.
-- Schema: `hairstyles`, `hairstyle_images`, `countries`, `places`.
-- Notes: a hairstyle's type is `braided`, `unbraided` or `other` (was `TypeCoiffure`).
+**B1. Reference data** (built): `GET /api/v2/hairstyles` and `GET /api/v2/countries`, both public (sign-up
+needs them before an account exists). Schema: `hairstyles`, `hairstyle_images`, `files`, `countries`.
+
+Old shape (captured 2026-12-22): `GET /hairstyles?page&limit&nom` replied `{ data: [{ id, nom, prix_moy,
+temps_moy, description, images }], currentPage, totalPages, totalElements, ... }`.
+- `GET /hairstyles?offset&limit&search&type` replies `{ items: [{ id, name, description, type, images }],
+  total, hasNext }`, sorted by name, official hairstyles only. `nom` becomes `search`; `page` becomes
+  `offset` (G8). `type` is new: `braided`, `unbraided` or `other` (was `TypeCoiffure`). `images` is still a
+  list of URLs.
+- **`prix_moy` and `temps_moy` are gone:** the schema gives an official hairstyle no price or duration;
+  those belong to a hairdresser's service. The app shows the average price in
+  `discover_hairstyle_picker.dart` and must hide it.
+- The old filters `prix_min`, `prix_max`, `temps_min`, `temps_max` are gone for the same reason. The app
+  never sent them. `GET /hairstyles/all` and `GET /hairstyles/{id}` are dropped: the app never calls them.
+- `GET /countries` (new) replies `[{ code, dialCode, currency }]`. The app has this list in its code
+  (`shared/util/country.dart`), including the **US, which the API refuses at registration** (section 7,
+  question 6).
+- **No `GET /places/search`:** the app never calls `/cities` or `/autocomplete`; it asks Google Places
+  directly and sends the chosen place (A2). Add it only if the Google key must leave the app.
+- **Picture URLs:** public pictures are `FILES_PUBLIC_URL` + storage key; imported pictures keep their old
+  absolute URL until they are copied. Private files will need signed URLs instead.
 
 **B2. Hairdressers list and search** (`GET /users/hairdressers`, `/users/hdrs`, `/users/list/hdrs`,
 `/users/list/hdrs/hstl` -> one `GET /hairdressers` with filters: hairstyle, near a point, service
@@ -403,7 +420,7 @@ Tick when merged and handed over. Phase 0 first.
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
 | A | A1 to A9 | A1 to A9 built (wave A done) |
-| B | B1 to B8 | [ ] |
+| B | B1 to B8 | B1 built |
 | C | C1 to C8 | [ ] |
 | D | D1 to D5 | [ ] |
 | E | E1 to E3 | [ ] |
