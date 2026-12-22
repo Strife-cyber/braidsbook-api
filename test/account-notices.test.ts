@@ -7,6 +7,7 @@ import { JobService } from '../src/jobs/jobs.service.js';
 import { Mailer, type MailMessage } from '../src/mail/mailer.js';
 import { sendNotice } from '../src/notifications/account-notice.service.js';
 import { MISSING, type Notice, noticeText } from '../src/notifications/account-notice-text.js';
+import { ORDER_KINDS } from '../src/notifications/order-notice-text.js';
 import { type Push, PushSender } from '../src/notifications/push-sender.js';
 import { SALON_KINDS } from '../src/notifications/salon-notice-text.js';
 import { SERVICE_KINDS } from '../src/notifications/service-notice-text.js';
@@ -62,6 +63,18 @@ test('every notice has a text in both languages', () => {
       toDate: '2030-02-02',
       reason: '',
     })),
+    ...ORDER_KINDS.flatMap((kind) =>
+      [true, false].map((isDelivery) => ({
+        kind,
+        orderId: uuidv7(),
+        name: 'Awa',
+        count: 2,
+        total: { amount: 2500, currency: 'EUR' as const },
+        isDelivery,
+        reason: '',
+        imageUrl: null,
+      })),
+    ),
     ...SALON_KINDS.map((kind) => ({ kind, name: 'Chez Awa' })),
   ];
   for (const notice of notices) {
@@ -160,4 +173,31 @@ test('incomplete profiles are reminded every three weeks, five times at most', a
   expect(await sweep('2000-10-02T09:00:00Z')).toBe(5);
   await t.sql`DELETE FROM hairdresser_photos WHERE hairdresser_id = ${pro.id}`;
   expect(await sweep('2000-10-09T09:00:00Z')).toBe(6);
+});
+
+test('the news of an order shows its product, amount and reason, and opens the order', async () => {
+  const userId = await t.fixtures.user('client');
+  await phone(userId);
+  const orderId = uuidv7();
+  const notice: Notice = {
+    kind: 'order_cancelled',
+    orderId,
+    name: 'Chez Awa',
+    count: 2,
+    total: { amount: 2500, currency: 'EUR' },
+    isDelivery: false,
+    reason: 'Rupture',
+    imageUrl: 'https://example.com/shea.webp',
+  };
+  for (const channel of ['push', 'email'] as const) {
+    await jobs.run(sendNotice, { userId, channel, notice });
+  }
+  expect(pushes[0]).toMatchObject({
+    title: 'Chez Awa a annulé votre commande',
+    body: expect.stringMatching(/^« Rupture » 2 articles, 25,00\s€\.$/),
+    imageUrl: notice.imageUrl,
+    data: { type: 'order_cancelled', orderId },
+    tag: orderId,
+  });
+  expect(mails[0]?.html).toContain('shea.webp');
 });

@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { Clock } from '../common/clock/clock.js';
+import { moneySchema } from '../common/money/money.js';
 import { DB, type Db } from '../db/db.module.js';
 import { userProfiles, users } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
@@ -11,6 +12,7 @@ import { Mailer } from '../mail/mailer.js';
 import { notificationEmail } from '../mail/templates.js';
 import { MISSING, type Notice, noticeText } from './account-notice-text.js';
 import { DeviceService } from './device.service.js';
+import { ORDER_KINDS } from './order-notice-text.js';
 import { SALON_KINDS } from './salon-notice-text.js';
 import { SERVICE_KINDS } from './service-notice-text.js';
 import { TIME_OFF_KINDS } from './time-off-notice-text.js';
@@ -35,6 +37,16 @@ const notice: z.ZodType<Notice> = z.discriminatedUnion('kind', [
     fromDate: z.iso.date(),
     toDate: z.iso.date(),
     reason: z.string(),
+  }),
+  z.object({
+    kind: z.enum(ORDER_KINDS),
+    orderId: z.uuid(),
+    name: z.string(),
+    count: z.number(),
+    total: moneySchema,
+    isDelivery: z.boolean(),
+    reason: z.string(),
+    imageUrl: z.string().nullable(),
   }),
   z.object({ kind: z.literal('profile_incomplete'), missing: z.array(z.enum(MISSING)) }),
 ]);
@@ -90,13 +102,19 @@ export class AccountNotices implements OnModuleInit {
       .innerJoin(userProfiles, eq(userProfiles.userId, users.id))
       .where(eq(users.id, userId));
     if (!user || !this.applies(content, user)) return;
-    const text = noticeText(content, user.language);
+    const text = {
+      ...noticeText(content, user.language),
+      imageUrl: 'imageUrl' in content ? content.imageUrl : null,
+    };
     if (channel === 'push') {
       const { kind } = content;
-      const push = { ...text, imageUrl: null, data: { type: kind }, tag: kind };
+      // Several orders may be under way at once, so one does not replace the news of another.
+      const orderId = 'orderId' in content ? content.orderId : null;
+      const data = { type: kind, ...(orderId && { orderId }) };
+      const push = { ...text, data, tag: orderId ?? kind };
       return this.devices.push(userId, { ...push, ttlSeconds: TTL_SECONDS });
     }
-    const mail = notificationEmail(user.language, user.firstName, { ...text, imageUrl: null });
+    const mail = notificationEmail(user.language, user.firstName, text);
     // The mail server's own error may hold the address, and a failed job is stored.
     await this.mailer.send({ to: user.email, ...mail }).catch(() => {
       throw new Error(`Could not send the ${content.kind} mail of user ${userId}`);

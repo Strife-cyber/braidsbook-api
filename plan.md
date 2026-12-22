@@ -833,6 +833,21 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 - To do: enter the product categories. The table is empty, and nothing can be sold without one.
 
 **H2. Orders** (`/products/orders/...`): `orders`, `order_items`; no online payment, pickup or delivery only.
+- Built 2026-12-22. `POST /products/orders`: `{ items: [{ productId, quantity }], fulfillment, deliveryPlace?, note? }`.
+  `delivery_method` is `fulfillment`. The delivery address is a place picked from search, not text, in the seller's
+  country (the old API compared the visitor's country instead, also for a pickup).
+- An order is `{ id, status, fulfillment, deliveryPlace, note, items, total, buyer, seller, createdAt }`, the same for both
+  sides. The total leaves out delivery, as before: the two sides settle it. Phones are shared once the seller confirms
+  (the seller saw the buyer's at once; the buyer never saw the seller's).
+- `GET .../my` and `.../incoming` keep their paths. `PATCH .../status` is now `POST .../confirm`, `/ready` and `/deliver`, and
+  cancelling, for either side, `POST .../cancel` with `{ reason? }`. The app's `confirm-receipt`, which the old API never
+  had, is `/deliver`, open to both sides.
+- The buyer cancels until the seller confirms, the seller until it is ready. Stock comes back once, whoever cancels.
+- The reason is sent to the other side in the notice, not kept. The name of an item is the product's current name.
+- Each step is a push and an email with the picture of a product, the amount and the reason; the push carries `orderId`,
+  with the type `order_...` (was `marketplace_order_new` and `marketplace_order_status`). The buyer cancelling is now told too.
+- Errors: `order.product_unavailable`, `order.out_of_stock`, `order.several_sellers`, `order.own_product` (new),
+  `order.other_country`, `order.status_conflict`.
 
 **H3. Favourites and reviews**: `product_favorites`, `product_reviews`.
 

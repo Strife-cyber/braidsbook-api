@@ -117,6 +117,21 @@ export const fr = {
     'Ce produit a déjà été commandé. Archivez-le pour le retirer de la vente.',
   'problem.product.unknown_category.title': 'Catégorie inconnue',
   'problem.product.unknown_category.detail': 'Choisissez une catégorie de la liste.',
+  'problem.order.product_unavailable.title': 'Produit indisponible',
+  'problem.order.product_unavailable.detail':
+    "Un des produits n'est plus en vente. Retirez-le de votre panier.",
+  'problem.order.out_of_stock.title': 'Stock insuffisant',
+  'problem.order.out_of_stock.detail':
+    "Il n'y a plus assez de stock pour un des produits. Réduisez la quantité.",
+  'problem.order.several_sellers.title': 'Plusieurs vendeurs',
+  'problem.order.several_sellers.detail': "Une commande contient les produits d'un seul vendeur.",
+  'problem.order.own_product.title': 'Votre propre produit',
+  'problem.order.own_product.detail': 'Vous ne pouvez pas commander vos propres produits.',
+  'problem.order.other_country.title': 'Livraison impossible',
+  'problem.order.other_country.detail': 'Le vendeur livre seulement dans son pays.',
+  'problem.order.status_conflict.title': 'Action impossible',
+  'problem.order.status_conflict.detail':
+    "Cette commande a déjà changé d'état. Actualisez la page.",
   'problem.plan.limit_reached.title': 'Limite de votre abonnement atteinte',
   'problem.plan.limit_reached.detail': 'Votre abonnement ne permet pas d’en ajouter davantage.',
   'problem.plan.upgrade_required.title': 'Abonnement requis',
