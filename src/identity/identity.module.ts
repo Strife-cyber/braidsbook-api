@@ -12,6 +12,8 @@ import { EmailVerificationService } from './email-verification.service.js';
 import { LoginController } from './login.controller.js';
 import { LoginService } from './login.service.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { ProfileController } from './profile.controller.js';
+import { ProfileService } from './profile.service.js';
 import { RefreshService } from './refresh.service.js';
 import { RegistrationController } from './registration.controller.js';
 import { RegistrationService } from './registration.service.js';
@@ -27,6 +29,7 @@ import { VerificationCodesService } from './verification-codes.service.js';
     SocialAuthController,
     AccountCodesController,
     AccountDeletionController,
+    ProfileController,
   ],
   providers: [
     RegistrationService,
@@ -37,6 +40,7 @@ import { VerificationCodesService } from './verification-codes.service.js';
     EmailVerificationService,
     PasswordResetService,
     AccountDeletionService,
+    ProfileService,
     { provide: SocialTokenVerifier, useClass: FirebaseTokenVerifier },
   ],
   exports: [AccountDeletionService, RegistrationService],

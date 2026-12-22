@@ -188,7 +188,7 @@ Read from `../braidsbook-backend` (`routes/auth.router.js`, `controllers/users.c
 | `POST /users/hairdressers/setup` | Finishes a hairdresser created by Google or Apple (hairstyles, weekdays). | A5 follow-up: `PUT /me/hairdresser/setup` |
 | `POST /auth/simplified-client-create` | Creates a client from name and email only, with a temporary password, for a booking without an account. | Not planned; decide with C3 |
 | `GET /users/check-username` | Username availability. | Dropped: no usernames |
-| `GET/PUT /users/me/tours`, `/users/:id/identity...` | Onboarding tours and identity documents. | Not in the schema; decide before use |
+| `GET/PUT /users/me/tours`, `/users/:id/identity...` | Onboarding tours and identity documents. | Tours: the app keeps them on the phone. Identity documents: with I3 |
 
 Changes for the app in registration (beyond G1 to G10):
 - Registration replies with the session (`accessToken`, `refreshToken`, `user`) so the app does not sign in again.
@@ -218,6 +218,16 @@ policy `register`):
   without any row (there is no subscription until they pay).
 - Not done yet in registration: the welcome email and the email-confirmation code (A7, needs the
   email provider), loyalty points for registering and the referral reward (C7 and C8).
+
+**A10. My profile** (built 2026-12-22): `PUT /users` and `PUT /users/image` -> `GET` and `PUT /api/v2/me/profile`.
+- Profile: `{ id, email, firstName, lastName, phone, countryCode, language, role, emailVerified, avatarUrl, hairdresser }`;
+  `hairdresser` is `{ serviceMode, travelFee, bio, place }`, null for the other roles.
+- `PUT` takes only what changes: `firstName`, `lastName`, `phone`, `language`, `avatarFileId`, `hairdresser { serviceMode,
+  travelFee, bio, place }`. It answers the whole profile.
+- The picture is uploaded first (D4), then its `fileId` is sent as `avatarFileId`; `null` removes it. One request, no longer two.
+- The address of a client is `PUT /me/home` (C1). The email and the country cannot be changed here.
+- A workplace stays in its currency (`profile.currency_change`), because the prices are in it.
+- After a language change, error messages follow at the next token refresh; emails and pushes follow at once.
 
 ### Wave B. Browse
 
@@ -388,7 +398,8 @@ salon views stay under `/salons/{id}/reservations`).
   Filters: `status` (several, comma-separated), `from`, `to` (instants), `order` (`desc` by default), `offset`, `limit`.
   `GET /salons/{id}/reservations` adds `hairdresserId`; `.../today` is the same call with `from` and `to`, and
   `/salons/{id}/reservations/{id}` is `GET /reservations/{id}`.
-- Each side sees the other's name, picture and phone. Email addresses are no longer sent.
+- Each side sees the other's name, picture and phone. Email addresses are no longer sent. `hairdresser.phone` is null
+  until the booking is accepted (and again once refused or cancelled), and is the salon's number for a salon booking (2026-12-22).
 - Someone else's booking answers 404.
 
 **C5. Change a reservation:** accept, refuse, cancel, complete, mark no-show, propose a new time, accept
@@ -915,13 +926,27 @@ These are the only places where the app needs something the schema does not have
 until you decide (schema changes need your yes).
 
 1. ~~Favourite hairdressers (B7)~~: settled 2026-12-22, `hairdresser_favorites` was added.
-2. **Salon client notes and tags** (`/salons/{id}/clients/...`, F-side CRM): add a small `salon_client_notes`
-   table, or drop the feature.
+2. ~~Salon client notes and tags~~: dropped 2026-12-22, no table. The client list, a client's details and their booking
+   history stay, read-only, computed from the bookings (F9).
 3. **Service categories** (`/salons/{id}/service-categories`): settled. The hairstyle `type` replaces them (F4), and
    proposals have their table (F4b).
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
 6. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+
+### Decisions on what the old backend still has (2026-12-22)
+
+Compared with `staging` (7ff82b5, 2026-12-16), which contains all of `production`.
+
+- **To build:** the salon's client list (F9); in the admin panel, promo codes and loyalty rewards, plans and limits, the
+  hairstyle catalogue, reservations and statistics (I2).
+- **To plan:** the website will use this API: articles and comments, city pages, contact form, browser push, booking
+  without an account.
+- **After Stripe:** the platform commission (10 % on the free plan, and promo code discounts paid back to the
+  professional). It needs tables, to be shown first.
+- **With I3:** identity documents and their verification.
+- **Dropped:** answering an offer from an email link without signing in; salon alerts and downloadable reports.
+- **For the import:** a maximum discount of 0 in the old codes and coupons means no maximum, so it becomes null.
 
 ## 8. Status
 
@@ -930,12 +955,12 @@ Tick when merged and handed over. Phase 0 first.
 | Wave | Contract | Status |
 |---|---|---|
 | 0 | Foundations (section 3) | [ ] |
-| A | A1 to A9 | A1 to A9 built (wave A done) |
+| A | A1 to A10 | A1 to A10 built (wave A done) |
 | B | B1 to B8 | B1 to B8 built (wave B done) |
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F8 built (wave F done) |
+| F | F1 to F9 | F1 to F8 built; F9 (client list) to do |
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | [ ] |

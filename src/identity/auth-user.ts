@@ -30,22 +30,23 @@ export function assertCanSignIn({ user }: AuthUser, now: Date): void {
   }
 }
 
+export function toUserSummary({ user, profile, role }: AuthUser): RegistrationResponse['user'] {
+  return {
+    id: user.id,
+    email: user.email,
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    phone: profile.phone,
+    countryCode: profile.countryCode,
+    language: profile.language,
+    role,
+    emailVerified: user.emailVerified,
+  };
+}
+
 export function toAuthResponse(
-  { user, profile, role }: AuthUser,
+  found: AuthUser,
   session: { accessToken: string; refreshToken: string; expiresIn: number },
 ): RegistrationResponse {
-  return {
-    user: {
-      id: user.id,
-      email: user.email,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      phone: profile.phone,
-      countryCode: profile.countryCode,
-      language: profile.language,
-      role,
-      emailVerified: user.emailVerified,
-    },
-    ...session,
-  };
+  return { user: toUserSummary(found), ...session };
 }

@@ -92,6 +92,9 @@ export const fr = {
   'problem.service.official_hairstyle.title': 'Coiffure du catalogue',
   'problem.service.official_hairstyle.detail':
     'Le nom et la description d’une coiffure du catalogue ne peuvent pas être modifiés.',
+  'problem.profile.currency_change.title': 'Autre devise',
+  'problem.profile.currency_change.detail':
+    'Votre lieu de travail ne peut pas passer dans un pays avec une autre devise.',
   'problem.salon.currency_change.title': 'Autre devise',
   'problem.salon.currency_change.detail':
     'Un salon ne peut pas déménager dans un pays qui utilise une autre devise.',

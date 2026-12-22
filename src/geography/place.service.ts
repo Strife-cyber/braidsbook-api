@@ -33,6 +33,24 @@ export class PlaceService {
     return id;
   }
 
+  // Prices are stored without a currency: it is the one of the country, so a workplace cannot move
+  // to another currency. Bookings already made keep the place they were made for.
+  async move(
+    tx: Tx,
+    currentPlaceId: string,
+    place: PlaceInput,
+    refusal: 'salon.currency_change' | 'profile.currency_change',
+  ): Promise<string> {
+    const [current] = await tx
+      .select({ currency: countries.currencyCode })
+      .from(places)
+      .innerJoin(countries, eq(countries.code, places.countryCode))
+      .where(eq(places.id, currentPlaceId));
+    const next = await this.requireCountry(tx, place.countryCode);
+    if (next.currencyCode !== current?.currency) throw new AppError(refusal);
+    return this.findOrCreate(tx, place);
+  }
+
   private async findByGoogleId(tx: Tx, googlePlaceId?: string): Promise<string | undefined> {
     if (!googlePlaceId) return undefined;
     const [known] = await tx

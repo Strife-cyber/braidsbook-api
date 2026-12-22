@@ -68,7 +68,7 @@ export const registerSalonOwnerSchema = z.object({
   }),
 });
 
-const userSummary = z.object({
+export const userSummary = z.object({
   id: z.uuid(),
   email: z.string(),
   firstName: z.string(),

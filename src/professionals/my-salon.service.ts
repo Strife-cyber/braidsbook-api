@@ -5,10 +5,8 @@ import type { CurrentUserData } from '../auth/auth.decorators.js';
 import { AppError } from '../common/errors/app-error.js';
 import { FileUrls } from '../common/files/file-urls.js';
 import { DB, type Db } from '../db/db.module.js';
-import { countries, files, places, salonMembers, salons } from '../db/schema/index.js';
-import type { Tx } from '../db/tx.js';
+import { files, places, salonMembers, salons } from '../db/schema/index.js';
 import { FileService } from '../files/file.service.js';
-import type { PlaceInput } from '../geography/place.contracts.js';
 import { placeColumns } from '../geography/place.queries.js';
 import { PlaceService } from '../geography/place.service.js';
 import type { MySalonDto, UpdateSalonDto } from './my-salon.contracts.js';
@@ -65,7 +63,8 @@ export class MySalonService {
       // Sending back the current picture is fine, whoever uploaded it.
       const added = pictures.filter((id) => !current.includes(id));
       await this.files.requireUploaded(user.userId, added, ['image']);
-      const placeId = place && (await this.move(tx, before.placeId, place));
+      const placeId =
+        place && (await this.places.move(tx, before.placeId, place, 'salon.currency_change'));
       await tx
         .update(salons)
         .set({ ...fields, ...(placeId && { placeId }) })
@@ -77,19 +76,6 @@ export class MySalonService {
       await this.files.release(tx, replaced);
     });
     return this.one(user.userId, salonId);
-  }
-
-  // Prices are stored without a currency: it is the one of the country. Bookings already made keep
-  // the place they were made for.
-  private async move(tx: Tx, currentPlaceId: string, place: PlaceInput): Promise<string> {
-    const [current] = await tx
-      .select({ currency: countries.currencyCode })
-      .from(places)
-      .innerJoin(countries, eq(countries.code, places.countryCode))
-      .where(eq(places.id, currentPlaceId));
-    const next = await this.places.requireCountry(tx, place.countryCode);
-    if (next.currencyCode !== current?.currency) throw new AppError('salon.currency_change');
-    return this.places.findOrCreate(tx, place);
   }
 
   private async one(userId: string, salonId: string): Promise<MySalonDto> {
