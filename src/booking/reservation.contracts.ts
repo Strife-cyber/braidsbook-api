@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { moneySchema } from '../common/money/money.js';
+import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
 import { bookingMode, reservationStatus } from '../db/schema/index.js';
 import { placeSchema } from '../geography/place.contracts.js';
 
@@ -63,6 +64,26 @@ export const reservationSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
+const instant = z.iso.datetime({ offset: true });
+export const listReservationsSchema = paginationQuerySchema.extend({
+  // One or more, separated by commas.
+  status: z
+    .string()
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.enum(reservationStatus.enumValues)).min(1))
+    .optional(),
+  // Appointments from `from` until just before `to`.
+  from: instant.optional(),
+  to: instant.optional(),
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export class ListReservationsDto extends createZodDto(listReservationsSchema) {}
+export class ListSalonReservationsDto extends createZodDto(
+  listReservationsSchema.extend({ hairdresserId: z.uuid().optional() }),
+) {}
+export class ReservationParamsDto extends createZodDto(z.object({ reservationId: z.uuid() })) {}
+export class ReservationPageDto extends createZodDto(pageSchema(reservationSchema)) {}
 export class CreateReservationDto extends createZodDto(createReservationSchema) {}
 export class ReservationDto extends createZodDto(reservationSchema) {}
 export type Reservation = z.infer<typeof reservationSchema>;
