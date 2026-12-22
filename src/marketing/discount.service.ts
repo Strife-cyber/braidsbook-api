@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import {
@@ -92,12 +92,12 @@ export class DiscountService {
     return { kind: 'coupon', id: coupon.id, amount: discountAmount(coupon, purchase.total) };
   }
 
-  // Once per client, up to its number of uses.
+  // Once per client, up to its number of uses. Typed in small or capital letters.
   private async promoCode(tx: Tx, purchase: Purchase, code: string): Promise<Discount> {
     const [promo] = await tx
       .select()
       .from(promoCodes)
-      .where(eq(promoCodes.code, code))
+      .where(eq(sql`upper(${promoCodes.code})`, code.toUpperCase()))
       .for('update');
     const wrongSalon = promo?.salonId && promo.salonId !== purchase.salonId;
     if (!promo?.active || !this.isCurrent(promo) || wrongSalon) {

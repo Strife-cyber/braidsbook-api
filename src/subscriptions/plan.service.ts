@@ -5,7 +5,7 @@ import type { Db } from '../db/db.module.js';
 import { planLimits, type planResource, plans, subscriptions } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 
-const FREE_PLAN = 'free';
+export const FREE_PLAN = 'free';
 export type Resource = (typeof planResource.enumValues)[number];
 
 @Injectable()

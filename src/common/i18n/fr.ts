@@ -162,6 +162,18 @@ export const fr = {
   'problem.call.unavailable.title': 'Appels indisponibles',
   'problem.call.unavailable.detail':
     'Les appels ne fonctionnent pas pour le moment. Réessayez dans un instant.',
+  'problem.promo_code.exists.title': 'Code déjà pris',
+  'problem.promo_code.exists.detail': 'Un autre code promo porte déjà ce code.',
+  'problem.promo_code.in_use.title': 'Suppression impossible',
+  'problem.promo_code.in_use.detail': 'Des réservations ont utilisé ce code. Désactivez-le plutôt.',
+  'problem.plan.exists.title': 'Offre déjà présente',
+  'problem.plan.exists.detail': 'Une autre offre a déjà ce code ou ce prix Stripe.',
+  'problem.plan.in_use.title': 'Suppression impossible',
+  'problem.plan.in_use.detail':
+    'Des personnes sont abonnées à cette offre. Arrêtez plutôt de la proposer.',
+  'problem.plan.free_is_fixed.title': 'Offre gratuite',
+  'problem.plan.free_is_fixed.detail':
+    "L'offre gratuite ne coûte jamais rien et ne peut être ni désactivée ni supprimée.",
   'problem.common.too_many_requests.title': 'Trop de requêtes',
   'problem.common.too_many_requests.detail': 'Veuillez patienter avant de réessayer.',
   'problem.common.internal.title': 'Erreur interne',

@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { DB, type Db } from '../src/db/db.module.js';
@@ -176,6 +177,8 @@ test('without a subscription the limit of the free plan applies', async () => {
   await db
     .transaction(async (tx) => {
       const plan = uuidv7();
+      // One free plan at a time: admin-offers.test.ts makes one too.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('free plan'))`);
       await tx.insert(plans).values({ id: plan, code: 'free', price: 0, currency: 'EUR' });
       await tx
         .insert(planLimits)
