@@ -11,6 +11,7 @@ import { Mailer } from '../mail/mailer.js';
 import { notificationEmail } from '../mail/templates.js';
 import { MISSING, type Notice, noticeText } from './account-notice-text.js';
 import { DeviceService } from './device.service.js';
+import { SALON_KINDS } from './salon-notice-text.js';
 
 const notice: z.ZodType<Notice> = z.discriminatedUnion('kind', [
   z.object({
@@ -19,6 +20,7 @@ const notice: z.ZodType<Notice> = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('account_suspended'), days: z.number() }),
   z.object({ kind: z.literal('account_reactivated') }),
+  z.object({ kind: z.enum(SALON_KINDS), name: z.string() }),
   z.object({ kind: z.literal('profile_incomplete'), missing: z.array(z.enum(MISSING)) }),
 ]);
 // One job per channel, so trying a mail again does not push again.

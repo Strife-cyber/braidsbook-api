@@ -1,0 +1,63 @@
+import type { Language } from '../common/i18n/language.js';
+import type { Text } from './notification-text.js';
+
+export const SALON_KINDS = [
+  'salon_member_approved',
+  'salon_member_suspended',
+  'salon_member_reactivated',
+  'salon_member_removed',
+  'salon_member_left',
+] as const;
+type SalonKind = (typeof SALON_KINDS)[number];
+// `name` is the salon for a member, and the member for the owner of the salon.
+export type SalonNotice = { kind: SalonKind; name: string };
+
+const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
+  fr: {
+    salon_member_approved: (name) => ({
+      title: `Bienvenue chez ${name}`,
+      body: 'Vous faites partie de l’équipe. Les clients peuvent réserver avec vous au salon.',
+    }),
+    salon_member_suspended: (name) => ({
+      title: `Votre place chez ${name} est suspendue`,
+      body: 'Les clients ne peuvent plus réserver avec vous au salon. Vos rendez-vous déjà pris sont maintenus.',
+    }),
+    salon_member_reactivated: (name) => ({
+      title: `De retour chez ${name}`,
+      body: 'Les clients peuvent de nouveau réserver avec vous au salon.',
+    }),
+    salon_member_removed: (name) => ({
+      title: `Vous ne faites plus partie de ${name}`,
+      body: 'Vos rendez-vous à venir dans ce salon sont annulés. Vous pouvez recevoir des clients à votre compte.',
+    }),
+    salon_member_left: (name) => ({
+      title: `${name} a quitté votre salon`,
+      body: 'Ses rendez-vous à venir au salon sont annulés et les clients sont prévenus.',
+    }),
+  },
+  en: {
+    salon_member_approved: (name) => ({
+      title: `Welcome to ${name}`,
+      body: 'You are part of the team. Clients can book with you at the salon.',
+    }),
+    salon_member_suspended: (name) => ({
+      title: `Your place at ${name} is suspended`,
+      body: 'Clients can no longer book with you at the salon. Appointments already made are kept.',
+    }),
+    salon_member_reactivated: (name) => ({
+      title: `Back at ${name}`,
+      body: 'Clients can book with you at the salon again.',
+    }),
+    salon_member_removed: (name) => ({
+      title: `You are no longer part of ${name}`,
+      body: 'Your upcoming appointments at this salon are cancelled. You can take clients on your own.',
+    }),
+    salon_member_left: (name) => ({
+      title: `${name} left your salon`,
+      body: 'Their upcoming appointments at the salon are cancelled and the clients are told.',
+    }),
+  },
+};
+
+export const salonNoticeText = ({ kind, name }: SalonNotice, language: Language): Text =>
+  TEXTS[language][kind](name);

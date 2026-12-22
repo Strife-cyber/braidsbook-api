@@ -91,6 +91,9 @@ export const en = {
   'problem.salon.currency_change.title': 'Another currency',
   'problem.salon.currency_change.detail':
     'A salon cannot move to a country that uses another currency.',
+  'problem.salon.member_status_conflict.title': 'Not possible right now',
+  'problem.salon.member_status_conflict.detail':
+    'This does not apply to the current status of this team member.',
   'problem.plan.limit_reached.title': 'Plan limit reached',
   'problem.plan.limit_reached.detail': 'Your plan does not allow any more.',
   'problem.plan.upgrade_required.title': 'Paid plan required',

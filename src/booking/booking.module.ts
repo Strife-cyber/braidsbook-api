@@ -51,5 +51,6 @@ import { StatsService } from './stats/stats.service.js';
     ReservationReader,
     ReservationService,
   ],
+  exports: [ChangeReservationService],
 })
 export class BookingModule {}

@@ -48,8 +48,12 @@ export class CreateReservationService {
     const homeId = input.mode === 'client_home' ? await this.homeFor(clientId, offers) : undefined;
     const id = await this.db
       .transaction(async (tx) => {
-        await this.lock(tx, offers);
-        const offer = await this.pick(tx, offers, new Date(input.startsAt));
+        const locked = await this.lock(tx, offers);
+        // Read again: someone may just have left the salon, or changed a price.
+        const current = (await this.offersFor(input, tx)).filter((o) =>
+          locked.has(o.hairdresserId),
+        );
+        const offer = await this.pick(tx, current, new Date(input.startsAt));
         return this.save(tx, clientId, input, offer, homeId);
       })
       .catch((error: unknown) => {
@@ -59,8 +63,8 @@ export class CreateReservationService {
     return this.reader.one(id);
   }
 
-  private async offersFor(input: CreateReservationDto): Promise<BookableOffer[]> {
-    const offers = await this.offers.find(input);
+  private async offersFor(input: CreateReservationDto, db?: Tx): Promise<BookableOffer[]> {
+    const offers = await this.offers.find(input, db);
     if (offers.length === 0) throw new AppError('common.not_found');
     const matching = offers.filter(
       (offer) => offer.serviceMode === 'both' || offer.serviceMode === input.mode,
@@ -84,14 +88,15 @@ export class CreateReservationService {
   }
 
   // One booking at a time per hairdresser, so the checks below still hold when it is saved.
-  private async lock(tx: Tx, offers: BookableOffer[]): Promise<void> {
+  private async lock(tx: Tx, offers: BookableOffer[]): Promise<Set<string>> {
     const ids = offers.map((offer) => offer.hairdresserId);
-    await tx
+    const rows = await tx
       .select({ id: hairdressers.userId })
       .from(hairdressers)
       .where(inArray(hairdressers.userId, ids))
       .orderBy(asc(hairdressers.userId))
       .for('no key update');
+    return new Set(rows.map((row) => row.id));
   }
 
   // In a salon, whoever is free with the fewest bookings that day.
