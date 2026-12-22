@@ -6,6 +6,11 @@ export const listReviewsSchema = paginationQuerySchema.extend({
   rating: z.coerce.number().int().min(1).max(5).optional(),
 });
 
+export const listSalonReviewsSchema = listReviewsSchema.extend({
+  hairdresserId: z.uuid().optional(),
+  hasReply: z.stringbool().optional(),
+});
+
 export const reviewSchema = z.object({
   id: z.uuid(),
   rating: z.number().int(),
@@ -41,5 +46,12 @@ export class WriteReviewDto extends createZodDto(
 ) {}
 export class ReviewDto extends createZodDto(reviewSchema) {}
 export class ListReviewsDto extends createZodDto(listReviewsSchema) {}
+export class ListSalonReviewsDto extends createZodDto(listSalonReviewsSchema) {}
+export class ReplyDto extends createZodDto(
+  z.object({ body: z.string().trim().min(1).max(2000) }),
+) {}
+export class SalonReviewParamsDto extends createZodDto(
+  z.object({ salonId: z.uuid(), reviewId: z.uuid() }),
+) {}
 export class ReviewPageDto extends createZodDto(pageSchema(reviewSchema)) {}
 export class ReviewSummaryDto extends createZodDto(reviewSummarySchema) {}

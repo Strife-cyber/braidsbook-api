@@ -12,9 +12,10 @@ export const SALON_KINDS = [
   'salon_member_removed',
   'salon_member_left',
   'salon_schedule_changed',
+  'salon_review_replied',
 ] as const;
 type SalonKind = (typeof SALON_KINDS)[number];
-// `name` is the salon for a member, and the member for the owner of the salon.
+// `name` is the salon for a member or a client, and the member for the owner of the salon.
 export type SalonNotice = { kind: SalonKind; name: string };
 
 const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
@@ -59,6 +60,10 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
       title: `${name} a modifié vos horaires`,
       body: 'Ouvrez votre planning pour voir vos nouveaux horaires.',
     }),
+    salon_review_replied: (name) => ({
+      title: `${name} a répondu à votre avis`,
+      body: 'Ouvrez la page du salon pour lire la réponse.',
+    }),
   },
   en: {
     salon_invited: (name) => ({
@@ -100,6 +105,10 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
     salon_schedule_changed: (name) => ({
       title: `${name} changed your working hours`,
       body: 'Open your schedule to see your new hours.',
+    }),
+    salon_review_replied: (name) => ({
+      title: `${name} replied to your review`,
+      body: 'Open the page of the salon to read the reply.',
     }),
   },
 };
