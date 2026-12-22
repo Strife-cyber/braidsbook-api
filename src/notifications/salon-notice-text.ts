@@ -2,6 +2,9 @@ import type { Language } from '../common/i18n/language.js';
 import type { Text } from './notification-text.js';
 
 export const SALON_KINDS = [
+  'salon_invited',
+  'salon_invitation_accepted',
+  'salon_invitation_declined',
   'salon_account_created',
   'salon_member_approved',
   'salon_member_suspended',
@@ -15,6 +18,18 @@ export type SalonNotice = { kind: SalonKind; name: string };
 
 const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
   fr: {
+    salon_invited: (name) => ({
+      title: `${name} vous invite dans son équipe`,
+      body: 'Ouvrez vos invitations pour accepter ou refuser.',
+    }),
+    salon_invitation_accepted: (name) => ({
+      title: `${name} a accepté votre invitation`,
+      body: 'Approuvez son arrivée pour que les clients puissent réserver.',
+    }),
+    salon_invitation_declined: (name) => ({
+      title: `${name} a refusé votre invitation`,
+      body: 'Vous pouvez inviter quelqu’un d’autre depuis la page de votre équipe.',
+    }),
     salon_account_created: (name) => ({
       title: `${name} vous a créé un compte Braidsbook`,
       body: 'Pour vous connecter, choisissez « Mot de passe oublié » dans l’application, entrez cette adresse e-mail, puis créez votre mot de passe avec le code reçu.',
@@ -41,6 +56,18 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
     }),
   },
   en: {
+    salon_invited: (name) => ({
+      title: `${name} invites you to join their team`,
+      body: 'Open your invitations to accept or decline.',
+    }),
+    salon_invitation_accepted: (name) => ({
+      title: `${name} accepted your invitation`,
+      body: 'Approve them so that clients can book.',
+    }),
+    salon_invitation_declined: (name) => ({
+      title: `${name} declined your invitation`,
+      body: 'You can invite someone else from your team page.',
+    }),
     salon_account_created: (name) => ({
       title: `${name} created a Braidsbook account for you`,
       body: 'To sign in, choose “Forgot password” in the app, enter this email address, then create your password with the code you receive.',

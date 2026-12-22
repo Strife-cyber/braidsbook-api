@@ -662,6 +662,22 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - A password reset now also confirms the email address, since the code came by mail.
 
 **F3. Invitations** (`/invitations/...`): `salon_invitations`; only pending ones exist; expiry applies.
+- Built 2026-12-22. An invitation has no id nor token: it is a salon and a hairdresser.
+
+| Old | New |
+|---|---|
+| `POST /invitations/salons/{id} { hairdresserId }` | `POST /salons/{id}/invitations { hairdresserId }` (a UUID) |
+| `GET /invitations/salons/{id}` | `GET /salons/{id}/invitations`: `{ hairdresser, expiresAt }`, owner only |
+| cancel by the owner | `DELETE /salons/{id}/invitations/{hairdresserId}` |
+| `GET /invitations/my-invitations` (bare array) | `GET /me/salon-invitations`: a page of `{ salon, expiresAt }` |
+| `POST /invitations/{id}/accept`, `/reject` | `POST /me/salon-invitations/{salonId}/accept`, `/decline` (204) |
+
+- Answered and expired invitations are not listed (`status` is gone). They last 7 days (`salon.invitation_days`).
+- As before, whoever accepts is `pending` until the owner approves them (F2). Accepting drops their other invitations.
+- `salon.already_invited`, `salon.already_in_a_team`; anything else that is not theirs or has expired is `404`.
+- Invitable people are found by name with `GET /hairdressers?search=`; searching by email or username is gone.
+- New: the owner is told of the answer, by push and mail like the invitation itself.
+
 **F4. Salon services** (`/salons/{id}/services`, `.../services/{id}/hairdressers`, pricing, `/catalog`):
 `salon_services`, `salon_service_hairdressers`.
 **F5. Salon hours, time off, availability** (`/opening-hours`, `/schedule`, `/time-off`, approve/reject):
@@ -735,7 +751,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1, F2 built |
+| F | F1 to F8 | F1 to F3 built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |
