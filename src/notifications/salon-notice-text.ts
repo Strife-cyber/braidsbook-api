@@ -11,6 +11,7 @@ export const SALON_KINDS = [
   'salon_member_reactivated',
   'salon_member_removed',
   'salon_member_left',
+  'salon_schedule_changed',
 ] as const;
 type SalonKind = (typeof SALON_KINDS)[number];
 // `name` is the salon for a member, and the member for the owner of the salon.
@@ -54,6 +55,10 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
       title: `${name} a quitté votre salon`,
       body: 'Ses rendez-vous à venir au salon sont annulés et les clients sont prévenus.',
     }),
+    salon_schedule_changed: (name) => ({
+      title: `${name} a modifié vos horaires`,
+      body: 'Ouvrez votre planning pour voir vos nouveaux horaires.',
+    }),
   },
   en: {
     salon_invited: (name) => ({
@@ -91,6 +96,10 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
     salon_member_left: (name) => ({
       title: `${name} left your salon`,
       body: 'Their upcoming appointments at the salon are cancelled and the clients are told.',
+    }),
+    salon_schedule_changed: (name) => ({
+      title: `${name} changed your working hours`,
+      body: 'Open your schedule to see your new hours.',
     }),
   },
 };

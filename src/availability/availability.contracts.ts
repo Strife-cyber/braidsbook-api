@@ -3,27 +3,24 @@ import { z } from 'zod';
 
 const MAX_DAYS = 92;
 
-const rangeFields = z.object({
-  hairstyleId: z.uuid(),
-  // Dates in the timezone of the place, both included.
-  from: z.iso.date(),
-  to: z.iso.date(),
-});
-
+// Dates in the timezone of the place, both included.
+export const fromTo = { from: z.iso.date(), to: z.iso.date() };
 type Range = { from: string; to: string };
-const isOrdered = (query: Range) => query.from <= query.to;
-const isShort = (query: Range) =>
-  Date.parse(query.to) - Date.parse(query.from) < MAX_DAYS * 86_400_000;
-const ordered = { path: ['to'], message: 'to is before from' };
-const short = { path: ['to'], message: `at most ${MAX_DAYS} days` };
+export const isOrdered = (query: Range) => query.from <= query.to;
+export const ordered = { path: ['to'], message: 'to is before from' };
+export const isWithin = (days: number) => (query: Range) =>
+  Date.parse(query.to) - Date.parse(query.from) < days * 86_400_000;
+export const within = (days: number) => ({ path: ['to'], message: `at most ${days} days` });
+
+const rangeFields = z.object({ hairstyleId: z.uuid(), ...fromTo });
 
 export const availabilityQuerySchema = rangeFields
   .refine(isOrdered, ordered)
-  .refine(isShort, short);
+  .refine(isWithin(MAX_DAYS), within(MAX_DAYS));
 export const salonAvailabilityQuerySchema = rangeFields
   .extend({ hairdresserId: z.uuid().optional() })
   .refine(isOrdered, ordered)
-  .refine(isShort, short);
+  .refine(isWithin(MAX_DAYS), within(MAX_DAYS));
 
 // Days with no free time are left out.
 export const availabilitySchema = z.object({

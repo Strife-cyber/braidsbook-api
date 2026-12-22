@@ -48,9 +48,20 @@ export class JobService implements OnApplicationBootstrap, OnApplicationShutdown
   }
 
   // Saved with the caller's transaction: no booking without its job, no job without its booking.
-  async schedule<T extends object>(tx: Tx, job: Job<T>, data: T, at: Date): Promise<void> {
+  // With `once`, jobs of the same key planned within the same stretch of time are saved once.
+  async schedule<T extends object>(
+    tx: Tx,
+    job: Job<T>,
+    data: T,
+    at: Date,
+    once?: { key: string; seconds: number },
+  ): Promise<void> {
     await this.start();
-    await this.boss.send(job.name, data, { startAfter: at, db: fromDrizzle(tx, sql) });
+    await this.boss.send(job.name, data, {
+      startAfter: at,
+      db: fromDrizzle(tx, sql),
+      ...(once && { singletonKey: once.key, singletonSeconds: once.seconds }),
+    });
   }
 
   // Runs a job now, as a worker would.
