@@ -639,9 +639,24 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - `POST /salons/{id}/gallery` `{ fileId }`, by the owner or an active member, as before; the owner's plan limits how many
   (new). Only the owner deletes (before: members deleted their own). Captions and reordering are gone.
 
-**F2. Team and roles** (`/salons/{id}/hairdressers`, `.../role`, `.../approve`, `DELETE ...`, `/roles`, `POST /employees`).
-Schema: `salon_members`, `staff_roles`. Notes: role names are the four in `staff_roles`; permissions
-live in code, not in a table.
+**F2. Team and roles** (`/salons/{id}/hairdressers`, `.../role`, `.../approve`, `DELETE ...`, `/roles`, `/leave`).
+- Built 2026-12-22 in `src/salon-team/`. **Only the owner manages a salon** (decided): the roles are the four of
+  `staff_roles` (`apprentice`, `junior_stylist`, `stylist`, `senior_stylist`) and give no rights. `manager` and
+  `receptionist` are gone; the import turns them into `junior_stylist`. `GET /salons/{id}/roles` is gone: the list is fixed.
+- `GET /salons/{id}/hairdressers?status&role&search&offset&limit` and `.../{hairdresserId}`: owner and active members.
+  `contact { email, phone }` and `reservations { completed, noShow, upcoming }` (at this salon) are `null` unless the
+  caller is the owner or that member. Revenue comes with F6. `professional_title`, years of experience, `source`,
+  `username` and notes are gone; `specialties` are the names of the salon services they do.
+- Owner: `POST .../approve` (the member then gets every salon service at its default price), `.../suspend`,
+  `.../reactivate`, `PUT .../role { role, reason }`, `DELETE ...` (also turns down a pending one). A wrong status is
+  `salon.member_status_conflict`. The `team_members` limit of the owner's plan counts active members (`plan.limit_reached`).
+- `POST /salons/{id}/leave` for the member. Leaving and removing answer `{ cancelledReservations }`: their bookings to come
+  at the salon become `cancelled` (was `refuse`), discounts go back and the clients are told. Their other bookings stay.
+- A suspended or pending member keeps working on their own account, as before.
+- New: push and mail to the member (approved, suspended, reactivated, removed) and to the owner (left). Every change is
+  kept in `audit_log` for F8.
+- Still to do: `POST /salons/{id}/employees`.
+
 **F3. Invitations** (`/invitations/...`): `salon_invitations`; only pending ones exist; expiry applies.
 **F4. Salon services** (`/salons/{id}/services`, `.../services/{id}/hairdressers`, pricing, `/catalog`):
 `salon_services`, `salon_service_hairdressers`.
@@ -716,7 +731,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 built |
+| F | F1 to F8 | F1, F2 (without employees) built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { BookingModule } from '../booking/booking.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { ProfessionalsModule } from '../professionals/professionals.module.js';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
+import { SalonTeamController } from './salon-team.controller.js';
+import { TeamMemberService } from './team-member.service.js';
+import { TeamReader } from './team-reader.service.js';
+
+// Apart from `professionals`, because a departure also cancels bookings.
+@Module({
+  imports: [BookingModule, NotificationsModule, ProfessionalsModule, SubscriptionsModule],
+  controllers: [SalonTeamController],
+  providers: [TeamReader, TeamMemberService],
+})
+export class SalonTeamModule {}

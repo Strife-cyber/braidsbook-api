@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { memberStatus, salonStatus } from '../db/schema/index.js';
 import { placeInputSchema, placeSchema } from '../geography/place.contracts.js';
 import { openingHourSchema } from './hairdresser.contracts.js';
+import { STAFF_ROLES } from './staff-roles.js';
 
 export const mySalonSchema = z.object({
   id: z.uuid(),
@@ -18,7 +19,7 @@ export const mySalonSchema = z.object({
   // What the caller is in this salon; the owner has no member role.
   access: z.object({
     isOwner: z.boolean(),
-    role: z.string().nullable(),
+    role: z.enum(STAFF_ROLES).nullable(),
     memberStatus: z.enum(memberStatus.enumValues).nullable(),
   }),
 });

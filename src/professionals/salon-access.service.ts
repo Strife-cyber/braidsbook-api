@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { type memberStatus, salonMembers, salons, staffRoles } from '../db/schema/index.js';
+import type { StaffRole } from './staff-roles.js';
 
 export type SalonAccess = {
   isOwner: boolean;
-  role: string | null;
+  role: StaffRole | null;
   memberStatus: (typeof memberStatus.enumValues)[number] | null;
 };
 
@@ -19,7 +20,7 @@ export class SalonAccessService {
     const [row] = await this.db
       .select({
         ownerId: salons.ownerId,
-        role: staffRoles.name,
+        role: sql<StaffRole | null>`${staffRoles.name}`,
         memberStatus: salonMembers.status,
       })
       .from(salons)

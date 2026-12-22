@@ -57,6 +57,13 @@ import { WorkplaceService } from './workplace.service.js';
     MySalonService,
     SalonAccessService,
   ],
-  exports: [HairdresserService, OfferService, SalonService, WeeklyHoursService, WorkplaceService],
+  exports: [
+    HairdresserService,
+    OfferService,
+    SalonAccessService,
+    SalonService,
+    WeeklyHoursService,
+    WorkplaceService,
+  ],
 })
 export class ProfessionalsModule {}

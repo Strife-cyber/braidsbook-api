@@ -1,5 +1,6 @@
 import type { Language } from '../common/i18n/language.js';
 import type { Text } from './notification-text.js';
+import { type SalonNotice, salonNoticeText } from './salon-notice-text.js';
 
 export const MISSING = ['picture', 'services', 'hours', 'gallery'] as const;
 export type Missing = (typeof MISSING)[number];
@@ -7,6 +8,7 @@ export type Notice =
   | { kind: 'welcome'; role: 'client' | 'hairdresser' | 'salon_owner' }
   | { kind: 'account_suspended'; days: number }
   | { kind: 'account_reactivated' }
+  | SalonNotice
   | { kind: 'profile_incomplete'; missing: Missing[] };
 
 const PARTS: Record<Language, Record<Missing, string>> = {
@@ -78,5 +80,7 @@ export function noticeText(notice: Notice, language: Language): Text {
             body: `Add ${list}: a complete profile gets more requests.`,
           };
     }
+    default:
+      return salonNoticeText(notice, language);
   }
 }

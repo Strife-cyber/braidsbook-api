@@ -22,6 +22,7 @@ import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { SalonTeamModule } from './salon-team/salon-team.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { ShopModule } from './shop/shop.module.js';
 
@@ -47,6 +48,7 @@ import { ShopModule } from './shop/shop.module.js';
     MessagingModule,
     NotificationsModule,
     ReviewsModule,
+    SalonTeamModule,
     ShopModule,
   ],
   controllers: [HealthController],
