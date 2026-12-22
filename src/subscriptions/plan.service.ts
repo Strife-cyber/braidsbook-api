@@ -6,7 +6,7 @@ import { planLimits, type planResource, plans, subscriptions } from '../db/schem
 import type { Tx } from '../db/tx.js';
 
 const FREE_PLAN = 'free';
-type Resource = (typeof planResource.enumValues)[number];
+export type Resource = (typeof planResource.enumValues)[number];
 
 @Injectable()
 export class PlanService {
@@ -45,6 +45,16 @@ export class PlanService {
       .where(and(eq(subscriptions.userId, ownerId), gt(plans.price, 0), this.isCurrent()))
       .limit(1);
     return paid.length > 0;
+  }
+
+  // Without a current subscription they are on the free plan.
+  async codeOf(db: Db | Tx, ownerId: string): Promise<string> {
+    const [current] = await db
+      .select({ code: plans.code })
+      .from(subscriptions)
+      .innerJoin(plans, eq(plans.id, subscriptions.planId))
+      .where(and(eq(subscriptions.userId, ownerId), this.isCurrent()));
+    return current?.code ?? FREE_PLAN;
   }
 
   private isCurrent() {
