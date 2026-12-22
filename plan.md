@@ -791,6 +791,16 @@ built 2026-12-22, migration 0007).
   `role_changed`. `hairdresser` and `actor` are people (were a name and an id), `old_role` and `new_role` are role names,
   `changed_at` is `createdAt`. A person who deleted their account has empty names.
 
+**F9. Salon clients** (`/salons/{id}/clients`, `.../{clientId}`, `.../booking-history`): computed from the bookings.
+- Built 2026-12-22, owner only. `GET /salons/{id}/clients?search&sort=lastVisit|visits|totalSpent` (paged, highest or
+  latest first): `{ id, firstName, lastName, avatarUrl, phone, visits, totalSpent, firstVisitAt, lastVisitAt,
+  cancellations, noShows }`, about this salon only. `id` is the user id. Search is by name or phone.
+- A visit is an appointment that took place (before, every booking counted, also cancelled ones). `cancellations` are
+  those the client made. The average per visit is for the app to compute.
+- `GET /salons/{id}/clients/{clientId}` adds `favoriteHairdresser` and `favoriteHairstyle` (were `preferred_...`).
+- The history is `GET /salons/{id}/reservations?clientId=`, with the filters of C4.
+- Gone: notes, tags, email, address, birth date and the loyalty tier of a client. People who deleted their account are left out.
+
 ### Small copies of photos (decided 2026-12-22, not started)
 
 Photos may be 10 MB, but phones ignore notification pictures over about 1 MB, iPhones refuse WebP there, and lists
@@ -938,7 +948,8 @@ until you decide (schema changes need your yes).
 
 Compared with `staging` (7ff82b5, 2026-12-16), which contains all of `production`.
 
-- **To build:** the salon's client list (F9); in the admin panel, promo codes and loyalty rewards, plans and limits, the
+- **Built:** the salon's client list (F9).
+- **To build:** in the admin panel, promo codes and loyalty rewards, plans and limits, the
   hairstyle catalogue, reservations and statistics (I2).
 - **To plan:** the website will use this API: articles and comments, city pages, contact form, browser push, booking
   without an account.
@@ -960,7 +971,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F9 | F1 to F8 built; F9 (client list) to do |
+| F | F1 to F9 | F1 to F9 built (wave F done) |
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
 | I | I1 to I3 | [ ] |
