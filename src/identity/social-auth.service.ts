@@ -62,6 +62,7 @@ export class SocialAuthService {
     const session = await this.sessions.start({
       userId: found.user.id,
       role: found.role,
+      adminLevel: found.adminLevel,
       language: found.profile.language,
     });
     return toAuthResponse(found, session);

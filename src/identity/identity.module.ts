@@ -43,6 +43,6 @@ import { VerificationCodesService } from './verification-codes.service.js';
     ProfileService,
     { provide: SocialTokenVerifier, useClass: FirebaseTokenVerifier },
   ],
-  exports: [AccountDeletionService, RegistrationService],
+  exports: [AccountDeletionService, EmailVerificationService, RegistrationService],
 })
 export class IdentityModule {}

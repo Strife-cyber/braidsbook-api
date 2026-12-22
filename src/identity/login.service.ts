@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { PasswordService } from '../auth/password.service.js';
 import { SessionService } from '../auth/session.service.js';
 import { Clock } from '../common/clock/clock.js';
@@ -40,12 +40,23 @@ export class LoginService implements OnModuleInit {
     if (!found?.user.passwordHash || !valid) throw new AppError('auth.invalid_credentials');
 
     assertCanSignIn(found, this.clock.now());
+    await this.upgradeHash(found.user.id, found.user.passwordHash, input.password);
     const session = await this.sessions.start({
       userId: found.user.id,
       role: found.role,
+      adminLevel: found.adminLevel,
       language: found.profile.language,
     });
     return toAuthResponse(found, session);
+  }
+
+  // The old hash is in the condition, so a password changed meanwhile is not overwritten.
+  private async upgradeHash(userId: string, hash: string, password: string): Promise<void> {
+    if (!this.passwords.isOutdated(hash)) return;
+    await this.db
+      .update(users)
+      .set({ passwordHash: await this.passwords.hash(password) })
+      .where(and(eq(users.id, userId), eq(users.passwordHash, hash)));
   }
 
   // Slows password guessing on one account, whichever IP it comes from.

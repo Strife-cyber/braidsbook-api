@@ -55,7 +55,8 @@ beforeAll(async () => {
   await app.getHttpAdapter().getInstance().ready();
   sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
   const adminId = uuidv7();
-  await sql`INSERT INTO users (id, email, role_id) VALUES (${adminId}, ${`${adminId}@example.com`}, 4)`;
+  await sql`INSERT INTO users (id, email) VALUES (${adminId}, ${`${adminId}@example.com`})`;
+  await sql`INSERT INTO administrators (user_id, level) VALUES (${adminId}, 'admin')`;
   await sql`INSERT INTO hairstyles (id, created_by, is_official, name, type)
     VALUES (${hairstyleId}, ${adminId}, true, 'Box braids', 'braided')`;
 });

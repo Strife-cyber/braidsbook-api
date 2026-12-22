@@ -19,6 +19,7 @@
     "db:up": "docker compose up -d --wait db redis files livekit && ./dev/setup-storage.sh",
     "db:migrate": "drizzle-kit migrate",
     "openapi": "node --import @swc-node/register/esm-register src/openapi/generate.ts",
+    "admin:create": "node --import @swc-node/register/esm-register src/cli/create-super-admin.ts",
     "import:staging": "node --import @swc-node/register/esm-register import/run.ts",
     "db:generate": "drizzle-kit generate"
   },
@@ -33,6 +34,7 @@
     "@redis/client": "^6.4.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "argon2": "^0.45.3",
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
     "firebase-admin": "^14.7.0",

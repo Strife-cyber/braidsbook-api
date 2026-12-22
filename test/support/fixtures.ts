@@ -3,9 +3,15 @@ import postgres from 'postgres';
 import { uuidv7 } from 'uuidv7';
 import { createApp } from '../../src/app.js';
 import { AccessTokenService } from '../../src/auth/access-token.service.js';
-import type { RoleName } from '../../src/auth/roles.js';
+import { ADMIN_LEVELS, APP_ROLES, type RoleName } from '../../src/auth/roles.js';
 
-const ROLE_IDS = { client: 1, hairdresser: 2, salon_owner: 3, admin: 4, super_admin: 5 };
+const ROLE_IDS = { client: 1, hairdresser: 2, salon_owner: 3 };
+
+// An administrator made this way is a staff account: no app role.
+export const claimsOf = (role: RoleName) => ({
+  role: APP_ROLES.find((name) => name === role) ?? null,
+  adminLevel: ADMIN_LEVELS.find((name) => name === role) ?? null,
+});
 
 type HairdresserInput = {
   firstName?: string;
@@ -24,8 +30,12 @@ export class Fixtures {
 
   async user(role: RoleName, firstName = 'Awa', lastName = 'Ndiaye', createdAt = '2026-01-01') {
     const id = uuidv7();
+    const { role: appRole, adminLevel } = claimsOf(role);
     await this.sql`INSERT INTO users (id, email, role_id, created_at)
-      VALUES (${id}, ${`${id}@example.com`}, ${ROLE_IDS[role]}, ${createdAt})`;
+      VALUES (${id}, ${`${id}@example.com`}, ${appRole && ROLE_IDS[appRole]}, ${createdAt})`;
+    if (adminLevel) {
+      await this.sql`INSERT INTO administrators (user_id, level) VALUES (${id}, ${adminLevel})`;
+    }
     await this
       .sql`INSERT INTO user_profiles (user_id, first_name, last_name, phone, country_code, language)
       VALUES (${id}, ${firstName}, ${lastName}, '+33600000000', 'FR', 'fr')`;
@@ -152,7 +162,11 @@ export async function startTestApp() {
     as?: { userId: string; role: RoleName },
     body?: object,
   ) => {
-    const token = as && (await app.get(AccessTokenService).sign({ ...as, language: 'fr' }));
+    const token =
+      as &&
+      (await app
+        .get(AccessTokenService)
+        .sign({ userId: as.userId, ...claimsOf(as.role), language: 'fr' }));
     return app.inject({
       method,
       url: `/api/v2/${url}`,

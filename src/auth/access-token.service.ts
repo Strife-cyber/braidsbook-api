@@ -4,17 +4,23 @@ import { z } from 'zod';
 import { Clock } from '../common/clock/clock.js';
 import { type Env } from '../config/env.js';
 import { ENV } from '../db/db.module.js';
-import { ROLE_NAMES, type RoleName } from './roles.js';
+import { ADMIN_LEVELS, type AdminLevel, APP_ROLES, type AppRole } from './roles.js';
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 
 const claimsSchema = z.object({
   sub: z.uuid(),
-  role: z.enum(ROLE_NAMES),
+  role: z.enum(APP_ROLES).nullable(),
+  adm: z.enum(ADMIN_LEVELS).nullable(),
   lang: z.enum(['fr', 'en']),
 });
 
-export type AccessClaims = { userId: string; role: RoleName; language: 'fr' | 'en' };
+export type AccessClaims = {
+  userId: string;
+  role: AppRole | null;
+  adminLevel: AdminLevel | null;
+  language: 'fr' | 'en';
+};
 
 @Injectable()
 export class AccessTokenService {
@@ -29,7 +35,7 @@ export class AccessTokenService {
 
   async sign(claims: AccessClaims): Promise<string> {
     const issuedAt = Math.floor(this.clock.now().getTime() / 1000);
-    return new SignJWT({ role: claims.role, lang: claims.language })
+    return new SignJWT({ role: claims.role, adm: claims.adminLevel, lang: claims.language })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(claims.userId)
       .setIssuedAt(issuedAt)
@@ -50,7 +56,8 @@ export class AccessTokenService {
         currentDate: this.clock.now(),
       });
       const claims = claimsSchema.parse(payload);
-      return { userId: claims.sub, role: claims.role, language: claims.lang };
+      const { sub: userId, role, adm: adminLevel, lang: language } = claims;
+      return { userId, role, adminLevel, language };
     } catch {
       return undefined;
     }

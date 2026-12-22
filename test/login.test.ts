@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import bcrypt from 'bcryptjs';
 import postgres from 'postgres';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -53,9 +54,9 @@ test('a user signs in with email and password and gets a working session', async
   const res = await call('login', { email: email.toUpperCase(), password });
   expect(res.statusCode).toBe(200);
   const body = res.json();
-  expect(body.user).toMatchObject({ id, email, role: 'client', language: 'en' });
+  expect(body.user).toMatchObject({ id, email, role: 'client', adminLevel: null, language: 'en' });
   const claims = await app.get(AccessTokenService).verify(body.accessToken);
-  expect(claims).toEqual({ userId: id, role: 'client', language: 'en' });
+  expect(claims).toEqual({ userId: id, role: 'client', adminLevel: null, language: 'en' });
 });
 
 test('wrong password and unknown email give the same problem', async () => {
@@ -114,4 +115,18 @@ test('repeated failures on one email are limited whatever the IP', async () => {
   expect(codes).toContain('common.too_many_requests');
   // Even the right password is refused while the window is full.
   expect((await call('login', { email, password })).statusCode).toBe(429);
+});
+
+test('a password imported as bcrypt works and is stored again as argon2', async () => {
+  const { email, id } = await newClient();
+  const old = await bcrypt.hash(password, 4);
+  await sql`UPDATE users SET password_hash = ${old} WHERE id = ${id}`;
+  const stored = async () =>
+    (await sql`SELECT password_hash FROM users WHERE id = ${id}`)[0]?.password_hash as string;
+
+  expect((await call('login', { email, password: 'wrong password' })).statusCode).toBe(401);
+  expect(await stored()).toBe(old);
+  expect((await call('login', { email, password })).statusCode).toBe(200);
+  expect(await stored()).toMatch(/^\$argon2id\$/);
+  expect((await call('login', { email, password })).statusCode).toBe(200);
 });

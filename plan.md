@@ -342,8 +342,8 @@ for clients only. Schema: `hairdresser_favorites` (new, migration `0005`, decide
 - A hairdresser who is blocked is left out of the list and comes back when unblocked. Deleting an account
   removes its favourites on both sides (A9).
 - Only hairdressers can be saved, not salons, as before.
-- **For the import (parked):** old favourites are in `Client.fav_list`, a comma-separated list of ids. The
-  import does not read it yet, so clients would lose their saved hairdressers.
+- **For the import:** old favourites are in `Client.fav_list`, a comma-separated list of user ids. The import
+  reads them; those of people who are not imported hairdressers are left out.
 
 **B8. Announcements** (built): `GET /api/v2/announcements` (was `/annonces/all`), public. Still a bare array:
 the active announcements, newest first, at most 50.
@@ -914,7 +914,16 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
   minutes. Their bookings are not cancelled: the detail counts the upcoming ones.
 - `GET /admin/salons`, `PUT /admin/salons/{id}/status`; `GET /admin/products`, `PUT /admin/products/{id}/status`
   (`active` or `blocked`; `removed` is gone). `GET /admin/audit` lists who did what.
-- Creating an administrator is not built: the first one is entered in the database.
+- Administrators (built 2026-12-22, table `administrators`, migration `0012`): being one is a grant on an account, on
+  top of its app role. `admin` and `super_admin` are no longer roles. **Changes for the app:** `user.role` is `null` for a
+  staff account (one that only administers), and users carry `adminLevel` (`admin`, `super_admin` or `null`).
+- For `super_admin` only: `GET /admin/administrators`; `POST` `{ email, firstName, lastName, countryCode, language?,
+  level }` creates a staff account, whose owner sets the password from the reset mail; `PUT /{userId}` `{ level }` gives
+  an existing account access or changes it; `DELETE /{userId}` takes it away. Nobody changes their own access. A token
+  already given keeps the access for up to 15 minutes. All of it is in the audit log (`admin.*`).
+- The first one, without an import: `pnpm admin:create <email> <first name> <last name> [country] [language]` on the
+  server (in a built image: `node dist/cli/create-super-admin.js`).
+- A staff account's email cannot register in the app; grant access to an app account instead.
 - `/admin/announcements` (list, read, create, change, delete) with up to 10 pictures sent through `/files/uploads`, which
   administrators may now use. The old link, button text, promo code and push to an audience are gone: no columns for them.
 - `GET /admin/settings` lists every setting with its value; only a `super_admin` changes one (`PUT /admin/settings/{key}`
@@ -1006,7 +1015,9 @@ until you decide (schema changes need your yes).
    proposals have their table (F4b).
 4. **Salon service catalog approval flow** (hairdressers proposing services to the salon): same as 3.
 5. **What `salon_created` hairdressers mean in the app** (still open).
-6. **Country list:** the schema seeds CM, CA and FR. Is the US a launch country?
+6. ~~Country list~~: the United States was added 2026-12-22 (migration `0011`), with CM, CA and FR.
+   Changes for the app: `currency` can be `USD`; `+1` is shared by Canada and the United States, so the country
+   cannot be read from the dial code.
 
 ### Decisions on what the old backend still has (2026-12-22)
 
@@ -1041,6 +1052,11 @@ Tick when merged and handed over. Phase 0 first.
 
 ## 9. Cutover
 
+Imported passwords are bcrypt hashes. The API accepts them and stores an argon2 hash at the next sign-in
+(`bcryptjs`, decided 2026-12-22), so nobody has to reset a password.
+
 Not decided. The old backend keeps serving the old app until the app's owner switches a contract (or
-the whole app) to `/api/v2`. The one-time data import (`import/`, parked) runs once, at the end, on a
-fresh database, after a final dry run on the real production data.
+the whole app) to `/api/v2`. The one-time data import (`import/`) runs once, at the end, on a
+fresh database, after a final dry run on the real production data. It empties the target database first, and
+ends with a report of every old table: what was kept, what was left behind and why. Subscriptions are not
+imported until Stripe is validated.

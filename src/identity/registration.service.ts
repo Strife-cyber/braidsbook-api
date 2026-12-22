@@ -162,6 +162,7 @@ export class RegistrationService {
     const session = await this.sessions.start({
       userId,
       role: role satisfies RoleName,
+      adminLevel: null,
       language: input.language,
     });
     return {
@@ -174,6 +175,7 @@ export class RegistrationService {
         countryCode: input.countryCode,
         language: input.language,
         role,
+        adminLevel: null,
         emailVerified: social !== undefined,
       },
       ...session,

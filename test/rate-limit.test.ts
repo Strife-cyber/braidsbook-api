@@ -109,7 +109,7 @@ test('the window resets with time', async () => {
 test('a signed-in user is counted on their own, apart from the policy of other routes', async () => {
   const token = await app
     .get(AccessTokenService)
-    .sign({ userId: uuidv7(), role: 'client', language: 'fr' });
+    .sign({ userId: uuidv7(), role: 'client', adminLevel: null, language: 'fr' });
   const get = () =>
     app.inject({ method: 'GET', url: '/t/me', headers: { authorization: `Bearer ${token}` } });
   expect((await get()).statusCode).toBe(200);

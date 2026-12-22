@@ -33,6 +33,7 @@ test('people read their profile and change only what they send', async () => {
   const as = await client();
   expect((await read(as)).json()).toEqual({
     id: as.userId,
+    adminLevel: null,
     email: `${as.userId}@example.com`,
     firstName: 'Awa',
     lastName: 'Ndiaye',
@@ -117,5 +118,9 @@ test('wrong values and wrong roles are refused', async () => {
   }
   expect((await change(as, { hairdresser: { bio: 'Hi' } })).statusCode).toBe(403);
   const admin: As = { userId: await t.fixtures.user('admin'), role: 'admin' };
-  expect((await read(admin)).json()).toMatchObject({ role: 'admin', hairdresser: null });
+  expect((await read(admin)).json()).toMatchObject({
+    role: null,
+    adminLevel: 'admin',
+    hairdresser: null,
+  });
 });

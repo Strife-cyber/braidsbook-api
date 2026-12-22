@@ -11,6 +11,8 @@ export const verificationPurpose = pgEnum('verification_purpose', [
   'password_reset',
 ]);
 
+export const adminLevel = pgEnum('admin_level', ['admin', 'super_admin']);
+
 // 03-professionals
 export const memberStatus = pgEnum('member_status', ['pending', 'active', 'suspended']);
 export const salonStatus = pgEnum('salon_status', ['active', 'suspended', 'closed']);
