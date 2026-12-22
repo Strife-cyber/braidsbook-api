@@ -1,4 +1,5 @@
 import type { Language } from '../common/i18n/language.js';
+import { type ModerationNotice, moderationNoticeText } from './moderation-notice-text.js';
 import type { Text } from './notification-text.js';
 import { type OrderNotice, orderNoticeText } from './order-notice-text.js';
 import { type SalonNotice, salonNoticeText } from './salon-notice-text.js';
@@ -11,6 +12,7 @@ export type Notice =
   | { kind: 'welcome'; role: 'client' | 'hairdresser' | 'salon_owner' }
   | { kind: 'account_suspended'; days: number }
   | { kind: 'account_reactivated' }
+  | ModerationNotice
   | OrderNotice
   | SalonNotice
   | ServiceNotice
@@ -95,6 +97,16 @@ export function noticeText(notice: Notice, language: Language): Text {
     case 'time_off_approved':
     case 'time_off_rejected':
       return timeOffNoticeText(notice, language);
+    case 'moderation_account_suspended':
+    case 'moderation_account_blocked':
+    case 'moderation_account_restored':
+    case 'moderation_account_over':
+    case 'moderation_salon_suspended':
+    case 'moderation_salon_closed':
+    case 'moderation_salon_restored':
+    case 'moderation_product_blocked':
+    case 'moderation_product_restored':
+      return moderationNoticeText(notice, language);
     case 'order_placed':
     case 'order_confirmed':
     case 'order_ready':

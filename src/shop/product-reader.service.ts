@@ -74,6 +74,15 @@ export class ProductReader {
     return this.page(where, ORDERS[query.sort], query);
   }
 
+  // For administrators.
+  all(query: ListMyProductsDto & { search?: string | undefined }): Promise<ProductPageDto> {
+    const where = and(
+      query.search ? contains(products.name, query.search) : undefined,
+      query.status ? eq(products.status, query.status) : undefined,
+    );
+    return this.page(where, NEWEST, query);
+  }
+
   ofSeller(sellerId: string, query: ListMyProductsDto): Promise<ProductPageDto> {
     const where = and(
       eq(products.sellerId, sellerId),

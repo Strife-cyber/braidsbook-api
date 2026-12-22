@@ -860,8 +860,19 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 
 ### Wave I. Later
 
-**I1. Calls (LiveKit)**, **I2. Admin panel API** (users, salons, products, announcements, settings,
-audit), **I3. Compliance and data erasure** (needs its own schema design first).
+**I1. Calls (LiveKit)**
+
+**I2. Admin panel API** (users, salons, products, announcements, settings, audit)
+- Built 2026-12-22 under `/admin`, for `admin` and `super_admin`. They sign in like everyone, with `/auth/login`.
+- `GET /admin/users` (`search`, `role`, `status`), `/admin/users/{id}`; `POST .../suspend` `{ days?, reason? }`, `/block`
+  `{ reason? }` and `/reactivate`. Only a `super_admin` moderates an `admin`; nobody moderates a `super_admin` or themselves.
+  The person is signed out and told by push and mail, with the reason. An access token already given works for up to 15
+  minutes. Their bookings are not cancelled: the detail counts the upcoming ones.
+- `GET /admin/salons`, `PUT /admin/salons/{id}/status`; `GET /admin/products`, `PUT /admin/products/{id}/status`
+  (`active` or `blocked`; `removed` is gone). `GET /admin/audit` lists who did what.
+- Creating an administrator is not built: the first one is entered in the database.
+
+**I3. Compliance and data erasure** (needs its own schema design first).
 
 ## 6. Things in the app that have no new contract
 
