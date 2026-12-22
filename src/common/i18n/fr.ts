@@ -166,6 +166,11 @@ export const fr = {
   'problem.promo_code.exists.detail': 'Un autre code promo porte déjà ce code.',
   'problem.promo_code.in_use.title': 'Suppression impossible',
   'problem.promo_code.in_use.detail': 'Des réservations ont utilisé ce code. Désactivez-le plutôt.',
+  'problem.hairstyle.exists.title': 'Coiffure déjà présente',
+  'problem.hairstyle.exists.detail': 'Le catalogue a déjà une coiffure de ce nom.',
+  'problem.hairstyle.in_use.title': 'Suppression impossible',
+  'problem.hairstyle.in_use.detail':
+    'Des professionnels proposent cette coiffure, ou elle a été réservée.',
   'problem.plan.exists.title': 'Offre déjà présente',
   'problem.plan.exists.detail': 'Une autre offre a déjà ce code ou ce prix Stripe.',
   'problem.plan.in_use.title': 'Suppression impossible',

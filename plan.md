@@ -924,7 +924,15 @@ outside the App Store, and one-time payers, who need a Stripe subscription befor
 - `/admin/plans`: `{ code, price, limits, stripePriceId, active }`, with `subscribers`; only a `super_admin` changes them. The plan with
   the code `free` is the one of everyone without a subscription: enter it first, its limits count at once.
 - For these three, a change (`PUT`) sends the whole object.
-- Not built from the old panel: hairstyle catalogue, reservation and revenue statistics (next); cities, identity documents.
+- `/admin/hairstyles` (was `default-hairstyle` and `custom-hairstyle`): every hairstyle, with `official`, `type` and `search`, who made
+  it, how many `services` offer it and how many `reservations` it had. Only official ones are created, changed or deleted
+  (`{ name, description, type, imageFileIds }`, the whole list of pictures); one in use cannot be deleted, a name exists once.
+- `GET /admin/reservations` (filters `status`, `from`, `to`, `hairdresserId`, `clientId`, `salonId`) and `/{id}`, in the shape of C4.
+  Read only: forcing a status by hand is gone, it skipped every rule and told nobody.
+- `GET /admin/stats?from&to&groupBy=day|month|year`: bookings by status, how many took place, revenue per period, top ten
+  hairdressers and hairstyles. Revenue is a list with one amount per currency (before, euros, dollars and francs were added up).
+- Not built from the old panel: the bulk price recalculation and the repair of final amounts (they fixed old data); cities;
+  identity documents.
 
 **I3. Compliance and data erasure** (needs its own schema design first).
 
@@ -956,8 +964,8 @@ until you decide (schema changes need your yes).
 
 Compared with `staging` (7ff82b5, 2026-12-16), which contains all of `production`.
 
-- **Built:** the salon's client list (F9); in the admin panel, promo codes, loyalty rewards, plans and limits.
-- **To build:** in the admin panel, the hairstyle catalogue, reservations and statistics (I2).
+- **Built:** the salon's client list (F9); in the admin panel (I2), promo codes, loyalty rewards, plans and limits, the
+  hairstyle catalogue, reservations and statistics.
 - **To plan:** the website will use this API: articles and comments, city pages, contact form, browser push, booking
   without an account.
 - **After Stripe:** the platform commission (10 % on the free plan, and promo code discounts paid back to the
@@ -981,7 +989,7 @@ Tick when merged and handed over. Phase 0 first.
 | F | F1 to F9 | F1 to F9 built (wave F done) |
 | G | G-1 to G-4 | G-1 and G-4 built; G-2 and G-3 wait for Stripe |
 | H | H1 to H3 | H1 to H3 built (wave H done) |
-| I | I1 to I3 | [ ] |
+| I | I1 to I3 | I1 and I2 built; I3 needs its design first |
 
 ## 9. Cutover
 
