@@ -703,6 +703,23 @@ client is choosing, the first to commit wins and the other gets a clear error co
 
 **F5. Salon hours, time off, availability** (`/opening-hours`, `/schedule`, `/time-off`, approve/reject):
 `calendar_*`, `time_off`.
+- Hours built 2026-12-22. A salon, and everyone in its team, has the same calendar as in D2 and the same calls: `GET`,
+  `PUT .../weekly`, `PUT` and `DELETE .../days-off/{date}` and `.../special-hours/{date}`, each answering the whole.
+
+| Old | New |
+|---|---|
+| `GET`, `PUT /salons/{id}/opening-hours`, `/opening-hours/overrides[/{id}]` | `/salons/{id}/opening-hours/...`: the team reads, the owner changes |
+| `GET`, `PUT /salons/{id}/hairdressers/{id}/schedule` (weeks, months, days) | `.../schedule/...`: the owner, for active members. The member reads it there or uses `/me/availability` |
+| `POST /salons/{id}/schedules/bulk` | one `PUT` for each hairdresser |
+| `GET /salons/{id}/roster?date`, `/roster/week?start_date`, `/schedules` | `GET /salons/{id}/roster?from&to` (31 days at most) |
+
+- A roster day has, for every active member, `shifts` (real working hours: own hours while the salon is open),
+  `isAway` (approved time off), `bookings`, `bookedMinutes` and `workingMinutes`; the app computes the rates.
+- The member is told by push and mail that the owner changed their hours, once for changes within 15 minutes
+  (replaces `notify_hairdresser`). `/schedules/validate` is gone: hours outside those of the salon simply do not count.
+  `/shift-templates` never existed on the server.
+- Still to do: time off.
+
 **F6. Salon reservations and dashboard** (`/salons/{id}/reservations`, `/dashboard/summary`,
 `/analytics/revenue`, `/analytics/hairdressers/performance`): computed on read; no commission.
 **F7. Reviews management** (`/reviews/manage`, `/reviews/{id}/reply`): `review_replies`.
@@ -772,7 +789,7 @@ Tick when merged and handed over. Phase 0 first.
 | C | C1 to C8 | C1 to C8 built (wave C done) |
 | D | D1 to D5 | [x] |
 | E | E1 to E3 | [x] |
-| F | F1 to F8 | F1 to F4 built |
+| F | F1 to F8 | F1 to F5 (without time off) built |
 | G | G-1 to G-4 | [ ] |
 | H | H1 to H3 | [ ] |
 | I | I1 to I3 | [ ] |

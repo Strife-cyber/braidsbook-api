@@ -52,6 +52,16 @@ export class AccountNotices implements OnModuleInit {
     }
   }
 
+  // For something that often happens several times in a row. The wait is as long as the stretch in
+  // which repeats are dropped, so the message always comes after the last of them.
+  async planGrouped(tx: Tx, userId: string, content: Notice, minutes: number): Promise<void> {
+    const at = new Date(this.clock.now().getTime() + minutes * 60_000);
+    for (const channel of ['push', 'email'] as const) {
+      const once = { key: `${userId}:${channel}:${content.kind}`, seconds: minutes * 60 };
+      await this.jobs.schedule(tx, sendNotice, { userId, channel, notice: content }, at, once);
+    }
+  }
+
   private async send(userId: string, channel: 'push' | 'email', content: Notice): Promise<void> {
     const [user] = await this.db
       .select({

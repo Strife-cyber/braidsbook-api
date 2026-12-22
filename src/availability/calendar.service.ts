@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gte } from 'drizzle-orm';
+import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
   calendarDaysOff,
@@ -9,6 +10,7 @@ import {
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { WeeklyHoursService } from '../professionals/weekly-hours.service.js';
+import { dateIn } from './free-times.js';
 import type { DayHours, WeeklyHours } from './hours.contracts.js';
 import type { MyAvailability } from './my-availability.contracts.js';
 
@@ -18,9 +20,16 @@ export class CalendarService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly weekly: WeeklyHoursService,
+    private readonly clock: Clock,
   ) {}
 
-  async read(calendarId: string, from: string): Promise<Omit<MyAvailability, 'timezone'>> {
+  // From today on, where the calendar is used.
+  async present(calendarId: string, timezone: string): Promise<MyAvailability> {
+    const today = dateIn(timezone, this.clock.now().getTime());
+    return { timezone, ...(await this.read(calendarId, today)) };
+  }
+
+  private async read(calendarId: string, from: string): Promise<Omit<MyAvailability, 'timezone'>> {
     const [weeklyHours, daysOff, special] = await Promise.all([
       this.weekly.of(calendarId),
       this.db
