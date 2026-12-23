@@ -77,7 +77,9 @@ Fix a bad name here, never in the apps. `test/openapi.test.ts` checks the rules 
 - **Put `.meta` last**, on the object and not on its last field. `.extend()`, `.pick()` and `.omit()` drop the
   name, so the result needs its own.
 - **Stricter input, same type**: add the check with `.superRefine()` on the shared schema, which keeps its
-  name (see `moneyFrom`). Responses are validated too: never tighten a schema that is also returned.
+  name. Pass `when: () => true` so it also runs when another field is wrong (see `moneyFrom`). Several checks
+  go in one `.check()` call (see `hoursChecks`): chained, the docs repeat the whole object. Responses are
+  validated too: never tighten a schema that is also returned.
 - **Method names** are unique within their tag (tested) and say what they do: `list`, `getById`,
   `registerClient`, never `one`. No Dart keyword (`hide`, `new`, `default`). One `@ApiTags` per controller; the tag is
   the client's name in the app (`my salon` is `api.mySalon`), and admin tags start with `admin`.

@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { moneyFrom, moneySchema } from '../common/money/money.js';
+import { moneySchema } from '../common/money/money.js';
 import { serviceModeSchema } from '../common/shared.contracts.js';
 import { placeInputSchema, placeSchema } from '../geography/place.contracts.js';
 import { personFields, userSummary } from './registration.contracts.js';
@@ -32,7 +32,7 @@ export const updateProfileSchema = z
     hairdresser: z
       .object({
         serviceMode: serviceModeSchema,
-        travelFee: moneyFrom(0),
+        travelFee: moneySchema.refine(({ amount }) => amount >= 0, { message: 'not below zero' }),
         bio: z.string().trim().max(2000),
         place: placeInputSchema,
       })

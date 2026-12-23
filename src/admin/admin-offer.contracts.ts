@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { moneyFrom, moneySchema } from '../common/money/money.js';
+import { moneySchema } from '../common/money/money.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
 import { namedRefSchema, personNameSchema } from '../common/shared.contracts.js';
 import { checkDiscount, discountInputFields, discountSchema } from '../marketing/discount-terms.js';
@@ -70,7 +70,7 @@ export const adminRewardSchema = discountSchema
 
 const max = z.number().int().min(0).max(1_000_000).nullable().default(null);
 const planFields = z.object({
-  price: moneyFrom(0),
+  price: moneySchema.refine(({ amount }) => amount >= 0, { message: 'not below zero' }),
   // Null: no limit.
   limits: z
     .object({ monthlyReservations: max, services: max, photos: max, teamMembers: max })

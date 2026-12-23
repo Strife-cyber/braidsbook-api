@@ -18,9 +18,8 @@ export const DELETION_REASONS = [
 export const deleteAccountSchema = z.object({
   // Social accounts have no password; they are asked to confirm with the flag only.
   password: z.string().min(1).max(256).optional(),
-  confirmDeletion: z.boolean().superRefine((confirmed, ctx) => {
-    if (!confirmed) ctx.addIssue({ code: 'invalid_value', values: [true] });
-  }),
+  // A plain boolean in the docs: generators turn a constant into an enum.
+  confirmDeletion: z.literal(true).meta({ const: undefined }),
   reason: z.enum(DELETION_REASONS).meta({ id: 'DeletionReason' }).optional(),
   details: z.string().trim().max(1000).optional(),
 });
