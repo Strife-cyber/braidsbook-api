@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { writeFileSync } from 'node:fs';
-import { buildOpenApi, createApp } from '../app.js';
+import { createApp } from '../app.js';
+import { buildOpenApi } from './document.js';
 
 // Writes openapi.json, the input of the generated Dart client. Needs no database connection.
 process.env.DATABASE_URL ??= 'postgres://unused:unused@localhost:5432/unused';

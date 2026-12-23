@@ -31,7 +31,10 @@ export class GalleryController {
   @Post('me/gallery')
   @ZodSerializerDto(GalleryItemDto)
   @ApiCreatedResponse({ type: GalleryItemDto })
-  add(@CurrentUser() user: CurrentUserData, @Body() input: FileIdDto): Promise<GalleryItemDto> {
+  addToMine(
+    @CurrentUser() user: CurrentUserData,
+    @Body() input: FileIdDto,
+  ): Promise<GalleryItemDto> {
     return this.gallery.add(user.userId, input.fileId);
   }
 

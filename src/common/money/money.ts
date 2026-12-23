@@ -5,10 +5,29 @@ import type { Language } from '../i18n/language.js';
 export type Currency = 'XAF' | 'CAD' | 'EUR' | 'USD';
 export type Money = { amount: number; currency: Currency };
 
-export const moneySchema = z.object({
-  amount: z.number().int(),
-  currency: z.enum(['XAF', 'CAD', 'EUR', 'USD']),
-});
+export const moneySchema = z
+  .object({
+    amount: z.number().int(),
+    currency: z.enum(['XAF', 'CAD', 'EUR', 'USD']).meta({ id: 'Currency' }),
+  })
+  .meta({ id: 'MoneyDto' });
+
+// A check, not another shape: the app has one money type for what it reads and what it sends.
+export const moneyFrom = (minimum: number) =>
+  moneySchema.superRefine(
+    (money, ctx) => {
+      if (typeof money?.amount !== 'number' || money.amount >= minimum) return;
+      ctx.addIssue({
+        code: 'too_small',
+        origin: 'number',
+        minimum,
+        inclusive: true,
+        path: ['amount'],
+      });
+    },
+    // Also when the currency is wrong, so every wrong field is reported at once.
+    { when: () => true },
+  );
 
 const MINOR_UNIT_DIGITS = { XAF: 0, CAD: 2, EUR: 2, USD: 2 } as const;
 const LOCALES: Record<Language, string> = { fr: 'fr-FR', en: 'en-CA' };

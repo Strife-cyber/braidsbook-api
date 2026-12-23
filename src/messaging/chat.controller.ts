@@ -30,35 +30,35 @@ export class ChatController {
   @Get('conversations')
   @ZodSerializerDto(ConversationPageDto)
   @ApiOkResponse({ type: ConversationPageDto })
-  list(@CurrentUser() user: CurrentUserData, @Query() query: ConversationQueryDto) {
+  listConversations(@CurrentUser() user: CurrentUserData, @Query() query: ConversationQueryDto) {
     return this.conversations.list(user.userId, query);
   }
 
   @Get('unread')
   @ZodSerializerDto(UnreadDto)
   @ApiOkResponse({ type: UnreadDto })
-  async unread(@CurrentUser() user: CurrentUserData): Promise<UnreadDto> {
+  async unreadCount(@CurrentUser() user: CurrentUserData): Promise<UnreadDto> {
     return { unreadCount: await this.conversations.unread(user.userId) };
   }
 
   @Get('conversations/:conversationId')
   @ZodSerializerDto(ConversationDto)
   @ApiOkResponse({ type: ConversationDto })
-  one(@CurrentUser() user: CurrentUserData, @Param() params: ConversationParamsDto) {
+  getConversation(@CurrentUser() user: CurrentUserData, @Param() params: ConversationParamsDto) {
     return this.conversations.one(user.userId, params.conversationId);
   }
 
   @Delete('conversations/:conversationId')
   @HttpCode(204)
   @ApiNoContentResponse()
-  hide(@CurrentUser() user: CurrentUserData, @Param() params: ConversationParamsDto) {
+  hideConversation(@CurrentUser() user: CurrentUserData, @Param() params: ConversationParamsDto) {
     return this.messages.hide(user.userId, params.conversationId);
   }
 
   @Get('conversations/:conversationId/messages')
   @ZodSerializerDto(MessagePageDto)
   @ApiOkResponse({ type: MessagePageDto })
-  read(
+  listMessages(
     @CurrentUser() user: CurrentUserData,
     @Param() params: ConversationParamsDto,
     @Query() query: MessageQueryDto,
@@ -69,7 +69,7 @@ export class ChatController {
   @Post('conversations/:conversationId/messages')
   @ZodSerializerDto(MessageDto)
   @ApiCreatedResponse({ type: MessageDto })
-  send(
+  sendMessage(
     @CurrentUser() user: CurrentUserData,
     @Param() params: ConversationParamsDto,
     @Body() input: SendMessageDto,
@@ -91,7 +91,10 @@ export class ChatController {
   @Delete('messages/:messageId')
   @HttpCode(204)
   @ApiNoContentResponse()
-  remove(@CurrentUser() user: CurrentUserData, @Param() params: MessageParamsDto): Promise<void> {
+  removeMessage(
+    @CurrentUser() user: CurrentUserData,
+    @Param() params: MessageParamsDto,
+  ): Promise<void> {
     return this.messages.remove(user.userId, params.messageId);
   }
 }

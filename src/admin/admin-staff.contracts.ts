@@ -1,23 +1,25 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ADMIN_LEVELS, APP_ROLES } from '../auth/roles.js';
+import { adminLevelSchema, appRoleSchema } from '../auth/roles.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
-import { language } from '../db/schema/index.js';
+import { languageSchema } from '../common/shared.contracts.js';
 
-const level = z.enum(ADMIN_LEVELS);
+const level = adminLevelSchema;
 const name = z.string().trim().min(1).max(100);
 
-export const administratorSchema = z.object({
-  // The user id.
-  id: z.uuid(),
-  email: z.string(),
-  firstName: z.string(),
-  lastName: z.string(),
-  // What they are in the app. Null for a staff account.
-  role: z.enum(APP_ROLES).nullable(),
-  level,
-  grantedAt: z.iso.datetime(),
-});
+export const administratorSchema = z
+  .object({
+    // The user id.
+    id: z.uuid(),
+    email: z.string(),
+    firstName: z.string(),
+    lastName: z.string(),
+    // What they are in the app. Null for a staff account.
+    role: appRoleSchema.nullable(),
+    level,
+    grantedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'AdministratorDto' });
 export type Administrator = z.infer<typeof administratorSchema>;
 
 export class AdministratorDto extends createZodDto(administratorSchema) {}
@@ -33,7 +35,7 @@ export class CreateStaffDto extends createZodDto(
       .string()
       .length(2)
       .transform((value) => value.toUpperCase()),
-    language: z.enum(language.enumValues).default('fr'),
+    language: languageSchema.default('fr'),
     level,
   }),
 ) {}

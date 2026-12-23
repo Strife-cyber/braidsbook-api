@@ -15,7 +15,7 @@ export class MySalonController {
   @Get('me/salon')
   @ZodSerializerDto(MySalonDto)
   @ApiOkResponse({ type: MySalonDto })
-  mine(@CurrentUser() user: CurrentUserData): Promise<MySalonDto> {
+  read(@CurrentUser() user: CurrentUserData): Promise<MySalonDto> {
     return this.salons.mine(user.userId);
   }
 

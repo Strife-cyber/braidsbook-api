@@ -25,7 +25,7 @@ export class ProductFeedbackController {
   @Get('me/favorites')
   @ZodSerializerDto(ProductPageDto)
   @ApiOkResponse({ type: ProductPageDto })
-  saved(
+  listFavorites(
     @CurrentUser() user: CurrentUserData,
     @Query() query: ShopPageQueryDto,
   ): Promise<ProductPageDto> {
@@ -35,7 +35,7 @@ export class ProductFeedbackController {
   @Put(':productId/favorite')
   @HttpCode(204)
   @ApiNoContentResponse()
-  save(
+  addFavorite(
     @CurrentUser() user: CurrentUserData,
     @Param() { productId }: ProductParamsDto,
   ): Promise<void> {
@@ -45,7 +45,7 @@ export class ProductFeedbackController {
   @Delete(':productId/favorite')
   @HttpCode(204)
   @ApiNoContentResponse()
-  forget(
+  removeFavorite(
     @CurrentUser() user: CurrentUserData,
     @Param() { productId }: ProductParamsDto,
   ): Promise<void> {
@@ -56,7 +56,7 @@ export class ProductFeedbackController {
   @Get(':productId/reviews')
   @ZodSerializerDto(ProductReviewPageDto)
   @ApiOkResponse({ type: ProductReviewPageDto })
-  list(
+  listReviews(
     @Param() { productId }: ProductParamsDto,
     @Query() query: ShopPageQueryDto,
   ): Promise<ProductReviewPageDto> {
@@ -66,7 +66,7 @@ export class ProductFeedbackController {
   @Get(':productId/reviews/me')
   @ZodSerializerDto(ProductReviewDto)
   @ApiOkResponse({ type: ProductReviewDto })
-  mine(
+  myReview(
     @CurrentUser() user: CurrentUserData,
     @Param() { productId }: ProductParamsDto,
   ): Promise<ProductReviewDto> {
@@ -76,7 +76,7 @@ export class ProductFeedbackController {
   @Put(':productId/reviews/me')
   @ZodSerializerDto(ProductReviewDto)
   @ApiOkResponse({ type: ProductReviewDto })
-  write(
+  writeReview(
     @CurrentUser() user: CurrentUserData,
     @Param() { productId }: ProductParamsDto,
     @Body() body: WriteProductReviewDto,
@@ -87,7 +87,7 @@ export class ProductFeedbackController {
   @Delete(':productId/reviews/me')
   @HttpCode(204)
   @ApiNoContentResponse()
-  remove(
+  removeReview(
     @CurrentUser() user: CurrentUserData,
     @Param() { productId }: ProductParamsDto,
   ): Promise<void> {

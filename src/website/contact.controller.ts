@@ -15,7 +15,7 @@ export class ContactController {
   @Post()
   @HttpCode(204)
   @ApiNoContentResponse()
-  send(@Body() body: ContactDto): Promise<void> {
+  sendContactMessage(@Body() body: ContactDto): Promise<void> {
     return this.contact.receive(body);
   }
 }

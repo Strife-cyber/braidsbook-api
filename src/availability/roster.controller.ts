@@ -15,7 +15,7 @@ export class RosterController {
   @Get()
   @ZodSerializerDto(RosterDto)
   @ApiOkResponse({ type: RosterDto })
-  read(
+  readRoster(
     @CurrentUser() user: CurrentUserData,
     @Param() { salonId }: SalonHoursParamsDto,
     @Query() query: RosterQueryDto,

@@ -1,7 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
-import { language } from '../db/schema/index.js';
+import { languageSchema } from '../common/shared.contracts.js';
 import { articleSummarySchema } from '../website/article.contracts.js';
 import { citySchema } from '../website/city.contracts.js';
 import { slugSchema } from '../website/slug.js';
@@ -22,7 +22,7 @@ const cityFields = z
     longitude: z.number().min(-180).max(180),
     radiusKm: z.number().int().min(1).max(200),
     imageFileId: z.uuid().nullable().default(null),
-    intros: z.object({ fr: introSchema, en: introSchema }),
+    intros: z.object({ fr: introSchema, en: introSchema }).meta({ id: 'CityIntrosInputDto' }),
     published: z.boolean().default(false),
   })
   // Its own text is what makes a page different from the one of the next city.
@@ -31,16 +31,20 @@ const cityFields = z
     message: 'both texts are needed to publish',
   });
 
-export const adminCitySchema = citySchema.extend({
-  id: z.uuid(),
-  imageFileId: z.uuid().nullable(),
-  intros: z.object({ fr: z.string().nullable(), en: z.string().nullable() }),
-  published: z.boolean(),
-});
+export const adminCitySchema = citySchema
+  .extend({
+    id: z.uuid(),
+    imageFileId: z.uuid().nullable(),
+    intros: z
+      .object({ fr: z.string().nullable(), en: z.string().nullable() })
+      .meta({ id: 'AdminCityIntrosDto' }),
+    published: z.boolean(),
+  })
+  .meta({ id: 'AdminCityDto' });
 
 const articleFields = z.object({
   slug: slugSchema,
-  language: z.enum(language.enumValues),
+  language: languageSchema,
   title: z.string().trim().min(1).max(200),
   summary: z.string().trim().min(1).max(500),
   body: z.string().trim().min(1).max(100_000),
@@ -48,12 +52,14 @@ const articleFields = z.object({
   published: z.boolean().default(false),
 });
 
-export const adminArticleSchema = articleSummarySchema.extend({
-  id: z.uuid(),
-  coverFileId: z.uuid().nullable(),
-  // Null: a draft.
-  publishedAt: z.iso.datetime().nullable(),
-});
+export const adminArticleSchema = articleSummarySchema
+  .extend({
+    id: z.uuid(),
+    coverFileId: z.uuid().nullable(),
+    // Null: a draft.
+    publishedAt: z.iso.datetime().nullable(),
+  })
+  .meta({ id: 'AdminArticleSummaryDto' });
 
 export class SaveCityDto extends createZodDto(cityFields) {}
 export class CityParamsDto extends createZodDto(z.object({ cityId: z.uuid() })) {}
@@ -63,7 +69,7 @@ export class AdminCityListDto extends createZodDto(z.array(adminCitySchema)) {}
 export class ListAdminArticlesDto extends createZodDto(
   paginationQuerySchema.extend({
     search: z.string().trim().min(1).max(100).optional(),
-    language: z.enum(language.enumValues).optional(),
+    language: languageSchema.optional(),
     published: z.stringbool().optional(),
   }),
 ) {}

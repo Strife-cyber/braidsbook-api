@@ -26,7 +26,7 @@ import { AdminPromoCodeService } from './admin-promo-code.service.js';
 import { AdminRewardService } from './admin-reward.service.js';
 
 @Roles('admin', 'super_admin')
-@ApiTags('admin')
+@ApiTags('admin offers')
 @Controller('admin')
 export class AdminOfferController {
   constructor(
@@ -45,14 +45,14 @@ export class AdminOfferController {
   @Get('promo-codes/:promoCodeId')
   @ZodSerializerDto(AdminPromoCodeDto)
   @ApiOkResponse({ type: AdminPromoCodeDto })
-  promoCode(@Param() { promoCodeId }: PromoCodeParamsDto): Promise<AdminPromoCodeDto> {
+  getPromoCode(@Param() { promoCodeId }: PromoCodeParamsDto): Promise<AdminPromoCodeDto> {
     return this.promoCodes.one(promoCodeId);
   }
 
   @Get('promo-codes/:promoCodeId/uses')
   @ZodSerializerDto(PromoCodeUsePageDto)
   @ApiOkResponse({ type: PromoCodeUsePageDto })
-  promoCodeUses(
+  listPromoCodeUses(
     @Param() { promoCodeId }: PromoCodeParamsDto,
     @Query() query: PromoCodeUseQueryDto,
   ): Promise<PromoCodeUsePageDto> {

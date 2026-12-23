@@ -6,7 +6,7 @@ import { CountryListDto } from './country.contracts.js';
 import { CountryService } from './country.service.js';
 
 @Public()
-@ApiTags('geography')
+@ApiTags('countries')
 @Controller('countries')
 export class CountryController {
   constructor(private readonly countries: CountryService) {}

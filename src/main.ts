@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { SwaggerModule } from '@nestjs/swagger';
-import { buildOpenApi, createApp } from './app.js';
+import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
+import { buildOpenApi } from './openapi/document.js';
 
 const env = loadEnv();
 const app = await createApp();

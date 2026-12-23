@@ -2,7 +2,14 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { moneySchema } from '../common/money/money.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
-import { bookingMode, reservationStatus } from '../db/schema/index.js';
+import {
+  bookingModeSchema,
+  contactPersonSchema,
+  hairstyleSummarySchema,
+  namedRefSchema,
+  reservationStatusSchema,
+  sortOrderSchema,
+} from '../common/shared.contracts.js';
 import { placeSchema } from '../geography/place.contracts.js';
 
 const codeSchema = z.string().trim().min(1).max(50);
@@ -15,7 +22,7 @@ export const createReservationSchema = z
     salonId: z.uuid().optional(),
     startsAt: z.iso.datetime({ offset: true }),
     // A home visit goes to the client's saved home (`/me/home`).
-    mode: z.enum(bookingMode.enumValues),
+    mode: bookingModeSchema,
     couponCode: codeSchema.optional(),
     promoCode: codeSchema.optional(),
   })
@@ -28,41 +35,39 @@ export const createReservationSchema = z
     message: 'a coupon and a promo code cannot be combined',
   });
 
-const personSchema = z.object({
-  id: z.uuid(),
-  firstName: z.string(),
-  lastName: z.string(),
-  avatarUrl: z.string().nullable(),
-  phone: z.string().nullable(),
-});
-
-export const reservationSchema = z.object({
-  id: z.uuid(),
-  status: z.enum(reservationStatus.enumValues),
-  startsAt: z.iso.datetime(),
-  durationMinutes: z.number().int(),
-  mode: z.enum(bookingMode.enumValues),
-  place: placeSchema,
-  hairstyle: z.object({ id: z.uuid(), name: z.string(), images: z.array(z.string()) }),
-  price: moneySchema,
-  travelFee: moneySchema,
-  discount: moneySchema,
-  total: moneySchema,
-  client: personSchema,
-  hairdresser: personSchema,
-  salon: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-  conversationId: z.uuid().nullable(),
-  proposal: z.object({ startsAt: z.iso.datetime(), reason: z.string() }).nullable(),
-  cancellation: z
-    .object({
-      by: z.enum(['client', 'hairdresser', 'other', 'system']),
-      reason: z.string(),
-      cancelledAt: z.iso.datetime(),
-    })
-    .nullable(),
-  isReviewed: z.boolean(),
-  createdAt: z.iso.datetime(),
-});
+export const reservationSchema = z
+  .object({
+    id: z.uuid(),
+    status: reservationStatusSchema,
+    startsAt: z.iso.datetime(),
+    durationMinutes: z.number().int(),
+    mode: bookingModeSchema,
+    place: placeSchema,
+    hairstyle: hairstyleSummarySchema,
+    price: moneySchema,
+    travelFee: moneySchema,
+    discount: moneySchema,
+    total: moneySchema,
+    client: contactPersonSchema,
+    hairdresser: contactPersonSchema,
+    salon: namedRefSchema.nullable(),
+    conversationId: z.uuid().nullable(),
+    proposal: z
+      .object({ startsAt: z.iso.datetime(), reason: z.string() })
+      .meta({ id: 'ReservationProposalDto' })
+      .nullable(),
+    cancellation: z
+      .object({
+        by: z.enum(['client', 'hairdresser', 'other', 'system']).meta({ id: 'CancelledBy' }),
+        reason: z.string(),
+        cancelledAt: z.iso.datetime(),
+      })
+      .meta({ id: 'ReservationCancellationDto' })
+      .nullable(),
+    isReviewed: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ReservationDto' });
 
 const instant = z.iso.datetime({ offset: true });
 export const listReservationsSchema = paginationQuerySchema.extend({
@@ -70,12 +75,12 @@ export const listReservationsSchema = paginationQuerySchema.extend({
   status: z
     .string()
     .transform((value) => value.split(','))
-    .pipe(z.array(z.enum(reservationStatus.enumValues)).min(1))
+    .pipe(z.array(reservationStatusSchema).min(1))
     .optional(),
   // Appointments from `from` until just before `to`.
   from: instant.optional(),
   to: instant.optional(),
-  order: z.enum(['asc', 'desc']).default('desc'),
+  order: sortOrderSchema.default('desc'),
 });
 
 export class CancelReservationDto extends createZodDto(

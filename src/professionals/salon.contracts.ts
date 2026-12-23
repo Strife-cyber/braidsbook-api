@@ -1,14 +1,16 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { openingHourSchema } from '../availability/hours.contracts.js';
 import { moneySchema } from '../common/money/money.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { personSchema, ratingSchema } from '../common/shared.contracts.js';
 import {
   canSortByDistance,
   hasWholePoint,
   nearFields,
   placeSchema,
 } from '../geography/place.contracts.js';
-import { offeredServiceSchema, openingHourSchema, ratingSchema } from './hairdresser.contracts.js';
+import { offeredServiceSchema } from './hairdresser.contracts.js';
 
 export const listSalonsSchema = paginationQuerySchema
   .extend({
@@ -16,37 +18,39 @@ export const listSalonsSchema = paginationQuerySchema
     search: z.string().trim().max(100).optional(),
     hairstyleId: z.uuid().optional(),
     minRating: z.coerce.number().min(1).max(5).optional(),
-    sort: z.enum(['rating', 'distance', 'newest', 'name']).default('rating'),
+    sort: z
+      .enum(['rating', 'distance', 'newest', 'name'])
+      .meta({ id: 'SalonSort' })
+      .default('rating'),
   })
   .refine(hasWholePoint, { path: ['longitude'], message: 'latitude and longitude go together' })
   .refine(canSortByDistance, { path: ['sort'], message: 'distance needs a point' });
 
-export const salonSummarySchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  logoUrl: z.string().nullable(),
-  coverUrl: z.string().nullable(),
-  place: placeSchema,
-  distanceKm: z.number().nullable(),
-  rating: ratingSchema,
-  serviceCount: z.number().int(),
-  services: z.array(offeredServiceSchema),
-});
+export const salonSummarySchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    logoUrl: z.string().nullable(),
+    coverUrl: z.string().nullable(),
+    place: placeSchema,
+    distanceKm: z.number().nullable(),
+    rating: ratingSchema,
+    serviceCount: z.number().int(),
+    services: z.array(offeredServiceSchema),
+  })
+  .meta({ id: 'SalonDto' });
 
-export const personSchema = z.object({
-  id: z.uuid(),
-  firstName: z.string(),
-  lastName: z.string(),
-  avatarUrl: z.string().nullable(),
-});
-
-export const salonServiceSchema = offeredServiceSchema.extend({
-  description: z.string(),
-  // Each hairdresser has their own price and duration for the service.
-  hairdressers: z.array(
-    personSchema.extend({ price: moneySchema, durationMinutes: z.number().int() }),
-  ),
-});
+export const salonServiceSchema = offeredServiceSchema
+  .extend({
+    description: z.string(),
+    // Each hairdresser has their own price and duration for the service.
+    hairdressers: z.array(
+      personSchema
+        .extend({ price: moneySchema, durationMinutes: z.number().int() })
+        .meta({ id: 'ServiceHairdresserDto' }),
+    ),
+  })
+  .meta({ id: 'SalonServiceDto' });
 
 export const salonProfileSchema = salonSummarySchema
   .omit({ distanceKm: true, serviceCount: true })
@@ -56,7 +60,9 @@ export const salonProfileSchema = salonSummarySchema
     email: z.string(),
     openingHours: z.array(openingHourSchema),
     hairdressers: z.array(
-      personSchema.extend({ rating: ratingSchema, specialties: z.array(z.string()) }),
+      personSchema
+        .extend({ rating: ratingSchema, specialties: z.array(z.string()) })
+        .meta({ id: 'SalonHairdresserDto' }),
     ),
     services: z.array(salonServiceSchema),
   });

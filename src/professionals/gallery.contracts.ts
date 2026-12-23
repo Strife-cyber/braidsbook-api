@@ -1,14 +1,17 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { mediaKindSchema } from '../common/shared.contracts.js';
 
-export const galleryItemSchema = z.object({
-  id: z.uuid(),
-  type: z.enum(['image', 'video']),
-  url: z.string(),
-  mimeType: z.string(),
-  uploadedAt: z.iso.datetime(),
-});
+export const galleryItemSchema = z
+  .object({
+    id: z.uuid(),
+    type: mediaKindSchema,
+    url: z.string(),
+    mimeType: z.string(),
+    uploadedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'GalleryItemDto' });
 
 export class GalleryItemDto extends createZodDto(galleryItemSchema) {}
 export class GalleryQueryDto extends createZodDto(paginationQuerySchema) {}

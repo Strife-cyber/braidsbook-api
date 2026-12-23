@@ -1,8 +1,9 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ADMIN_LEVELS, APP_ROLES } from '../auth/roles.js';
+import { adminLevelSchema, appRoleSchema } from '../auth/roles.js';
 import { weeklyHoursSchema } from '../availability/hours.contracts.js';
 import { moneySchema } from '../common/money/money.js';
+import { languageSchema, serviceModeSchema } from '../common/shared.contracts.js';
 import { placeInputSchema } from '../geography/place.contracts.js';
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -16,7 +17,6 @@ const countryCode = z
   .string()
   .length(2)
   .transform((value) => value.toUpperCase());
-const language = z.enum(['fr', 'en']);
 
 // Someone's details, also when another person fills them in.
 export const personFields = {
@@ -25,7 +25,7 @@ export const personFields = {
   lastName: name,
   phone,
   countryCode,
-  language,
+  language: languageSchema,
 };
 const person = { ...personFields, password };
 
@@ -36,18 +36,20 @@ export const registerClientSchema = z.object({
 
 export const registerHairdresserSchema = z.object({
   ...person,
-  serviceMode: z.enum(['client_home', 'pro_place', 'both']),
+  serviceMode: serviceModeSchema,
   travelFee: moneySchema.optional(),
   bio: z.string().trim().max(2000).default(''),
   place: placeInputSchema,
   weeklyHours: weeklyHoursSchema.default([]),
   services: z
     .array(
-      z.object({
-        hairstyleId: z.uuid(),
-        price: moneySchema,
-        durationMinutes: z.number().int().min(5).max(1440),
-      }),
+      z
+        .object({
+          hairstyleId: z.uuid(),
+          price: moneySchema,
+          durationMinutes: z.number().int().min(5).max(1440),
+        })
+        .meta({ id: 'ServiceInputDto' }),
     )
     .max(50)
     .refine((list) => new Set(list.map((s) => s.hairstyleId)).size === list.length, {
@@ -58,29 +60,33 @@ export const registerHairdresserSchema = z.object({
 
 export const registerSalonOwnerSchema = z.object({
   ...person,
-  salon: z.object({
-    name: z.string().trim().min(1).max(150),
-    description: z.string().trim().max(2000).default(''),
-    phone,
-    email,
-    place: placeInputSchema,
-    openingHours: weeklyHoursSchema.default([]),
-  }),
+  salon: z
+    .object({
+      name: z.string().trim().min(1).max(150),
+      description: z.string().trim().max(2000).default(''),
+      phone,
+      email,
+      place: placeInputSchema,
+      openingHours: weeklyHoursSchema.default([]),
+    })
+    .meta({ id: 'SalonInputDto' }),
 });
 
-export const userSummary = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  firstName: z.string(),
-  lastName: z.string(),
-  phone: z.string(),
-  countryCode: z.string(),
-  language,
-  // Null for a staff account.
-  role: z.enum(APP_ROLES).nullable(),
-  adminLevel: z.enum(ADMIN_LEVELS).nullable(),
-  emailVerified: z.boolean(),
-});
+export const userSummary = z
+  .object({
+    id: z.uuid(),
+    email: z.string(),
+    firstName: z.string(),
+    lastName: z.string(),
+    phone: z.string(),
+    countryCode: z.string(),
+    language: languageSchema,
+    // Null for a staff account.
+    role: appRoleSchema.nullable(),
+    adminLevel: adminLevelSchema.nullable(),
+    emailVerified: z.boolean(),
+  })
+  .meta({ id: 'UserDto' });
 
 export const registrationResponseSchema = z.object({
   user: userSummary,
@@ -92,7 +98,6 @@ export const registrationResponseSchema = z.object({
 export class RegisterClientDto extends createZodDto(registerClientSchema) {}
 export class RegisterHairdresserDto extends createZodDto(registerHairdresserSchema) {}
 export class RegisterSalonOwnerDto extends createZodDto(registerSalonOwnerSchema) {}
-export class RegistrationResponseDto extends createZodDto(registrationResponseSchema) {}
 
 export type RegisterClient = z.infer<typeof registerClientSchema>;
 export type RegisterHairdresser = z.infer<typeof registerHairdresserSchema>;

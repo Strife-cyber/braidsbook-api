@@ -1,20 +1,22 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
-import { hairstyleType } from '../db/schema/index.js';
+import { hairstyleTypeSchema } from '../common/shared.contracts.js';
 
 export const listHairstylesSchema = paginationQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
-  type: z.enum(hairstyleType.enumValues).optional(),
+  type: hairstyleTypeSchema.optional(),
 });
 
-export const hairstyleSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  description: z.string(),
-  type: z.enum(hairstyleType.enumValues),
-  images: z.array(z.string()),
-});
+export const hairstyleSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    description: z.string(),
+    type: hairstyleTypeSchema,
+    images: z.array(z.string()),
+  })
+  .meta({ id: 'HairstyleDto' });
 
 export const hairstylePageSchema = pageSchema(hairstyleSchema);
 

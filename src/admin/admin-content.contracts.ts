@@ -1,17 +1,20 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { imageSchema } from '../common/shared.contracts.js';
 import { productCategorySchema } from '../shop/product.contracts.js';
 
-export const adminAnnouncementSchema = z.object({
-  id: z.uuid(),
-  title: z.string(),
-  body: z.string(),
-  closingText: z.string(),
-  active: z.boolean(),
-  images: z.array(z.object({ id: z.uuid(), url: z.string() })),
-  createdAt: z.iso.datetime(),
-});
+export const adminAnnouncementSchema = z
+  .object({
+    id: z.uuid(),
+    title: z.string(),
+    body: z.string(),
+    closingText: z.string(),
+    active: z.boolean(),
+    images: z.array(imageSchema),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'AdminAnnouncementDto' });
 
 const fields = z.object({
   title: z.string().trim().min(1).max(200),
@@ -22,13 +25,15 @@ const fields = z.object({
   imageFileIds: z.array(z.uuid()).max(10),
 });
 
-export const adminSettingSchema = z.object({
-  key: z.string(),
-  // Its shape depends on the setting.
-  value: z.unknown(),
-  isDefault: z.boolean(),
-  updatedAt: z.iso.datetime().nullable(),
-});
+export const adminSettingSchema = z
+  .object({
+    key: z.string(),
+    // Its shape depends on the setting.
+    value: z.unknown(),
+    isDefault: z.boolean(),
+    updatedAt: z.iso.datetime().nullable(),
+  })
+  .meta({ id: 'AdminSettingDto' });
 
 export class ListAnnouncementsDto extends createZodDto(
   paginationQuerySchema.extend({ active: z.stringbool().optional() }),
@@ -57,4 +62,4 @@ export class CategoryParamsDto extends createZodDto(
 export class CategoryNameDto extends createZodDto(
   z.object({ name: z.string().trim().min(1).max(100) }),
 ) {}
-export class CategoryDto extends createZodDto(productCategorySchema) {}
+export class ProductCategoryDto extends createZodDto(productCategorySchema) {}

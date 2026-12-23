@@ -32,7 +32,7 @@ export class NotificationController {
   @Get('notifications/unread')
   @ZodSerializerDto(UnreadNotificationsDto)
   @ApiOkResponse({ type: UnreadNotificationsDto })
-  async unread(@CurrentUser() user: CurrentUserData): Promise<UnreadNotificationsDto> {
+  async unreadCount(@CurrentUser() user: CurrentUserData): Promise<UnreadNotificationsDto> {
     return { unreadCount: await this.notifications.unread(user.userId) };
   }
 
@@ -67,14 +67,17 @@ export class NotificationController {
   @Put('me/devices')
   @HttpCode(204)
   @ApiNoContentResponse()
-  register(@CurrentUser() user: CurrentUserData, @Body() input: DeviceDto): Promise<void> {
+  registerDevice(@CurrentUser() user: CurrentUserData, @Body() input: DeviceDto): Promise<void> {
     return this.devices.register(user.userId, input);
   }
 
   @Delete('me/devices/:deviceId')
   @HttpCode(204)
   @ApiNoContentResponse()
-  forget(@CurrentUser() user: CurrentUserData, @Param() params: DeviceParamsDto): Promise<void> {
+  removeDevice(
+    @CurrentUser() user: CurrentUserData,
+    @Param() params: DeviceParamsDto,
+  ): Promise<void> {
     return this.devices.remove(user.userId, params.deviceId);
   }
 }

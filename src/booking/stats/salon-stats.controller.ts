@@ -20,7 +20,7 @@ export class SalonStatsController {
   @Get('dashboard/summary')
   @ZodSerializerDto(SalonDashboardDto)
   @ApiOkResponse({ type: SalonDashboardDto })
-  summary(
+  readDashboard(
     @CurrentUser() user: CurrentUserData,
     @Param() { salonId }: SalonParamsDto,
   ): Promise<SalonDashboardDto> {

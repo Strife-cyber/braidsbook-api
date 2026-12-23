@@ -13,7 +13,7 @@ import { SalonHoursService } from './salon-hours.service.js';
 
 // The same calls as /me/availability, made by the owner for someone of the team.
 @Roles('salon_owner')
-@ApiTags('salon hours')
+@ApiTags('member hours')
 @Controller('salons/:salonId/hairdressers/:hairdresserId/schedule')
 export class MemberScheduleController {
   constructor(private readonly hours: SalonHoursService) {}

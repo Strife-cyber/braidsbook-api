@@ -1,19 +1,17 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { personSchema } from '../common/shared.contracts.js';
 
-export const productReviewSchema = z.object({
-  rating: z.number().int(),
-  comment: z.string(),
-  createdAt: z.iso.datetime(),
-  // Empty names: the account was deleted.
-  author: z.object({
-    id: z.uuid(),
-    firstName: z.string(),
-    lastName: z.string(),
-    avatarUrl: z.string().nullable(),
-  }),
-});
+export const productReviewSchema = z
+  .object({
+    rating: z.number().int(),
+    comment: z.string(),
+    createdAt: z.iso.datetime(),
+    // Empty names: the account was deleted.
+    author: personSchema,
+  })
+  .meta({ id: 'ProductReviewDto' });
 
 export class WriteProductReviewDto extends createZodDto(
   z.object({
