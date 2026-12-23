@@ -22,3 +22,27 @@ jobs:
       - run: pnpm test
       # openapi.json feeds the generated Dart client; it must match the code.
       - run: pnpm openapi && git diff --exit-code openapi.json
+
+  # After the checks pass on main: the staging VPS builds and runs this commit (deploy/deploy.sh).
+  # The key can only start that script, with this commit's id.
+  deploy-staging:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy-staging, cancel-in-progress: false }
+    timeout-minutes: 20
+    steps:
+      - name: Deploy to the staging VPS
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::notice::Staging deployment is not configured yet (secrets missing)"
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes "deploy-api@$SSH_HOST" "$GITHUB_SHA"
