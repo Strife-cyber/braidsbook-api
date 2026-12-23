@@ -25,7 +25,7 @@ const forward = { path: ['endTime'], message: 'endTime must be after startTime' 
 const hoursChecks = [
   // Also when another field is wrong, so every wrong field is reported at once.
   z.superRefine(checkFormat, { when: () => true }),
-  z.refine(isForward, forward),
+  z.refine<Hours>(isForward, forward),
 ];
 
 // HH:MM compares correctly as text.
