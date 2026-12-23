@@ -3,15 +3,20 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module.js';
-import type { Env } from './config/env.js';
+import { type Env, loadEnv } from './config/env.js';
 import { ENV } from './db/db.module.js';
 
 export const API_PREFIX = 'api/v2';
 
 export async function createApp(logger: boolean | undefined = undefined) {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
-    ...(logger === false ? { logger: false } : {}),
-  });
+  const hops = loadEnv().TRUST_PROXY_HOPS;
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter({ trustProxy: (_address, hop) => hop < hops }),
+    {
+      ...(logger === false ? { logger: false } : {}),
+    },
+  );
   app.setGlobalPrefix(API_PREFIX);
   const { WEB_ORIGINS: origin } = app.get<Env>(ENV);
   if (origin.length > 0) {

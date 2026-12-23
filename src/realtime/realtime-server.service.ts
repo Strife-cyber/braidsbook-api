@@ -39,6 +39,8 @@ export class RealtimeServer implements OnApplicationBootstrap, BeforeApplication
   onApplicationBootstrap(): void {
     const http: HttpServer = this.host.httpAdapter.getHttpServer();
     const io = new Server(http, {
+      // Under the API prefix, so one proxy rule serves both.
+      path: '/api/v2/socket.io',
       serveClient: false,
       maxHttpBufferSize: MAX_MESSAGE_BYTES,
       cors: { origin: this.env.WEB_ORIGINS },

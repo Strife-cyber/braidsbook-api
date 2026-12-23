@@ -56,7 +56,7 @@ test('the page can read a refusal', async () => {
 
 test('the chat follows the same list', async () => {
   const connect = (origin: string) =>
-    fetch(`${address}/socket.io/?EIO=4&transport=polling`, { headers: { origin } });
+    fetch(`${address}/api/v2/socket.io/?EIO=4&transport=polling`, { headers: { origin } });
   expect(allowed(await connect(SITE))).toBe(SITE);
   expect(allowed(await connect(OTHER))).toBeNull();
 });

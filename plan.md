@@ -522,7 +522,7 @@ audio) go through the upload flow.
   and asks for the messages again when it expired. Before, a picture was a message of type `image` with a link as text.
 - Chat files are in a second bucket without public reading (`STORAGE_PRIVATE_BUCKET`; create it before going live).
   Deleting the message erases them. Audio is not accepted yet.
-- **Live events** (Socket.IO, same address as the API, path `/socket.io`). The access token goes in the handshake's
+- **Live events** (Socket.IO, same address as the API, path `/api/v2/socket.io`). The access token goes in the handshake's
   `auth: { token }`, no longer in the address, where logs would keep it. Give `auth` as a function that reads the current
   token: the server drops the connection when the token expires, and the client reconnects with the new one.
   A refused token is a `connect_error` with the message `auth.unauthenticated`.
