@@ -38,6 +38,7 @@ async function open(t: TestApp, auth: object | ((give: (data: object) => void) =
   const { port } = t.app.getHttpServer().address() as AddressInfo;
   const socket = io(`http://127.0.0.1:${port}`, {
     auth,
+    path: '/api/v2/socket.io',
     transports: ['websocket'],
     forceNew: true,
     reconnectionDelay: 20,

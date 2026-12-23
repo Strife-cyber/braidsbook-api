@@ -22,6 +22,8 @@ const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    // Proxies in front of the API (nginx: 1). Only their X-Forwarded-For entry is believed.
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     DATABASE_URL: z.string().url(),
     JWT_SECRET: z.string().min(32),
     // Path to the Firebase service-account JSON; needed for social sign-in and push.
