@@ -17,7 +17,7 @@ import {
 } from './admin-website.contracts.js';
 
 @Roles('admin', 'super_admin')
-@ApiTags('admin')
+@ApiTags('admin website')
 @Controller('admin')
 export class AdminWebsiteController {
   constructor(
@@ -73,7 +73,7 @@ export class AdminWebsiteController {
   @Get('articles/:articleId')
   @ZodSerializerDto(AdminArticleDto)
   @ApiOkResponse({ type: AdminArticleDto })
-  article(@Param() { articleId }: ArticleParamsDto): Promise<AdminArticleDto> {
+  getArticle(@Param() { articleId }: ArticleParamsDto): Promise<AdminArticleDto> {
     return this.articles.one(articleId);
   }
 

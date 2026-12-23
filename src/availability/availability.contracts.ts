@@ -26,16 +26,26 @@ export const salonAvailabilityQuerySchema = rangeFields
 export const availabilitySchema = z.object({
   timezone: z.string(),
   durationMinutes: z.number().int(),
-  days: z.array(z.object({ date: z.iso.date(), times: z.array(z.iso.datetime()) })),
+  days: z.array(
+    z
+      .object({ date: z.iso.date(), times: z.array(z.iso.datetime()) })
+      .meta({ id: 'AvailableDayDto' }),
+  ),
 });
 
 export const salonAvailabilitySchema = z.object({
   timezone: z.string(),
   days: z.array(
-    z.object({
-      date: z.iso.date(),
-      times: z.array(z.object({ startsAt: z.iso.datetime(), hairdresserIds: z.array(z.uuid()) })),
-    }),
+    z
+      .object({
+        date: z.iso.date(),
+        times: z.array(
+          z
+            .object({ startsAt: z.iso.datetime(), hairdresserIds: z.array(z.uuid()) })
+            .meta({ id: 'AvailableTimeDto' }),
+        ),
+      })
+      .meta({ id: 'SalonAvailableDayDto' }),
   ),
 });
 

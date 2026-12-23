@@ -1,8 +1,11 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { moneySchema } from '../common/money/money.js';
+import { moneyFrom, moneySchema } from '../common/money/money.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { imageSchema, ratingSchema } from '../common/shared.contracts.js';
 import { productStatus } from '../db/schema/index.js';
+
+export const productStatusSchema = z.enum(productStatus.enumValues).meta({ id: 'ProductStatus' });
 
 const minorUnits = z.coerce.number().int().min(0);
 
@@ -19,7 +22,10 @@ export const listProductsSchema = paginationQuerySchema
       .optional(),
     minPrice: minorUnits.optional(),
     maxPrice: minorUnits.optional(),
-    sort: z.enum(['newest', 'cheapest', 'priciest', 'rating']).default('newest'),
+    sort: z
+      .enum(['newest', 'cheapest', 'priciest', 'rating'])
+      .meta({ id: 'ProductSort' })
+      .default('newest'),
   })
   .refine(
     ({ countryCode, minPrice, maxPrice, sort }) =>
@@ -31,35 +37,41 @@ export const listProductsSchema = paginationQuerySchema
     { path: ['countryCode'], message: 'prices are only compared within one country' },
   );
 
-export const productCategorySchema = z.object({ id: z.number().int(), name: z.string() });
+export const productCategorySchema = z
+  .object({ id: z.number().int(), name: z.string() })
+  .meta({ id: 'ProductCategoryDto' });
 
-export const sellerSchema = z.object({
-  id: z.uuid(),
-  type: z.enum(['client', 'hairdresser', 'salon']),
-  name: z.string(),
-  avatarUrl: z.string().nullable(),
-  salonId: z.uuid().nullable(),
-});
+export const sellerSchema = z
+  .object({
+    id: z.uuid(),
+    type: z.enum(['client', 'hairdresser', 'salon']).meta({ id: 'SellerType' }),
+    name: z.string(),
+    avatarUrl: z.string().nullable(),
+    salonId: z.uuid().nullable(),
+  })
+  .meta({ id: 'SellerDto' });
 
-export const productSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  description: z.string(),
-  price: moneySchema,
-  stockQuantity: z.number().int(),
-  status: z.enum(productStatus.enumValues),
-  category: productCategorySchema,
-  // The first one is the main picture.
-  images: z.array(z.object({ id: z.uuid(), url: z.string() })),
-  seller: sellerSchema,
-  rating: z.object({ average: z.number().nullable(), count: z.number().int() }),
-  createdAt: z.iso.datetime(),
-});
+export const productSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    description: z.string(),
+    price: moneySchema,
+    stockQuantity: z.number().int(),
+    status: productStatusSchema,
+    category: productCategorySchema,
+    // The first one is the main picture.
+    images: z.array(imageSchema),
+    seller: sellerSchema,
+    rating: ratingSchema,
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ProductDto' });
 
 const productFields = z.object({
   name: z.string().trim().min(2).max(255),
   description: z.string().trim().max(5000),
-  price: moneySchema.extend({ amount: z.number().int().positive() }),
+  price: moneyFrom(1),
   categoryId: z.number().int().min(0).max(32_767),
   stockQuantity: z.number().int().min(0).max(1_000_000),
   // The whole list, in order: pictures left out are removed.
@@ -68,7 +80,7 @@ const productFields = z.object({
 
 export class ListProductsDto extends createZodDto(listProductsSchema) {}
 export class ListMyProductsDto extends createZodDto(
-  paginationQuerySchema.extend({ status: z.enum(productStatus.enumValues).optional() }),
+  paginationQuerySchema.extend({ status: productStatusSchema.optional() }),
 ) {}
 export class ProductParamsDto extends createZodDto(z.object({ productId: z.uuid() })) {}
 export class CreateProductDto extends createZodDto(

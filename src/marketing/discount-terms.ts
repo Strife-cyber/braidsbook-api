@@ -6,7 +6,7 @@ import type { DiscountTerms } from './discount.js';
 // A percentage has `percentOff`, a fixed discount has `amountOff`. Amounts only work for bookings
 // in their currency; without any, the discount works everywhere.
 export const discountSchema = z.object({
-  discountType: z.enum(discountType.enumValues),
+  discountType: z.enum(discountType.enumValues).meta({ id: 'DiscountType' }),
   percentOff: z.number().int().nullable(),
   amountOff: moneySchema.nullable(),
   minAmount: moneySchema.nullable(),

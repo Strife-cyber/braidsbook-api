@@ -10,19 +10,19 @@ import {
   AdminSettingDto,
   AdminSettingListDto,
   AnnouncementParamsDto,
-  CategoryDto,
   CategoryNameDto,
   CategoryParamsDto,
   ChangeSettingDto,
   CreateAnnouncementDto,
   ListAnnouncementsDto,
+  ProductCategoryDto,
   SettingParamsDto,
   UpdateAnnouncementDto,
 } from './admin-content.contracts.js';
 import { AdminSettingService } from './admin-setting.service.js';
 
 @Roles('admin', 'super_admin')
-@ApiTags('admin')
+@ApiTags('admin content')
 @Controller('admin')
 export class AdminContentController {
   constructor(
@@ -41,14 +41,14 @@ export class AdminContentController {
   @Get('announcements/:announcementId')
   @ZodSerializerDto(AdminAnnouncementDto)
   @ApiOkResponse({ type: AdminAnnouncementDto })
-  announcement(@Param() params: AnnouncementParamsDto): Promise<AdminAnnouncementDto> {
+  getAnnouncement(@Param() params: AnnouncementParamsDto): Promise<AdminAnnouncementDto> {
     return this.announcements.one(params.announcementId);
   }
 
   @Post('announcements')
   @ZodSerializerDto(AdminAnnouncementDto)
   @ApiCreatedResponse({ type: AdminAnnouncementDto })
-  announce(
+  createAnnouncement(
     @CurrentUser() { userId }: CurrentUserData,
     @Body() body: CreateAnnouncementDto,
   ): Promise<AdminAnnouncementDto> {
@@ -109,23 +109,23 @@ export class AdminContentController {
   }
 
   @Post('product-categories')
-  @ZodSerializerDto(CategoryDto)
-  @ApiCreatedResponse({ type: CategoryDto })
+  @ZodSerializerDto(ProductCategoryDto)
+  @ApiCreatedResponse({ type: ProductCategoryDto })
   createCategory(
     @CurrentUser() { userId }: CurrentUserData,
     @Body() { name }: CategoryNameDto,
-  ): Promise<CategoryDto> {
+  ): Promise<ProductCategoryDto> {
     return this.categories.create(userId, name);
   }
 
   @Put('product-categories/:categoryId')
-  @ZodSerializerDto(CategoryDto)
-  @ApiOkResponse({ type: CategoryDto })
+  @ZodSerializerDto(ProductCategoryDto)
+  @ApiOkResponse({ type: ProductCategoryDto })
   renameCategory(
     @CurrentUser() { userId }: CurrentUserData,
     @Param() { categoryId }: CategoryParamsDto,
     @Body() { name }: CategoryNameDto,
-  ): Promise<CategoryDto> {
+  ): Promise<ProductCategoryDto> {
     return this.categories.rename(userId, categoryId, name);
   }
 

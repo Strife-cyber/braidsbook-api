@@ -1,41 +1,46 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
-import { memberStatus } from '../db/schema/index.js';
+import { memberStatusSchema, ratingSchema } from '../common/shared.contracts.js';
 import { personFields } from '../identity/registration.contracts.js';
-import { ratingSchema } from '../professionals/hairdresser.contracts.js';
-import { STAFF_ROLES } from '../professionals/staff-roles.js';
+import { staffRoleSchema } from '../professionals/staff-roles.js';
 
 export const listTeamSchema = paginationQuerySchema.extend({
-  status: z.enum(memberStatus.enumValues).optional(),
-  role: z.enum(STAFF_ROLES).optional(),
+  status: memberStatusSchema.optional(),
+  role: staffRoleSchema.optional(),
   search: z.string().trim().max(100).optional(),
 });
 
-export const teamMemberSchema = z.object({
-  hairdresserId: z.uuid(),
-  firstName: z.string(),
-  lastName: z.string(),
-  avatarUrl: z.string().nullable(),
-  role: z.enum(STAFF_ROLES),
-  status: z.enum(memberStatus.enumValues),
-  joinedAt: z.iso.datetime(),
-  rating: ratingSchema,
-  specialties: z.array(z.string()),
-  // For the owner and the member themself; null for the rest of the team.
-  contact: z.object({ email: z.string(), phone: z.string() }).nullable(),
-  // Bookings at this salon.
-  reservations: z
-    .object({
-      completed: z.number().int(),
-      noShow: z.number().int(),
-      upcoming: z.number().int(),
-    })
-    .nullable(),
-});
+export const teamMemberSchema = z
+  .object({
+    hairdresserId: z.uuid(),
+    firstName: z.string(),
+    lastName: z.string(),
+    avatarUrl: z.string().nullable(),
+    role: staffRoleSchema,
+    status: memberStatusSchema,
+    joinedAt: z.iso.datetime(),
+    rating: ratingSchema,
+    specialties: z.array(z.string()),
+    // For the owner and the member themself; null for the rest of the team.
+    contact: z
+      .object({ email: z.string(), phone: z.string() })
+      .meta({ id: 'MemberContactDto' })
+      .nullable(),
+    // Bookings at this salon.
+    reservations: z
+      .object({
+        completed: z.number().int(),
+        noShow: z.number().int(),
+        upcoming: z.number().int(),
+      })
+      .meta({ id: 'MemberReservationsDto' })
+      .nullable(),
+  })
+  .meta({ id: 'TeamMemberDto' });
 
 export const changeRoleSchema = z.object({
-  role: z.enum(STAFF_ROLES),
+  role: staffRoleSchema,
   reason: z.string().trim().min(1).max(500),
 });
 
@@ -46,7 +51,7 @@ export const createEmployeeSchema = z.object({
   phone: personFields.phone,
   // The owner's language when left out.
   language: personFields.language.optional(),
-  role: z.enum(STAFF_ROLES).default('junior_stylist'),
+  role: staffRoleSchema.default('junior_stylist'),
 });
 
 export const departureSchema = z.object({ cancelledReservations: z.number().int() });

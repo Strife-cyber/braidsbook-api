@@ -7,11 +7,13 @@ import { Public } from '../auth/auth.decorators.js';
 import { DB, type Db } from '../db/db.module.js';
 import { RedisService } from '../redis/redis.service.js';
 
+const componentStatus = z.enum(['up', 'down']).meta({ id: 'ComponentStatus' });
+
 class HealthDto extends createZodDto(
   z.object({
-    status: z.literal('ok'),
-    database: z.literal('up'),
-    redis: z.enum(['up', 'down']),
+    status: z.enum(['ok']).meta({ id: 'HealthStatus' }),
+    database: componentStatus,
+    redis: componentStatus,
   }),
 ) {}
 

@@ -6,7 +6,7 @@ import { HairstylePageDto, ListHairstylesDto } from './hairstyle.contracts.js';
 import { HairstyleService } from './hairstyle.service.js';
 
 @Public()
-@ApiTags('catalogue')
+@ApiTags('hairstyles')
 @Controller('hairstyles')
 export class HairstyleController {
   constructor(private readonly hairstyles: HairstyleService) {}

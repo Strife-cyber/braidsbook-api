@@ -7,23 +7,11 @@ import { languageOfRequest } from '../i18n/request-language.js';
 import { translate } from '../i18n/translate.js';
 import { AppError } from './app-error.js';
 import { ERROR_CODES, type ErrorCode } from './error-codes.js';
-
-export type FieldProblem = { field: string; code: string; message: string };
+import type { FieldProblem, Problem } from './problem.contracts.js';
 
 type ProblemDescription = {
   code: ErrorCode;
   params: Record<string, string | number>;
-  errors?: FieldProblem[];
-};
-
-type ProblemBody = {
-  type: string;
-  title: string;
-  status: number;
-  detail: string;
-  code: ErrorCode;
-  instance: string;
-  requestId: string;
   errors?: FieldProblem[];
 };
 
@@ -86,7 +74,7 @@ export class ProblemFilter implements ExceptionFilter {
     const problem = describeError(exception, language);
     const status = ERROR_CODES[problem.code].status;
 
-    const body: ProblemBody = {
+    const body: Problem = {
       type: `urn:braidsbook:problem:${problem.code}`,
       title: translate(language, `problem.${problem.code}.title`),
       status,

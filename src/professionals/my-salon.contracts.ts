@@ -1,9 +1,9 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { memberStatus, salonStatus } from '../db/schema/index.js';
+import { openingHourSchema } from '../availability/hours.contracts.js';
+import { memberStatusSchema, salonStatusSchema } from '../common/shared.contracts.js';
 import { placeInputSchema, placeSchema } from '../geography/place.contracts.js';
-import { openingHourSchema } from './hairdresser.contracts.js';
-import { STAFF_ROLES } from './staff-roles.js';
+import { staffRoleSchema } from './staff-roles.js';
 
 export const mySalonSchema = z.object({
   id: z.uuid(),
@@ -11,17 +11,19 @@ export const mySalonSchema = z.object({
   description: z.string(),
   phone: z.string(),
   email: z.string(),
-  status: z.enum(salonStatus.enumValues),
+  status: salonStatusSchema,
   logoUrl: z.string().nullable(),
   coverUrl: z.string().nullable(),
   place: placeSchema,
   openingHours: z.array(openingHourSchema),
   // What the caller is in this salon; the owner has no member role.
-  access: z.object({
-    isOwner: z.boolean(),
-    role: z.enum(STAFF_ROLES).nullable(),
-    memberStatus: z.enum(memberStatus.enumValues).nullable(),
-  }),
+  access: z
+    .object({
+      isOwner: z.boolean(),
+      role: staffRoleSchema.nullable(),
+      memberStatus: memberStatusSchema.nullable(),
+    })
+    .meta({ id: 'SalonAccessDto' }),
 });
 
 // Fields left out stay as they are; null removes a picture.

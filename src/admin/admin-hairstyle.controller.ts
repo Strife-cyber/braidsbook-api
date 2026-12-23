@@ -13,7 +13,7 @@ import {
 import { AdminHairstyleService } from './admin-hairstyle.service.js';
 
 @Roles('admin', 'super_admin')
-@ApiTags('admin')
+@ApiTags('admin hairstyles')
 @Controller('admin/hairstyles')
 export class AdminHairstyleController {
   constructor(private readonly hairstyles: AdminHairstyleService) {}
@@ -28,7 +28,7 @@ export class AdminHairstyleController {
   @Get(':hairstyleId')
   @ZodSerializerDto(AdminHairstyleDto)
   @ApiOkResponse({ type: AdminHairstyleDto })
-  one(@Param() { hairstyleId }: HairstyleParamsDto): Promise<AdminHairstyleDto> {
+  getById(@Param() { hairstyleId }: HairstyleParamsDto): Promise<AdminHairstyleDto> {
     return this.hairstyles.one(hairstyleId);
   }
 

@@ -10,20 +10,24 @@ export const minCityHairdressers: Setting<number> = {
   fallback: 5,
 };
 
-export const citySchema = z.object({
-  slug: z.string(),
-  name: z.string(),
-  region: z.string(),
-  countryCode: z.string(),
-  // Give these to `GET /hairdressers` for the list of the page.
-  latitude: z.number(),
-  longitude: z.number(),
-  radiusKm: z.number().int(),
-  imageUrl: z.string().nullable(),
-  hairdressers: z.number().int(),
-});
+export const citySchema = z
+  .object({
+    slug: z.string(),
+    name: z.string(),
+    region: z.string(),
+    countryCode: z.string(),
+    // Give these to `GET /hairdressers` for the list of the page.
+    latitude: z.number(),
+    longitude: z.number(),
+    radiusKm: z.number().int(),
+    imageUrl: z.string().nullable(),
+    hairdressers: z.number().int(),
+  })
+  .meta({ id: 'CitySummaryDto' });
 // In both languages: the website prepares its pages before anyone reads them.
-export const cityIntrosSchema = z.object({ fr: z.string(), en: z.string() });
+export const cityIntrosSchema = z
+  .object({ fr: z.string(), en: z.string() })
+  .meta({ id: 'CityIntrosDto' });
 
 export class ListCitiesDto extends createZodDto(
   z.object({

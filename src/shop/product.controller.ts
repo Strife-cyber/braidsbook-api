@@ -44,7 +44,7 @@ export class ProductController {
   @Get('my-products')
   @ZodSerializerDto(ProductPageDto)
   @ApiOkResponse({ type: ProductPageDto })
-  myProducts(
+  listMine(
     @CurrentUser() user: CurrentUserData,
     @Query() query: ListMyProductsDto,
   ): Promise<ProductPageDto> {
@@ -55,7 +55,7 @@ export class ProductController {
   @Get(':productId')
   @ZodSerializerDto(ProductDto)
   @ApiOkResponse({ type: ProductDto })
-  one(@Param() { productId }: ProductParamsDto): Promise<ProductDto> {
+  getById(@Param() { productId }: ProductParamsDto): Promise<ProductDto> {
     return this.reader.visible(productId);
   }
 

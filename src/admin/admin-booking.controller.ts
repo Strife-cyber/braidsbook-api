@@ -17,7 +17,7 @@ import { PlatformStatsService } from '../booking/stats/platform-stats.service.js
 
 // Read only: a booking is changed by the people it concerns.
 @Roles('admin', 'super_admin')
-@ApiTags('admin')
+@ApiTags('admin reservations')
 @Controller('admin')
 export class AdminBookingController {
   constructor(
@@ -35,14 +35,14 @@ export class AdminBookingController {
   @Get('reservations/:reservationId')
   @ZodSerializerDto(ReservationDto)
   @ApiOkResponse({ type: ReservationDto })
-  one(@Param() { reservationId }: ReservationParamsDto): Promise<ReservationDto> {
+  getById(@Param() { reservationId }: ReservationParamsDto): Promise<ReservationDto> {
     return this.reservations.any(reservationId);
   }
 
   @Get('stats')
   @ZodSerializerDto(PlatformStatsDto)
   @ApiOkResponse({ type: PlatformStatsDto })
-  numbers(@Query() query: PlatformStatsQueryDto): Promise<PlatformStatsDto> {
+  platformStats(@Query() query: PlatformStatsQueryDto): Promise<PlatformStatsDto> {
     return this.stats.read(query);
   }
 }

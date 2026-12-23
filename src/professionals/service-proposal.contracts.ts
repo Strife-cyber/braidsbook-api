@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { personSchema } from '../common/shared.contracts.js';
 import {
   addServiceFields,
   isOneHairstyle,
@@ -8,7 +9,6 @@ import {
   oneHairstyle,
   serviceTerms,
 } from './my-service.contracts.js';
-import { personSchema } from './salon.contracts.js';
 
 export const proposeServiceSchema = z
   .object({
@@ -23,19 +23,25 @@ export const proposeServiceSchema = z
     message: 'only a new hairstyle takes pictures',
   });
 
-export const serviceProposalSchema = z.object({
-  id: z.uuid(),
-  hairdresser: personSchema,
-  hairstyle: myServiceSchema
-    .pick({ name: true, description: true, type: true, isOfficial: true, images: true })
-    .extend({ id: z.uuid() }),
-  ...serviceTerms,
-  note: z.string(),
-  // Null for a new service. Otherwise what applies today: the hairdresser's own price and
-  // duration, or those of the salon when they do not do it yet.
-  current: z.object({ serviceId: z.uuid(), ...serviceTerms }).nullable(),
-  createdAt: z.iso.datetime(),
-});
+export const serviceProposalSchema = z
+  .object({
+    id: z.uuid(),
+    hairdresser: personSchema,
+    hairstyle: myServiceSchema
+      .pick({ name: true, description: true, type: true, isOfficial: true, images: true })
+      .extend({ id: z.uuid() })
+      .meta({ id: 'ProposedHairstyleDto' }),
+    ...serviceTerms,
+    note: z.string(),
+    // Null for a new service. Otherwise what applies today: the hairdresser's own price and
+    // duration, or those of the salon when they do not do it yet.
+    current: z
+      .object({ serviceId: z.uuid(), ...serviceTerms })
+      .meta({ id: 'CurrentServiceDto' })
+      .nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ServiceProposalDto' });
 
 export class ProposeServiceDto extends createZodDto(proposeServiceSchema) {}
 // Left out: as proposed.

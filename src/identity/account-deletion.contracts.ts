@@ -18,8 +18,10 @@ export const DELETION_REASONS = [
 export const deleteAccountSchema = z.object({
   // Social accounts have no password; they are asked to confirm with the flag only.
   password: z.string().min(1).max(256).optional(),
-  confirmDeletion: z.literal(true),
-  reason: z.enum(DELETION_REASONS).optional(),
+  confirmDeletion: z.boolean().superRefine((confirmed, ctx) => {
+    if (!confirmed) ctx.addIssue({ code: 'invalid_value', values: [true] });
+  }),
+  reason: z.enum(DELETION_REASONS).meta({ id: 'DeletionReason' }).optional(),
   details: z.string().trim().max(1000).optional(),
 });
 

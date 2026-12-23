@@ -23,7 +23,7 @@ export class SocialAuthController {
   @HttpCode(200)
   @ZodSerializerDto(AuthResponseDto)
   @ApiOkResponse({ type: AuthResponseDto })
-  login(@Body() body: SocialLoginDto): Promise<AuthResponseDto> {
+  socialLogin(@Body() body: SocialLoginDto): Promise<AuthResponseDto> {
     return this.social.login(body.idToken);
   }
 
@@ -32,7 +32,7 @@ export class SocialAuthController {
   @HttpCode(201)
   @ZodSerializerDto(AuthResponseDto)
   @ApiCreatedResponse({ type: AuthResponseDto })
-  client(@Body() body: SocialRegisterClientDto): Promise<AuthResponseDto> {
+  socialRegisterClient(@Body() body: SocialRegisterClientDto): Promise<AuthResponseDto> {
     return this.social.registerClient(body);
   }
 
@@ -41,7 +41,7 @@ export class SocialAuthController {
   @HttpCode(201)
   @ZodSerializerDto(AuthResponseDto)
   @ApiCreatedResponse({ type: AuthResponseDto })
-  hairdresser(@Body() body: SocialRegisterHairdresserDto): Promise<AuthResponseDto> {
+  socialRegisterHairdresser(@Body() body: SocialRegisterHairdresserDto): Promise<AuthResponseDto> {
     return this.social.registerHairdresser(body);
   }
 
@@ -50,7 +50,7 @@ export class SocialAuthController {
   @HttpCode(201)
   @ZodSerializerDto(AuthResponseDto)
   @ApiCreatedResponse({ type: AuthResponseDto })
-  salonOwner(@Body() body: SocialRegisterSalonOwnerDto): Promise<AuthResponseDto> {
+  socialRegisterSalonOwner(@Body() body: SocialRegisterSalonOwnerDto): Promise<AuthResponseDto> {
     return this.social.registerSalonOwner(body);
   }
 }

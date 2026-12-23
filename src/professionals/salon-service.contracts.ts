@@ -1,19 +1,22 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { memberStatus } from '../db/schema/index.js';
+import { memberStatusSchema, personSchema } from '../common/shared.contracts.js';
 import { myServiceSchema, serviceTerms } from './my-service.contracts.js';
-import { personSchema } from './salon.contracts.js';
 
-export const managedServiceSchema = myServiceSchema.extend({
-  // Everyone who does it, also those clients cannot book right now.
-  hairdressers: z.array(
-    personSchema.extend({
-      status: z.enum(memberStatus.enumValues),
-      price: serviceTerms.price,
-      durationMinutes: z.number().int(),
-    }),
-  ),
-});
+export const managedServiceSchema = myServiceSchema
+  .extend({
+    // Everyone who does it, also those clients cannot book right now.
+    hairdressers: z.array(
+      personSchema
+        .extend({
+          status: memberStatusSchema,
+          price: serviceTerms.price,
+          durationMinutes: z.number().int(),
+        })
+        .meta({ id: 'ManagedServiceHairdresserDto' }),
+    ),
+  })
+  .meta({ id: 'ManagedServiceDto' });
 
 const ids = z.array(z.uuid()).max(200);
 

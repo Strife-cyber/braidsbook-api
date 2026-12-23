@@ -48,7 +48,7 @@ export class ReservationController {
   @Get('reservations/:reservationId')
   @ZodSerializerDto(ReservationDto)
   @ApiOkResponse({ type: ReservationDto })
-  one(
+  getById(
     @CurrentUser() user: CurrentUserData,
     @Param() params: ReservationParamsDto,
   ): Promise<ReservationDto> {

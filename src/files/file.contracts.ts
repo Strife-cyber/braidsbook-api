@@ -27,10 +27,12 @@ export const maxUploadBytes: Setting<Record<MediaKind, number>> = {
 
 export class StartUploadDto extends createZodDto(
   z.object({
-    mimeType: z.enum(Object.keys(EXTENSIONS) as [MediaType, ...MediaType[]]),
+    mimeType: z
+      .enum(Object.keys(EXTENSIONS) as [MediaType, ...MediaType[]])
+      .meta({ id: 'UploadMimeType' }),
     sizeBytes: bytes,
     // Private for chat attachments, public for everything shown on a profile.
-    visibility: z.enum(['public', 'private']).default('public'),
+    visibility: z.enum(['public', 'private']).meta({ id: 'FileVisibility' }).default('public'),
   }),
 ) {}
 
@@ -39,7 +41,7 @@ export class UploadDto extends createZodDto(
   z.object({
     fileId: z.uuid(),
     uploadUrl: z.url(),
-    headers: z.object({ 'content-type': z.string() }),
+    headers: z.object({ 'content-type': z.string() }).meta({ id: 'UploadHeadersDto' }),
     expiresAt: z.iso.datetime(),
   }),
 ) {}

@@ -23,7 +23,7 @@ export class AccountCodesController {
   @Get('me/verification')
   @ZodSerializerDto(VerificationStatusDto)
   @ApiOkResponse({ type: VerificationStatusDto })
-  status(@CurrentUser() user: CurrentUserData): Promise<VerificationStatusDto> {
+  verificationStatus(@CurrentUser() user: CurrentUserData): Promise<VerificationStatusDto> {
     return this.verification.status(user.userId);
   }
 
@@ -39,7 +39,7 @@ export class AccountCodesController {
   @RateLimit('verification_code')
   @HttpCode(204)
   @ApiNoContentResponse()
-  verify(@CurrentUser() user: CurrentUserData, @Body() body: VerifyEmailDto): Promise<void> {
+  verifyEmail(@CurrentUser() user: CurrentUserData, @Body() body: VerifyEmailDto): Promise<void> {
     return this.verification.verify(user.userId, body.code);
   }
 
@@ -48,7 +48,7 @@ export class AccountCodesController {
   @RateLimit('password_reset')
   @HttpCode(204)
   @ApiNoContentResponse()
-  requestReset(@Body() body: PasswordResetRequestDto): Promise<void> {
+  requestPasswordReset(@Body() body: PasswordResetRequestDto): Promise<void> {
     return this.reset.request(body.email);
   }
 
@@ -57,7 +57,7 @@ export class AccountCodesController {
   @RateLimit('password_reset')
   @HttpCode(204)
   @ApiNoContentResponse()
-  confirmReset(@Body() body: PasswordResetConfirmDto): Promise<void> {
+  confirmPasswordReset(@Body() body: PasswordResetConfirmDto): Promise<void> {
     return this.reset.confirm(body.email, body.code, body.newPassword);
   }
 }

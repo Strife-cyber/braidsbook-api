@@ -1,14 +1,16 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { personSchema } from '../common/shared.contracts.js';
 import { timeOffStatus, timeOffType } from '../db/schema/index.js';
-import { personSchema } from '../professionals/salon.contracts.js';
 
 const MAX_DAYS = 366;
+const typeSchema = z.enum(timeOffType.enumValues).meta({ id: 'TimeOffType' });
+const statusSchema = z.enum(timeOffStatus.enumValues).meta({ id: 'TimeOffStatus' });
 
 export const requestTimeOffSchema = z
   .object({
-    type: z.enum(timeOffType.enumValues),
+    type: typeSchema,
     // Both included.
     fromDate: z.iso.date(),
     toDate: z.iso.date(),
@@ -23,19 +25,21 @@ export const requestTimeOffSchema = z
     { path: ['toDate'], message: `at most ${MAX_DAYS} days` },
   );
 
-export const timeOffSchema = z.object({
-  id: z.uuid(),
-  hairdresser: personSchema,
-  type: z.enum(timeOffType.enumValues),
-  fromDate: z.iso.date(),
-  toDate: z.iso.date(),
-  reason: z.string(),
-  status: z.enum(timeOffStatus.enumValues),
-  // Bookings to come on those days. Approving does not cancel them.
-  conflictingReservations: z.number().int(),
-});
+export const timeOffSchema = z
+  .object({
+    id: z.uuid(),
+    hairdresser: personSchema,
+    type: typeSchema,
+    fromDate: z.iso.date(),
+    toDate: z.iso.date(),
+    reason: z.string(),
+    status: statusSchema,
+    // Bookings to come on those days. Approving does not cancel them.
+    conflictingReservations: z.number().int(),
+  })
+  .meta({ id: 'TimeOffDto' });
 
-const status = z.enum(timeOffStatus.enumValues).optional();
+const status = statusSchema.optional();
 
 export class RequestTimeOffDto extends createZodDto(requestTimeOffSchema) {}
 export class AnswerTimeOffDto extends createZodDto(

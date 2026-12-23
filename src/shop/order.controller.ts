@@ -35,14 +35,17 @@ export class OrderController {
   @Get('my')
   @ZodSerializerDto(OrderPageDto)
   @ApiOkResponse({ type: OrderPageDto })
-  mine(@CurrentUser() user: CurrentUserData, @Query() query: ListOrdersDto): Promise<OrderPageDto> {
+  listMine(
+    @CurrentUser() user: CurrentUserData,
+    @Query() query: ListOrdersDto,
+  ): Promise<OrderPageDto> {
     return this.reader.list('buyerId', user.userId, query);
   }
 
   @Get('incoming')
   @ZodSerializerDto(OrderPageDto)
   @ApiOkResponse({ type: OrderPageDto })
-  incoming(
+  listIncoming(
     @CurrentUser() user: CurrentUserData,
     @Query() query: ListOrdersDto,
   ): Promise<OrderPageDto> {
@@ -52,7 +55,7 @@ export class OrderController {
   @Get(':orderId')
   @ZodSerializerDto(OrderDto)
   @ApiOkResponse({ type: OrderDto })
-  one(
+  getById(
     @CurrentUser() user: CurrentUserData,
     @Param() { orderId }: OrderParamsDto,
   ): Promise<OrderDto> {

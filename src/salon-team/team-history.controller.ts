@@ -15,7 +15,7 @@ export class TeamHistoryController {
   @Get()
   @ZodSerializerDto(TeamEventPageDto)
   @ApiOkResponse({ type: TeamEventPageDto })
-  read(
+  readHistory(
     @CurrentUser() user: CurrentUserData,
     @Param() { salonId }: SalonParamsDto,
     @Query() query: ListTeamEventsDto,

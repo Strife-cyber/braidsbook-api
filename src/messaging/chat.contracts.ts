@@ -1,49 +1,59 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
-import { reservationStatus } from '../db/schema/index.js';
+import {
+  mediaKindSchema,
+  personSchema,
+  reservationStatusSchema,
+} from '../common/shared.contracts.js';
 
-export const messageSchema = z.object({
-  id: z.uuid(),
-  conversationId: z.uuid(),
-  senderId: z.uuid(),
-  // Empty when there are only attachments.
-  body: z.string(),
-  attachments: z.array(
-    z.object({
-      id: z.uuid(),
-      type: z.enum(['image', 'video']),
-      mimeType: z.string(),
-      url: z.string(),
-      expiresAt: z.iso.datetime(),
-    }),
-  ),
-  sentAt: z.iso.datetime(),
-});
-
-export const conversationSchema = z.object({
-  id: z.uuid(),
-  reservation: z.object({
+export const messageSchema = z
+  .object({
     id: z.uuid(),
-    status: z.enum(reservationStatus.enumValues),
-    startsAt: z.iso.datetime(),
-    timezone: z.string(),
-    hairstyleName: z.string(),
-  }),
-  // A message is read by someone when it was sent no later than their lastReadAt.
-  participants: z.array(
-    z.object({
-      id: z.uuid(),
-      firstName: z.string(),
-      lastName: z.string(),
-      avatarUrl: z.string().nullable(),
-      lastReadAt: z.iso.datetime().nullable(),
-    }),
-  ),
-  lastMessage: messageSchema.nullable(),
-  unreadCount: z.number().int(),
-  createdAt: z.iso.datetime(),
-});
+    conversationId: z.uuid(),
+    senderId: z.uuid(),
+    // Empty when there are only attachments.
+    body: z.string(),
+    attachments: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          type: mediaKindSchema,
+          mimeType: z.string(),
+          url: z.string(),
+          expiresAt: z.iso.datetime(),
+        })
+        .meta({ id: 'MessageAttachmentDto' }),
+    ),
+    sentAt: z.iso.datetime(),
+  })
+  .meta({ id: 'MessageDto' });
+
+export const conversationSchema = z
+  .object({
+    id: z.uuid(),
+    reservation: z
+      .object({
+        id: z.uuid(),
+        status: reservationStatusSchema,
+        startsAt: z.iso.datetime(),
+        timezone: z.string(),
+        hairstyleName: z.string(),
+      })
+      .meta({ id: 'ConversationReservationDto' }),
+    // A message is read by someone when it was sent no later than their lastReadAt.
+    participants: z.array(
+      personSchema
+        .extend({
+          lastReadAt: z.iso.datetime().nullable(),
+        })
+        .meta({ id: 'ConversationParticipantDto' }),
+    ),
+    lastMessage: messageSchema.nullable(),
+    unreadCount: z.number().int(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ConversationDto' });
 
 export type Message = z.infer<typeof messageSchema>;
 export type Conversation = z.infer<typeof conversationSchema>;

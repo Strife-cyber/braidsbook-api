@@ -5,7 +5,7 @@ import { CurrentUser, type CurrentUserData, Public, Roles } from '../auth/auth.d
 import { ReferralCodeDto, ReferralCodeParamsDto, ReferralDto } from './referral.contracts.js';
 import { ReferralService } from './referral.service.js';
 
-@ApiTags('referral')
+@ApiTags('referrals')
 @Controller()
 export class ReferralController {
   constructor(private readonly referrals: ReferralService) {}

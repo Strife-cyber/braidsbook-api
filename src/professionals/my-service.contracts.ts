@@ -1,19 +1,21 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { moneySchema } from '../common/money/money.js';
-import { hairstyleType } from '../db/schema/index.js';
+import { moneyFrom } from '../common/money/money.js';
+import { hairstyleTypeSchema, imageSchema } from '../common/shared.contracts.js';
 import { offeredServiceSchema } from './hairdresser.contracts.js';
 
 export const serviceTerms = {
-  price: moneySchema.extend({ amount: z.number().int().min(0) }),
+  price: moneyFrom(0),
   durationMinutes: z.number().int().min(5).max(1440),
 };
 
-const ownHairstyleSchema = z.object({
-  name: z.string().trim().min(1).max(150),
-  description: z.string().trim().max(2000).default(''),
-  type: z.enum(hairstyleType.enumValues).default('other'),
-});
+const ownHairstyleSchema = z
+  .object({
+    name: z.string().trim().min(1).max(150),
+    description: z.string().trim().max(2000).default(''),
+    type: hairstyleTypeSchema.default('other'),
+  })
+  .meta({ id: 'OwnHairstyleDto' });
 
 // A hairstyle of the catalogue, or one of their own.
 export const addServiceFields = {
@@ -29,12 +31,14 @@ export const oneHairstyle = {
 };
 export const addServiceSchema = z.object(addServiceFields).refine(isOneHairstyle, oneHairstyle);
 
-export const myServiceSchema = offeredServiceSchema.extend({
-  description: z.string(),
-  type: z.enum(hairstyleType.enumValues),
-  isOfficial: z.boolean(),
-  images: z.array(z.object({ id: z.uuid(), url: z.string() })),
-});
+export const myServiceSchema = offeredServiceSchema
+  .extend({
+    description: z.string(),
+    type: hairstyleTypeSchema,
+    isOfficial: z.boolean(),
+    images: z.array(imageSchema),
+  })
+  .meta({ id: 'MyServiceDto' });
 
 export class AddServiceDto extends createZodDto(addServiceSchema) {}
 export class ChangeServiceDto extends createZodDto(

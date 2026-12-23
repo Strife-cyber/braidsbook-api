@@ -1,7 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { moneySchema } from '../common/money/money.js';
-import { serviceMode } from '../db/schema/index.js';
+import { moneyFrom, moneySchema } from '../common/money/money.js';
+import { serviceModeSchema } from '../common/shared.contracts.js';
 import { placeInputSchema, placeSchema } from '../geography/place.contracts.js';
 import { personFields, userSummary } from './registration.contracts.js';
 
@@ -10,11 +10,12 @@ export const profileSchema = userSummary.extend({
   // Null for everyone who is not a hairdresser.
   hairdresser: z
     .object({
-      serviceMode: z.enum(serviceMode.enumValues),
+      serviceMode: serviceModeSchema,
       travelFee: moneySchema,
       bio: z.string(),
       place: placeSchema,
     })
+    .meta({ id: 'ProfileHairdresserDto' })
     .nullable(),
 });
 
@@ -30,13 +31,14 @@ export const updateProfileSchema = z
     avatarFileId: z.uuid().nullable(),
     hairdresser: z
       .object({
-        serviceMode: z.enum(serviceMode.enumValues),
-        travelFee: moneySchema.refine(({ amount }) => amount >= 0, { message: 'not below zero' }),
+        serviceMode: serviceModeSchema,
+        travelFee: moneyFrom(0),
         bio: z.string().trim().max(2000),
         place: placeInputSchema,
       })
       .partial()
-      .refine(isNotEmpty, { message: 'nothing to change' }),
+      .refine(isNotEmpty, { message: 'nothing to change' })
+      .meta({ id: 'UpdateProfileHairdresserDto' }),
   })
   .partial()
   .refine(isNotEmpty, { message: 'nothing to change' });

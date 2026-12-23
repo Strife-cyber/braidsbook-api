@@ -6,7 +6,7 @@ import { ProfileDto, UpdateProfileDto } from './profile.contracts.js';
 import { ProfileService } from './profile.service.js';
 
 @Roles('client', 'hairdresser', 'salon_owner', 'admin', 'super_admin')
-@ApiTags('identity')
+@ApiTags('my profile')
 @Controller('me/profile')
 export class ProfileController {
   constructor(private readonly profiles: ProfileService) {}

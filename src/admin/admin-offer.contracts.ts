@@ -1,7 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { moneySchema } from '../common/money/money.js';
+import { moneyFrom, moneySchema } from '../common/money/money.js';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
+import { namedRefSchema, personNameSchema } from '../common/shared.contracts.js';
 import { checkDiscount, discountInputFields, discountSchema } from '../marketing/discount-terms.js';
 import { planSchema } from '../subscriptions/plan.contracts.js';
 
@@ -25,25 +26,29 @@ const hasOrderedDates = ({ validFrom, validUntil }: Dates) =>
   !validFrom || !validUntil || new Date(validFrom) < new Date(validUntil);
 const wrongDates = { path: ['validUntil'], message: 'after the start' };
 
-export const adminPromoCodeSchema = discountSchema.extend({
-  id: z.uuid(),
-  code: z.string(),
-  name: z.string(),
-  salon: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-  maxUses: total.nullable(),
-  uses: total,
-  validFrom: z.iso.datetime(),
-  validUntil: z.iso.datetime().nullable(),
-  active: z.boolean(),
-});
+export const adminPromoCodeSchema = discountSchema
+  .extend({
+    id: z.uuid(),
+    code: z.string(),
+    name: z.string(),
+    salon: namedRefSchema.nullable(),
+    maxUses: total.nullable(),
+    uses: total,
+    validFrom: z.iso.datetime(),
+    validUntil: z.iso.datetime().nullable(),
+    active: z.boolean(),
+  })
+  .meta({ id: 'AdminPromoCodeDto' });
 
-const promoCodeUseSchema = z.object({
-  reservationId: z.uuid(),
-  client: z.object({ id: z.uuid(), firstName: z.string(), lastName: z.string() }),
-  discount: moneySchema,
-  // When the booking was made.
-  bookedAt: z.iso.datetime(),
-});
+const promoCodeUseSchema = z
+  .object({
+    reservationId: z.uuid(),
+    client: personNameSchema,
+    discount: moneySchema,
+    // When the booking was made.
+    bookedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'PromoCodeUseDto' });
 
 const rewardFields = z.object({
   name: z.string().trim().min(1).max(100),
@@ -53,29 +58,35 @@ const rewardFields = z.object({
   active: z.boolean().default(true),
 });
 
-export const adminRewardSchema = discountSchema.extend({
-  id: z.uuid(),
-  name: z.string(),
-  pointsCost: total,
-  validDays: total,
-  active: z.boolean(),
-});
+export const adminRewardSchema = discountSchema
+  .extend({
+    id: z.uuid(),
+    name: z.string(),
+    pointsCost: total,
+    validDays: total,
+    active: z.boolean(),
+  })
+  .meta({ id: 'AdminRewardDto' });
 
 const max = z.number().int().min(0).max(1_000_000).nullable().default(null);
 const planFields = z.object({
-  price: moneySchema.refine(({ amount }) => amount >= 0, { message: 'not below zero' }),
+  price: moneyFrom(0),
   // Null: no limit.
-  limits: z.object({ monthlyReservations: max, services: max, photos: max, teamMembers: max }),
+  limits: z
+    .object({ monthlyReservations: max, services: max, photos: max, teamMembers: max })
+    .meta({ id: 'PlanLimitsInputDto' }),
   stripePriceId: z.string().trim().min(1).max(200).nullable().default(null),
   active: z.boolean().default(true),
 });
 
-export const adminPlanSchema = planSchema.extend({
-  stripePriceId: z.string().nullable(),
-  active: z.boolean(),
-  // Subscriptions that are not cancelled.
-  subscribers: total,
-});
+export const adminPlanSchema = planSchema
+  .extend({
+    stripePriceId: z.string().nullable(),
+    active: z.boolean(),
+    // Subscriptions that are not cancelled.
+    subscribers: total,
+  })
+  .meta({ id: 'AdminPlanDto' });
 
 export class ListPromoCodesDto extends createZodDto(
   paginationQuerySchema.extend({

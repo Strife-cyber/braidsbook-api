@@ -27,7 +27,7 @@ import { AdminUserService } from './admin-user.service.js';
 import { AuditService } from './audit.service.js';
 
 @Roles('admin', 'super_admin')
-@ApiTags('admin')
+@ApiTags('admin moderation')
 @Controller('admin')
 export class AdminModerationController {
   constructor(
@@ -48,7 +48,7 @@ export class AdminModerationController {
   @Get('users/:userId')
   @ZodSerializerDto(AdminUserDetailDto)
   @ApiOkResponse({ type: AdminUserDetailDto })
-  user(@Param() { userId }: UserParamsDto): Promise<AdminUserDetailDto> {
+  getUser(@Param() { userId }: UserParamsDto): Promise<AdminUserDetailDto> {
     return this.users.one(userId);
   }
 
@@ -56,7 +56,7 @@ export class AdminModerationController {
   @HttpCode(200)
   @ZodSerializerDto(AdminUserDetailDto)
   @ApiOkResponse({ type: AdminUserDetailDto })
-  suspend(
+  suspendUser(
     @CurrentUser() actor: CurrentUserData,
     @Param() { userId }: UserParamsDto,
     @Body() body: SuspendUserDto,
@@ -68,7 +68,7 @@ export class AdminModerationController {
   @HttpCode(200)
   @ZodSerializerDto(AdminUserDetailDto)
   @ApiOkResponse({ type: AdminUserDetailDto })
-  block(
+  blockUser(
     @CurrentUser() actor: CurrentUserData,
     @Param() { userId }: UserParamsDto,
     @Body() { reason }: ReasonDto,
@@ -80,7 +80,7 @@ export class AdminModerationController {
   @HttpCode(200)
   @ZodSerializerDto(AdminUserDetailDto)
   @ApiOkResponse({ type: AdminUserDetailDto })
-  reactivate(
+  reactivateUser(
     @CurrentUser() actor: CurrentUserData,
     @Param() { userId }: UserParamsDto,
   ): Promise<AdminUserDetailDto> {

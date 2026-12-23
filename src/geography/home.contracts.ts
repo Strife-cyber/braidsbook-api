@@ -2,7 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { placeInputSchema, placeSchema } from './place.contracts.js';
 
-export class SaveHomeDto extends createZodDto(placeInputSchema) {}
+export class PlaceInputDto extends createZodDto(placeInputSchema) {}
 
 // Null until the client gives an address.
 export const homeSchema = z.object({ place: placeSchema.nullable() });

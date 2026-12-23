@@ -41,7 +41,7 @@ export class SalonTeamController {
   @Get('hairdressers/:hairdresserId')
   @ZodSerializerDto(TeamMemberDto)
   @ApiOkResponse({ type: TeamMemberDto })
-  one(
+  getById(
     @CurrentUser() user: CurrentUserData,
     @Param() { salonId, hairdresserId }: TeamMemberParamsDto,
   ): Promise<TeamMemberDto> {
@@ -68,7 +68,7 @@ export class SalonTeamController {
   @ApiOkResponse({ type: TeamMemberDto })
   async approve(@CurrentUser() user: CurrentUserData, @Param() target: TeamMemberParamsDto) {
     await this.members.approve(user.userId, target);
-    return this.one(user, target);
+    return this.getById(user, target);
   }
 
   @Roles('salon_owner')
@@ -78,7 +78,7 @@ export class SalonTeamController {
   @ApiOkResponse({ type: TeamMemberDto })
   async suspend(@CurrentUser() user: CurrentUserData, @Param() target: TeamMemberParamsDto) {
     await this.members.suspend(user.userId, target);
-    return this.one(user, target);
+    return this.getById(user, target);
   }
 
   @Roles('salon_owner')
@@ -88,7 +88,7 @@ export class SalonTeamController {
   @ApiOkResponse({ type: TeamMemberDto })
   async reactivate(@CurrentUser() user: CurrentUserData, @Param() target: TeamMemberParamsDto) {
     await this.members.reactivate(user.userId, target);
-    return this.one(user, target);
+    return this.getById(user, target);
   }
 
   @Roles('salon_owner')
@@ -101,7 +101,7 @@ export class SalonTeamController {
     @Body() input: ChangeRoleDto,
   ) {
     await this.members.changeRole(user.userId, target, input);
-    return this.one(user, target);
+    return this.getById(user, target);
   }
 
   @Roles('salon_owner')

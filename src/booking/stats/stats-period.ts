@@ -1,5 +1,8 @@
+import { z } from 'zod';
+
 export const STATS_PERIODS = ['week', 'month', 'year'] as const;
 export type StatsPeriod = (typeof STATS_PERIODS)[number];
+export const statsPeriodSchema = z.enum(STATS_PERIODS).meta({ id: 'StatsPeriod' });
 
 const DAY_MS = 86_400_000;
 const text = (time: number) => new Date(time).toISOString().slice(0, 10);

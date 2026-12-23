@@ -50,7 +50,7 @@ export class CallController {
   @Get('calls/:callId')
   @ZodSerializerDto(CallDto)
   @ApiOkResponse({ type: CallDto })
-  one(@CurrentUser() user: CurrentUserData, @Param() params: CallParamsDto): Promise<CallDto> {
+  getById(@CurrentUser() user: CurrentUserData, @Param() params: CallParamsDto): Promise<CallDto> {
     return this.reader.one(user.userId, params.callId);
   }
 

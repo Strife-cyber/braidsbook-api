@@ -6,7 +6,7 @@ import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import { DeleteAccountDto, DeletionCheckDto } from './account-deletion.contracts.js';
 import { AccountDeletionService } from './account-deletion.service.js';
 
-@ApiTags('users')
+@ApiTags('my profile')
 @Controller('users/me')
 export class AccountDeletionController {
   constructor(private readonly deletion: AccountDeletionService) {}
@@ -14,7 +14,7 @@ export class AccountDeletionController {
   @Get('deletion-check')
   @ZodSerializerDto(DeletionCheckDto)
   @ApiOkResponse({ type: DeletionCheckDto })
-  check(@CurrentUser() user: CurrentUserData): Promise<DeletionCheckDto> {
+  deletionCheck(@CurrentUser() user: CurrentUserData): Promise<DeletionCheckDto> {
     return this.deletion.check(user.userId);
   }
 
@@ -22,7 +22,10 @@ export class AccountDeletionController {
   @RateLimit('login')
   @HttpCode(204)
   @ApiNoContentResponse()
-  delete(@CurrentUser() user: CurrentUserData, @Body() body: DeleteAccountDto): Promise<void> {
+  deleteAccount(
+    @CurrentUser() user: CurrentUserData,
+    @Body() body: DeleteAccountDto,
+  ): Promise<void> {
     return this.deletion.delete(user.userId, body);
   }
 }

@@ -16,7 +16,10 @@ export class FileController {
   @Post('uploads')
   @ZodSerializerDto(UploadDto)
   @ApiCreatedResponse({ type: UploadDto })
-  start(@CurrentUser() user: CurrentUserData, @Body() input: StartUploadDto): Promise<UploadDto> {
+  startUpload(
+    @CurrentUser() user: CurrentUserData,
+    @Body() input: StartUploadDto,
+  ): Promise<UploadDto> {
     return this.files.start(user.userId, input);
   }
 }

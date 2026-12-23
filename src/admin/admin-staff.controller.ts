@@ -13,7 +13,7 @@ import {
 import { AdminStaffService } from './admin-staff.service.js';
 
 @Roles('super_admin')
-@ApiTags('admin')
+@ApiTags('admin staff')
 @Controller('admin/administrators')
 export class AdminStaffController {
   constructor(private readonly staff: AdminStaffService) {}

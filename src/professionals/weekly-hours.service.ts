@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
+import type { OpeningHour } from '../availability/hours.contracts.js';
 import { DB, type Db } from '../db/db.module.js';
 import { calendarWeeklyHours } from '../db/schema/index.js';
-import type { OpeningHour } from './hairdresser.contracts.js';
 
 @Injectable()
 export class WeeklyHoursService {

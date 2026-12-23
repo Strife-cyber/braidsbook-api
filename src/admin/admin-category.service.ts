@@ -4,7 +4,7 @@ import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { productCategories, products } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
-import type { CategoryDto } from './admin-content.contracts.js';
+import type { ProductCategoryDto } from './admin-content.contracts.js';
 import { AuditService } from './audit.service.js';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class AdminCategoryService {
     private readonly audit: AuditService,
   ) {}
 
-  create(actorId: string, name: string): Promise<CategoryDto> {
+  create(actorId: string, name: string): Promise<ProductCategoryDto> {
     return this.db.transaction(async (tx) => {
       await this.lock(tx);
       await this.requireFree(tx, name);
@@ -26,7 +26,7 @@ export class AdminCategoryService {
     });
   }
 
-  rename(actorId: string, id: number, name: string): Promise<CategoryDto> {
+  rename(actorId: string, id: number, name: string): Promise<ProductCategoryDto> {
     return this.db.transaction(async (tx) => {
       await this.lock(tx);
       await this.requireFree(tx, name, id);

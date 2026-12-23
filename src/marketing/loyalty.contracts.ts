@@ -3,22 +3,26 @@ import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from '../common/pagination/pagination.js';
 import { discountSchema } from './discount-terms.js';
 
-export const couponSchema = discountSchema.extend({
-  id: z.uuid(),
-  code: z.string(),
-  validFrom: z.iso.datetime(),
-  validUntil: z.iso.datetime(),
-});
+export const couponSchema = discountSchema
+  .extend({
+    id: z.uuid(),
+    code: z.string(),
+    validFrom: z.iso.datetime(),
+    validUntil: z.iso.datetime(),
+  })
+  .meta({ id: 'CouponDto' });
 
 export const loyaltySchema = z.object({
   points: z.number().int(),
   rewards: z.array(
-    discountSchema.extend({
-      id: z.uuid(),
-      name: z.string(),
-      pointsCost: z.number().int(),
-      validDays: z.number().int(),
-    }),
+    discountSchema
+      .extend({
+        id: z.uuid(),
+        name: z.string(),
+        pointsCost: z.number().int(),
+        validDays: z.number().int(),
+      })
+      .meta({ id: 'RewardDto' }),
   ),
 });
 

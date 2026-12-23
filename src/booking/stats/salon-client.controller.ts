@@ -31,7 +31,7 @@ export class SalonClientController {
   @Get(':clientId')
   @ZodSerializerDto(SalonClientDetailDto)
   @ApiOkResponse({ type: SalonClientDetailDto })
-  one(
+  getById(
     @CurrentUser() user: CurrentUserData,
     @Param() { salonId, clientId }: SalonClientParamsDto,
   ): Promise<SalonClientDetailDto> {

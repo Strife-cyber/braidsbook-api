@@ -30,6 +30,8 @@ OpenTelemetry traces and metrics. Runs in Docker on a VPS with docker compose.
   integer ids. The old backend keeps serving the old app until a contract has moved.
 - **Contracts are zod schemas** in the feature folder; they feed validation, OpenAPI and the
   generated Dart client (kept in this repo, never pushed into the app). `openapi.json` is committed and CI fails if it differs from the code.
+  Every object and enum has a name, `.meta({ id: 'MoneyDto' })`, and is reused by it; the apps get their class
+  names from here. `test/openapi.test.ts` checks it.
 - Dependencies point one way: controller → service → Drizzle. A feature uses another feature only
   through its exported service.
 
