@@ -30,8 +30,7 @@ OpenTelemetry traces and metrics. Runs in Docker on a VPS with docker compose.
   integer ids. The old backend keeps serving the old app until a contract has moved.
 - **Contracts are zod schemas** in the feature folder; they feed validation, OpenAPI and the
   generated Dart client (kept in this repo, never pushed into the app). `openapi.json` is committed and CI fails if it differs from the code.
-  Every object and enum has a name, `.meta({ id: 'MoneyDto' })`, and is reused by it; the apps get their class
-  names from here. `test/openapi.test.ts` checks it.
+  See "API docs" below for how to name them.
 - Dependencies point one way: controller → service → Drizzle. A feature uses another feature only
   through its exported service.
 
@@ -63,6 +62,29 @@ OpenTelemetry traces and metrics. Runs in Docker on a VPS with docker compose.
   codes. Limits come from the `settings` table, not from constants.
 - **Authorization**: `@Roles()` on the route, plus a visible ownership check in the service for every
   record ("is this reservation yours?"). A route without either is a bug.
+
+## API docs (OpenAPI)
+
+The apps generate their Dart client from `openapi.json`, so a name here is a class or method name there.
+Fix a bad name here, never in the apps. `test/openapi.test.ts` checks the rules marked (tested).
+
+- **Name every object and enum** (tested). A request or response is a `createZodDto` class and takes the class
+  name. Anything nested in it needs `.meta({ id: 'PlaceDto' })`. Objects and lists end in `Dto`, enums do not
+  (`BookingMode`).
+- **Reuse before you add.** Look in `src/common/shared.contracts.ts` and `common/money` first (`PersonDto`,
+  `RatingDto`, `ImageDto`, `MoneyDto`...). A shape several features need goes there. Two different shapes
+  never share a name.
+- **Put `.meta` last**, on the object and not on its last field. `.extend()`, `.pick()` and `.omit()` drop the
+  name, so the result needs its own.
+- **Stricter input, same type**: add the check with `.superRefine()` on the shared schema, which keeps its
+  name (see `moneyFrom`). Responses are validated too: never tighten a schema that is also returned.
+- **Method names** are unique within their tag (tested) and say what they do: `list`, `getById`,
+  `registerClient`, never `one`. No Dart keyword (`hide`, `new`, `default`). One `@ApiTags` per controller; the tag is
+  the client's name in the app (`my salon` is `api.mySalon`), and admin tags start with `admin`.
+- **Public routes** use `@Public()`; the docs read it. Tokens and errors (`ProblemDto`) are added to every
+  operation by `src/openapi/document.ts`, so do not repeat them on a route.
+- **Renaming breaks the apps' code** at their next generation. Say so in the pull request.
+- Run `pnpm openapi` and commit `openapi.json`. Never edit it by hand.
 
 ## Database
 
