@@ -123,6 +123,13 @@ A contract is done only when all of this passes:
 4. The contract's change list in `plan.md` is up to date, so whoever owns the app knows exactly what
    differs from the old shape.
 
+**Every bug fix comes with a regression test.** Write a test that shows the bug and see it fail for the right
+reason, fix the cause, then see it pass. The test stays for good, named after what must be true. Look for the
+same mistake elsewhere.
+
+A test that sometimes fails is a bug: fix it, never retry or skip it. Judge a check by its exit code, never by
+the end of its output.
+
 ## Working agreement
 
 - Branch per contract (`contract/auth-login`), small PRs, conventional commits
