@@ -6,6 +6,7 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
+import { PasswordService } from '../src/auth/password.service.js';
 import { AppError } from '../src/common/errors/app-error.js';
 import {
   SocialTokenVerifier,
@@ -160,12 +161,13 @@ test('a refused social sign-in leaves an unverified account as it was', async ()
 test('a reset that lands during a social sign-in keeps its new password', async () => {
   const email = `${uuidv7()}@gmail.com`;
   await send('register/client', { ...profile, email, password: 'chosen by someone else' });
+  const resetHash = await app.get(PasswordService).hash('set by the reset');
   type Linker = { link: (user: { id: string }, token: unknown) => Promise<boolean> };
   const service = app.get(SocialAuthService) as unknown as Linker;
   const link = service.link.bind(service);
   // The reset finishes after the sign-in read the account and before it links the provider.
   service.link = async (user, token) => {
-    await sql`UPDATE users SET email_verified = true, password_hash = 'set-by-the-reset'
+    await sql`UPDATE users SET email_verified = true, password_hash = ${resetHash}
       WHERE id = ${user.id}`;
     return link(user, token);
   };
@@ -176,8 +178,7 @@ test('a reset that lands during a social sign-in keeps its new password', async 
   } finally {
     service.link = link;
   }
-  const [row] = await sql`SELECT password_hash FROM users WHERE email = ${email}`;
-  expect(row?.password_hash).toBe('set-by-the-reset');
+  expect((await send('login', { email, password: 'set by the reset' })).statusCode).toBe(200);
 });
 
 test('an unverified or missing email is refused', async () => {
