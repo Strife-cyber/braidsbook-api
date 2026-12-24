@@ -57,19 +57,20 @@ export const completedReservations = sql<number>`${query
   .from(booking)
   .where(and(eq(booking.hairdresserId, hairdressers.userId), eq(booking.status, 'completed')))}`;
 
-export const hasPaidPlan = sql<boolean>`${exists(
-  query
-    .select({ one: sql`1` })
-    .from(subscriptions)
-    .innerJoin(plans, eq(plans.id, subscriptions.planId))
-    .where(
-      and(
-        eq(subscriptions.userId, hairdressers.userId),
-        inArray(subscriptions.status, ['trialing', 'active']),
-        gt(plans.price, 0),
+export const hasPaidPlan = (userId: Column) =>
+  sql<boolean>`${exists(
+    query
+      .select({ one: sql`1` })
+      .from(subscriptions)
+      .innerJoin(plans, eq(plans.id, subscriptions.planId))
+      .where(
+        and(
+          eq(subscriptions.userId, userId),
+          inArray(subscriptions.status, ['trialing', 'active']),
+          gt(plans.price, 0),
+        ),
       ),
-    ),
-)}`;
+  )}`;
 
 // Someone who works in a salon keeps their own services, but clients cannot book them.
 export const ownServiceIsOffered = notExists(

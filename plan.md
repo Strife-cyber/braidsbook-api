@@ -275,6 +275,7 @@ temps_moy, description, images }], currentPage, totalPages, totalElements, ... }
 | `.../recommended`, `.../trending`, `.../new` | `sort=recommended`, `sort=popular`, `sort=newest` |
 
 - Also new: `minRating`, `countryCode`, `salonId` (one salon's team), `sort=distance` and `sort=rating`.
+  Each item has `hasPaidPlan` (trialing or active), so the app can mix it with `GET /salons`.
 - **Salons are no longer mixed into this list** (`result_type` is gone): call `GET /salons` (B5) next to it.
 - `hairstyle` was a name, `hairstyleId` is an id. `mobility` becomes `mode` (`client_home`, `pro_place`);
   a hairdresser who does both now matches either.
@@ -313,10 +314,10 @@ hairdresser themself or the salon's owner (`204`; `403 auth.forbidden` for anyon
 **B5. Salons** (built): `GET /api/v2/salons`, `GET /salons/{salonId}` (was `/salons/{id}/public`) and
 `GET /salons/{salonId}/services` (was `/salons/{id}/catalog`), all public.
 - The list takes the B2 filters that make sense for a salon: `search`, `latitude`, `longitude`, `radiusKm`,
-  `countryCode`, `hairstyleId`, `minRating`, and `sort` (`rating` by default, `distance`, `newest`,
-  `name`). It replaces the salon rows that were mixed into `/users/hairdressers`.
-- Item: `{ id, name, logoUrl, coverUrl, place, distanceKm, rating, serviceCount, services (first 5) }`.
-  `pp_link` becomes `logoUrl`, `cover_link` becomes `coverUrl`. The rating was always `null` in the old
+  `countryCode`, `hairstyleId`, `minRating`, and `sort` (`rating` by default, `recommended`: paid plans
+  first, then the best rated, `distance`, `newest`, `name`). It replaces the salon rows that were mixed into `/users/hairdressers`.
+- Item: `{ id, name, logoUrl, coverUrl, place, distanceKm, hasPaidPlan, rating, serviceCount, services (first 5) }`.
+  `hasPaidPlan` is about the owner's plan. `pp_link` becomes `logoUrl`, `cover_link` becomes `coverUrl`. The rating was always `null` in the old
   search; it is now computed from the reviews of the salon's bookings.
 - Profile: the item plus `description`, `phone`, `email`, `openingHours`, `hairdressers` and all `services`.
   `openingHours` is one row per open period (`{ weekday, startTime, endTime }`, two rows for a lunch

@@ -132,6 +132,7 @@ export class HairdresserService {
       return {
         ...this.toSummary(row),
         distanceKm: row.distanceKm,
+        hasPaidPlan: row.hasPaidPlan,
         serviceCount: services.length,
         services: services.slice(0, SERVICES_IN_LIST),
       };
@@ -173,6 +174,7 @@ export class HairdresserService {
       .select({
         ...summaryColumns,
         hasHours: hasHours(this.today()),
+        hasPaidPlan: hasPaidPlan(hairdressers.userId),
         distanceKm: distanceKm(near),
       })
       .from(hairdressers)
@@ -220,7 +222,7 @@ export class HairdresserService {
   private order(query: ListHairdressersDto): SQL[] {
     const byBookings = desc(completedReservations);
     const orders: Record<ListHairdressersDto['sort'], SQL[]> = {
-      recommended: [desc(hasPaidPlan), byBookings],
+      recommended: [desc(hasPaidPlan(hairdressers.userId)), byBookings],
       distance: [asc(distanceKm(query))],
       rating: [sql`${hairdresserRating.average} DESC NULLS LAST`, desc(hairdresserRating.count)],
       popular: [byBookings],

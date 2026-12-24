@@ -62,6 +62,7 @@ export const hairdresserSummarySchema = z
     travelFee: moneySchema,
     place: placeSchema,
     distanceKm: z.number().nullable(),
+    hasPaidPlan: z.boolean(),
     rating: ratingSchema,
     completedReservations: z.number().int(),
     joinedAt: z.iso.datetime(),
@@ -72,7 +73,7 @@ export const hairdresserSummarySchema = z
   .meta({ id: 'HairdresserDto' });
 
 export const hairdresserProfileSchema = hairdresserSummarySchema
-  .omit({ distanceKm: true, serviceCount: true })
+  .omit({ distanceKm: true, hasPaidPlan: true, serviceCount: true })
   .extend({
     bio: z.string(),
     language: languageSchema,
