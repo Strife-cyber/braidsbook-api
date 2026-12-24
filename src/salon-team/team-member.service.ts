@@ -94,9 +94,11 @@ export class TeamMemberService {
     await this.record(tx, ownerId, target, 'created');
   }
 
-  // They said yes to an invitation; the owner approves them next.
-  async addPending(tx: Tx, target: Target): Promise<void> {
+  // They said yes to an invitation of the owner.
+  async addInvited(tx: Tx, target: Target): Promise<void> {
     await this.insert(tx, target, 'junior_stylist');
+    await this.activate(tx, target, 'salon.team_full');
+    await this.giveServices(tx, target);
     await this.record(tx, target.hairdresserId, target, 'joined');
   }
 
@@ -161,7 +163,11 @@ export class TeamMemberService {
   }
 
   // The plan of the owner limits the active team. The salon row makes two approvals take turns.
-  private async activate(tx: Tx, target: Target): Promise<void> {
+  private async activate(
+    tx: Tx,
+    target: Target,
+    full: 'plan.limit_reached' | 'salon.team_full' = 'plan.limit_reached',
+  ): Promise<void> {
     const [salon] = await tx
       .select({ ownerId: salons.ownerId })
       .from(salons)
@@ -169,14 +175,23 @@ export class TeamMemberService {
       .for('no key update');
     if (!salon) throw new AppError('common.not_found');
     await tx.update(salonMembers).set({ status: 'active' }).where(this.isMember(target));
-    const limits = await this.plans.limits(tx, [salon.ownerId], 'team_members');
-    const limit = limits.get(salon.ownerId);
-    if (limit === undefined) return;
+    const { limit, active } = await this.seats(tx, salon.ownerId, target.salonId);
+    if (active > limit) throw new AppError(full);
+  }
+
+  // So that nobody is invited to a full team.
+  async requireSeat(tx: Tx, ownerId: string, salonId: string): Promise<void> {
+    const { limit, active } = await this.seats(tx, ownerId, salonId);
+    if (active >= limit) throw new AppError('plan.limit_reached');
+  }
+
+  private async seats(tx: Tx, ownerId: string, salonId: string) {
+    const limits = await this.plans.limits(tx, [ownerId], 'team_members');
     const [active] = await tx
       .select({ total: count() })
       .from(salonMembers)
-      .where(and(eq(salonMembers.salonId, target.salonId), eq(salonMembers.status, 'active')));
-    if ((active?.total ?? 0) > limit) throw new AppError('plan.limit_reached');
+      .where(and(eq(salonMembers.salonId, salonId), eq(salonMembers.status, 'active')));
+    return { limit: limits.get(ownerId) ?? Number.POSITIVE_INFINITY, active: active?.total ?? 0 };
   }
 
   // A new member offers everything the salon does, at its prices, until the owner says otherwise.

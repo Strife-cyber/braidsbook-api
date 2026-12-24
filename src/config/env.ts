@@ -22,6 +22,8 @@ const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    // Where the internet reaches this API, for links in mails. Without it, they only have a code.
+    PUBLIC_URL: z.url().optional(),
     // Proxies in front of the API (nginx: 1). Only their X-Forwarded-For entry is believed.
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     DATABASE_URL: z.string().url(),
@@ -61,6 +63,13 @@ const schema = z
       env.NODE_ENV !== 'production' ||
       env.WEB_ORIGINS.every((origin) => origin.startsWith('https://')),
     { path: ['WEB_ORIGINS'], message: 'Only https addresses in production' },
+  )
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.PUBLIC_URL?.startsWith('http://') !== true,
+    {
+      path: ['PUBLIC_URL'],
+      message: 'Only an https address in production',
+    },
   )
   .refine((env) => env.NODE_ENV !== 'production' || env.FILES_PUBLIC_URL.startsWith('https://'), {
     path: ['FILES_PUBLIC_URL'],

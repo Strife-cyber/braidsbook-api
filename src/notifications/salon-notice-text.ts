@@ -26,7 +26,7 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
     }),
     salon_invitation_accepted: (name) => ({
       title: `${name} a accepté votre invitation`,
-      body: 'Approuvez son arrivée pour que les clients puissent réserver.',
+      body: 'Votre équipe s’agrandit : les clients peuvent déjà réserver.',
     }),
     salon_invitation_declined: (name) => ({
       title: `${name} a refusé votre invitation`,
@@ -72,7 +72,7 @@ const TEXTS: Record<Language, Record<SalonKind, (name: string) => Text>> = {
     }),
     salon_invitation_accepted: (name) => ({
       title: `${name} accepted your invitation`,
-      body: 'Approve them so that clients can book.',
+      body: 'They are in your team now, and clients can book them.',
     }),
     salon_invitation_declined: (name) => ({
       title: `${name} declined your invitation`,

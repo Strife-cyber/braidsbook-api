@@ -30,16 +30,6 @@ async function scene(status = 'active') {
     t.call('POST', `${team}/${member.id}/${action}`, as, {});
   return { salon, owner, member, team, act };
 }
-async function limitTo(ownerId: string, amount: number) {
-  const plan = uuidv7();
-  await t.sql`INSERT INTO plans (id, code, price, currency) VALUES (${plan}, ${plan}, 900, 'EUR')`;
-  await t.sql`INSERT INTO plan_limits (plan_id, resource, max_amount)
-    VALUES (${plan}, 'team_members', ${amount})`;
-  await t.sql`INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES (${ownerId}, ${ownerId})`;
-  await t.sql`INSERT INTO subscriptions (id, user_id, plan_id, stripe_subscription_id, status,
-      current_period_start, current_period_end)
-    VALUES (${uuidv7()}, ${ownerId}, ${plan}, ${plan}, 'active', '2020-01-01', '2040-01-01')`;
-}
 const noticesOf = async (userId: string) =>
   (
     await t.sql`SELECT data->'notice' AS notice FROM pgboss.job WHERE name = 'account.notice'
@@ -171,7 +161,7 @@ test('suspending keeps the bookings, and reactivating brings the member back', a
 test('the plan limits the active team, even when approving at once', async () => {
   const { salon, owner, member, team } = await scene('pending');
   const second = await person(salon.id, 'Second', 'pending');
-  await limitTo(salon.ownerId, 1);
+  await t.fixtures.teamLimit(salon.ownerId, 1);
   const sent = await Promise.all(
     [member, second].map(({ id }) => t.call('POST', `${team}/${id}/approve`, owner, {})),
   );
@@ -260,7 +250,7 @@ test('the salon opens an account, and the employee chooses the password', async 
   expect((await t.call('POST', url, member.as, other)).statusCode).toBe(403);
   expect((await t.call('POST', url, (await scene()).owner, other)).statusCode).toBe(403);
   expect((await t.call('POST', url, owner, { ...other, phone: '06' })).statusCode).toBe(422);
-  await limitTo(salon.ownerId, 2);
+  await t.fixtures.teamLimit(salon.ownerId, 2);
   expect((await t.call('POST', url, owner, other)).json().code).toBe('plan.limit_reached');
   expect(await t.sql`SELECT 1 FROM users WHERE email = ${other.email}`).toEqual([]);
 });

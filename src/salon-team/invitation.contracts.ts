@@ -11,16 +11,18 @@ export const sentInvitationSchema = z
   })
   .meta({ id: 'SentInvitationDto' });
 
+export const invitingSalonSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    logoUrl: z.string().nullable(),
+    place: placeSchema,
+  })
+  .meta({ id: 'InvitingSalonDto' });
+
 export const receivedInvitationSchema = z
   .object({
-    salon: z
-      .object({
-        id: z.uuid(),
-        name: z.string(),
-        logoUrl: z.string().nullable(),
-        place: placeSchema,
-      })
-      .meta({ id: 'InvitingSalonDto' }),
+    salon: invitingSalonSchema,
     expiresAt: z.iso.datetime(),
   })
   .meta({ id: 'ReceivedInvitationDto' });

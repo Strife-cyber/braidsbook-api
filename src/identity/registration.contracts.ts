@@ -15,6 +15,11 @@ const phone = z
   .string()
   .trim()
   .regex(/^\+[1-9]\d{6,14}$/, 'E.164 phone number');
+// Typed from a mail: small letters, spaces and dashes are fine.
+export const invitationCodeSchema = z
+  .string()
+  .max(40)
+  .transform((value) => value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
 const countryCode = z
   .string()
   .length(2)
@@ -87,6 +92,15 @@ export const registerSalonOwnerSchema = z.object({
     .meta({ id: 'SalonInputDto' }),
 });
 
+// The email, the country and the place come from the invitation.
+export const registerTeamMemberSchema = z.object({
+  code: invitationCodeSchema,
+  firstName: name,
+  lastName: name,
+  password,
+  language: languageSchema,
+});
+
 export const userSummary = z
   .object({
     id: z.uuid(),
@@ -114,6 +128,7 @@ export const registrationResponseSchema = z.object({
 export class RegisterClientDto extends createZodDto(registerClientSchema) {}
 export class RegisterHairdresserDto extends createZodDto(registerHairdresserSchema) {}
 export class RegisterSalonOwnerDto extends createZodDto(registerSalonOwnerSchema) {}
+export class RegisterTeamMemberDto extends createZodDto(registerTeamMemberSchema) {}
 
 export type RegisterClient = z.infer<typeof registerClientSchema>;
 export type RegisterHairdresser = z.infer<typeof registerHairdresserSchema>;

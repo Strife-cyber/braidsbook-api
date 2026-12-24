@@ -1,4 +1,13 @@
-import { bigint, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { citext } from '../types.js';
 import { files, users } from './01-identity.js';
 import { places } from './02-geography.js';
@@ -126,4 +135,21 @@ export const salonInvitations = pgTable(
   (table) => [
     primaryKey({ columns: [table.salonId, table.hairdresserId], name: 'salon_invitations_pkey' }),
   ],
+);
+
+export const emailInvitations = pgTable(
+  'email_invitations',
+  {
+    id: uuid().primaryKey(),
+    salonId: uuid('salon_id')
+      .notNull()
+      .references(() => salons.id, { onDelete: 'cascade' }),
+    email: citext('email').notNull(),
+    codeHash: text('code_hash').notNull().unique(),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [unique('email_invitations_salon_id_email_key').on(table.salonId, table.email)],
 );
