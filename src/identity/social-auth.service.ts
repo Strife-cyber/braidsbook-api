@@ -50,8 +50,11 @@ export class SocialAuthService {
       if (!found) throw new AppError('auth.social_signup_required');
       // Before the link: a refused sign-in must leave the account as it was.
       assertCanSignIn(found, this.clock.now());
-      if (await this.link(found.user, token)) {
-        found = { ...found, user: { ...found.user, emailVerified: true, passwordHash: null } };
+      const taken = await this.link(found.user, token);
+      // Unverified at the lookup and verified now: by this link, or by a reset that came first.
+      if (!found.user.emailVerified) {
+        const passwordHash = taken ? null : found.user.passwordHash;
+        found = { ...found, user: { ...found.user, emailVerified: true, passwordHash } };
       }
     }
 
