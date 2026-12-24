@@ -315,6 +315,17 @@ test('prices are in the money of the saved place, whatever country the request s
   expect((await inCanada('XAF')).statusCode).toBe(201);
 });
 
+test('a price or a travel fee below zero is a wrong field, not an error of ours', async () => {
+  const minus = { amount: -1, currency: 'XAF' };
+  const services = [{ hairstyleId, price: minus, durationMinutes: 120 }];
+  const salon = await post('salon-owner', { ...person(), salon: salonIn({ place, services }) });
+  const alone = { ...person(), serviceMode: 'both', place, travelFee: minus };
+  for (const res of [salon, await post('hairdresser', alone)]) {
+    expect(res.statusCode).toBe(422);
+    expect(res.json().code).toBe('common.validation_failed');
+  }
+});
+
 test('nobody signs up with more services than their plan allows', async () => {
   // Another file must not meet a free plan with a limit, so only this answer changes.
   const limits = vi.spyOn(app.get(PlanService), 'limits');

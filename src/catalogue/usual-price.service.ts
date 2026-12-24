@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, between, type Column, eq, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -13,12 +13,14 @@ import {
   salons,
   users,
 } from '../db/schema/index.js';
-import { isActiveUser } from '../professionals/hairdresser.queries.js';
+import { isActiveUser, ownServiceIsOffered } from '../professionals/hairdresser.queries.js';
 import { type UsualPriceListDto, usualPriceListSchema } from './hairstyle.contracts.js';
 
 // 5.00 in dollars and euros, 500 in francs.
 const PRICE_STEP = 500;
 const MINUTES_STEP = 15;
+// Above a million dollars it is a typing mistake; below 1 it is a gift.
+const isPrice = (price: Column) => between(price, 1, 100_000_000);
 
 @Injectable()
 export class UsualPriceService {
@@ -63,7 +65,14 @@ export class UsualPriceService {
       .innerJoin(hairdressers, eq(hairdressers.userId, hairdresserServices.hairdresserId))
       .innerJoin(users, eq(users.id, hairdressers.userId))
       .innerJoin(places, eq(places.id, hairdressers.placeId))
-      .where(and(isActive, eq(places.countryCode, countryCode), gt(hairdresserServices.price, 0)));
+      .where(
+        and(
+          isActive,
+          ownServiceIsOffered,
+          eq(places.countryCode, countryCode),
+          isPrice(hairdresserServices.price),
+        ),
+      );
     const inSalons = this.db
       .select({
         hairstyleId: salonServices.hairstyleId,
@@ -79,7 +88,7 @@ export class UsualPriceService {
           isActive,
           eq(salons.status, 'active'),
           eq(places.countryCode, countryCode),
-          gt(salonServices.price, 0),
+          isPrice(salonServices.price),
         ),
       );
     return unionAll(own, inSalons);

@@ -57,6 +57,25 @@ test('the prices of a closed salon, or of someone who left, do not count', async
   expect(await usual(braids, 'FR')).toBeUndefined();
 });
 
+test('someone who joined a salon no longer sets a price of their own', async () => {
+  const braids = await t.fixtures.hairstyle('Usual joined');
+  const { id } = await t.fixtures.hairdresser({ country: 'FR' });
+  await t.fixtures.service(id, braids, 9000);
+  const salon = await t.fixtures.salon();
+  await t.fixtures.member(salon.id, id, 'pending');
+  expect(await usual(braids, 'FR')).toBeDefined();
+  await t.sql`UPDATE salon_members SET status = 'active' WHERE hairdresser_id = ${id}`;
+  expect(await usual(braids, 'FR')).toBeUndefined();
+});
+
+test('an impossible price is left out, and the other hairstyles stay', async () => {
+  const braids = await t.fixtures.hairstyle('Usual huge');
+  await offer(braids, Number.MAX_SAFE_INTEGER, 'FR');
+  expect(await usual(braids, 'FR')).toBeUndefined();
+  await offer(braids, 5000, 'FR');
+  expect(await usual(braids, 'FR')).toMatchObject({ price: { amount: 5000 } });
+});
+
 test('a hairstyle a professional made for themself is not shown', async () => {
   const own = await t.fixtures.hairstyle('Usual own', false);
   await offer(own, 5000, 'FR');

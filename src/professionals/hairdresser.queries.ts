@@ -71,10 +71,9 @@ export const hasPaidPlan = sql<boolean>`${exists(
     ),
 )}`;
 
-// Every service a client can book with a hairdresser: their own when independent, the ones the
-// salon gave them when they work in one.
-export function offeredServices(db: Db) {
-  const activeMembership = db
+// Someone who works in a salon keeps their own services, but clients cannot book them.
+export const ownServiceIsOffered = notExists(
+  query
     .select({ one: sql`1` })
     .from(salonMembers)
     .where(
@@ -82,7 +81,12 @@ export function offeredServices(db: Db) {
         eq(salonMembers.hairdresserId, hairdresserServices.hairdresserId),
         eq(salonMembers.status, 'active'),
       ),
-    );
+    ),
+);
+
+// Every service a client can book with a hairdresser: their own when independent, the ones the
+// salon gave them when they work in one.
+export function offeredServices(db: Db) {
   const own = db
     .select({
       id: hairdresserServices.id,
@@ -92,7 +96,7 @@ export function offeredServices(db: Db) {
       durationMinutes: hairdresserServices.durationMinutes,
     })
     .from(hairdresserServices)
-    .where(notExists(activeMembership));
+    .where(ownServiceIsOffered);
   const salon = db
     .select({
       id: salonServices.id,

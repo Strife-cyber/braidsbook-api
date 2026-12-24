@@ -13521,6 +13521,15 @@
           "both"
         ]
       },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "XAF",
+          "CAD",
+          "EUR",
+          "USD"
+        ]
+      },
       "MoneyDto": {
         "type": "object",
         "properties": {
@@ -13536,15 +13545,6 @@
         "required": [
           "amount",
           "currency"
-        ]
-      },
-      "Currency": {
-        "type": "string",
-        "enum": [
-          "XAF",
-          "CAD",
-          "EUR",
-          "USD"
         ]
       },
       "PlaceInputDto": {

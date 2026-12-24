@@ -2,7 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { adminLevelSchema, appRoleSchema } from '../auth/roles.js';
 import { weeklyHoursSchema } from '../availability/hours.contracts.js';
-import { moneySchema } from '../common/money/money.js';
+import { moneyFrom } from '../common/money/money.js';
 import { languageSchema, serviceModeSchema } from '../common/shared.contracts.js';
 import { placeInputSchema } from '../geography/place.contracts.js';
 
@@ -50,7 +50,7 @@ const starterServices = z
     z
       .object({
         hairstyleId: z.uuid(),
-        price: moneySchema,
+        price: moneyFrom(0),
         durationMinutes: z.number().int().min(5).max(1440),
       })
       .meta({ id: 'ServiceInputDto' }),
@@ -64,7 +64,7 @@ const starterServices = z
 export const registerHairdresserSchema = z.object({
   ...person,
   serviceMode: serviceModeSchema,
-  travelFee: moneySchema.optional(),
+  travelFee: moneyFrom(0).optional(),
   bio: z.string().trim().max(2000).default(''),
   place: placeInputSchema,
   weeklyHours: weeklyHoursSchema.default([]),
