@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import type { CurrentUserData } from '../auth/auth.decorators.js';
 import { AppError } from '../common/errors/app-error.js';
 import { FileUrls } from '../common/files/file-urls.js';
 import { moneySchema } from '../common/money/money.js';
@@ -56,8 +57,11 @@ export class ProfileService {
     };
   }
 
-  async update(userId: string, input: UpdateProfileDto): Promise<ProfileDto> {
+  async update({ userId, role }: CurrentUserData, input: UpdateProfileDto): Promise<ProfileDto> {
     const { hairdresser, ...person } = input;
+    if (person.lastName === '' && role !== 'client') {
+      throw new AppError('common.validation_failed', { field: 'lastName' });
+    }
     await this.db.transaction(async (tx) => {
       const [before] = await tx
         .select({ avatarFileId: userProfiles.avatarFileId })

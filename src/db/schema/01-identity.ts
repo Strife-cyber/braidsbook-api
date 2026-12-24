@@ -42,7 +42,8 @@ export const userProfiles = pgTable('user_profiles', {
     .references(() => users.id, { onDelete: 'cascade' }),
   firstName: text('first_name').notNull(),
   lastName: text('last_name').notNull(),
-  phone: text().notNull(),
+  // Null when they gave none: clients are called through the app.
+  phone: text(),
   countryCode: char('country_code', { length: 2 }).notNull(),
   language: language().default('fr').notNull(),
   avatarFileId: uuid('avatar_file_id').references(() => files.id, { onDelete: 'set null' }),

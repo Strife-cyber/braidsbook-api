@@ -24,7 +24,7 @@ export const teamMemberSchema = z
     specialties: z.array(z.string()),
     // For the owner and the member themself; null for the rest of the team.
     contact: z
-      .object({ email: z.string(), phone: z.string() })
+      .object({ email: z.string(), phone: z.string().nullable() })
       .meta({ id: 'MemberContactDto' })
       .nullable(),
     // Bookings at this salon.

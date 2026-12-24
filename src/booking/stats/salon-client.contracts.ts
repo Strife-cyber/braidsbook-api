@@ -15,7 +15,7 @@ export const salonClientSchema = z
     firstName: z.string(),
     lastName: z.string(),
     avatarUrl: z.string().nullable(),
-    phone: z.string(),
+    phone: z.string().nullable(),
     // Appointments that took place.
     visits: total,
     totalSpent: moneySchema,

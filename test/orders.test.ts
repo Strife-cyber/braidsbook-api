@@ -126,6 +126,14 @@ test('an order takes the stock, tells the seller and goes through to the buyer',
   expect(kinds).toEqual(['order_confirmed', 'order_ready']);
 });
 
+test('a confirmed order says null for a seller without a phone', async () => {
+  const { seller, buyer, oil } = await scene();
+  const { id } = (await order(buyer, { [oil]: 1 })).json();
+  // As imported from the old database.
+  await t.sql`UPDATE user_profiles SET phone = '' WHERE user_id = ${seller.userId}`;
+  expect((await act(seller, id, 'confirm')).json().seller.phone).toBeNull();
+});
+
 test('cancelling puts the stock back, as long as the side may still do it', async () => {
   const { seller, buyer, oil } = await scene();
   const place = async () => (await order(buyer, { [oil]: 2 })).json().id as string;

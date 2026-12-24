@@ -19,7 +19,7 @@ export const adminUserSchema = z
     emailVerified: z.boolean(),
     firstName: z.string(),
     lastName: z.string(),
-    phone: z.string(),
+    phone: z.string().nullable(),
     avatarUrl: z.string().nullable(),
     // Null for a staff account.
     role: appRoleSchema.nullable(),

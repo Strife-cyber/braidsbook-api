@@ -76,8 +76,6 @@ export async function importIdentity(ctx: Ctx) {
         ctx.report.guess('country unknown: set to CA (nothing to go on)');
       }
     }
-    if (!orNull(u.phone))
-      ctx.report.guess('empty phone kept as empty text (phone is required in the new schema)');
 
     userCountry.set(u.id, country);
     userEmail.set(u.id, text(u.email));
@@ -85,7 +83,7 @@ export async function importIdentity(ctx: Ctx) {
       user_id: id,
       first_name: text(u.firstname),
       last_name: text(u.lastname),
-      phone: text(u.phone),
+      phone: orNull(u.phone),
       country_code: country,
       language: ['ang', 'english', 'en'].includes(text(u.langue)) ? 'en' : 'fr',
       avatar_file_id: ctx.files.idFor(u.pp_link, asDate(u.created_date)),

@@ -13329,6 +13329,11 @@
           "email": {
             "type": "string"
           },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          },
           "firstName": {
             "type": "string",
             "minLength": 1,
@@ -13336,12 +13341,8 @@
           },
           "lastName": {
             "type": "string",
-            "minLength": 1,
+            "default": "",
             "maxLength": 100
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9]\\d{6,14}$"
           },
           "countryCode": {
             "type": "string",
@@ -13351,11 +13352,6 @@
           "language": {
             "$ref": "#/components/schemas/Language"
           },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 128
-          },
           "referralCode": {
             "type": "string",
             "maxLength": 32
@@ -13363,12 +13359,9 @@
         },
         "required": [
           "email",
-          "firstName",
-          "lastName",
-          "phone",
+          "password",
           "countryCode",
-          "language",
-          "password"
+          "language"
         ]
       },
       "UserDto": {
@@ -13389,7 +13382,10 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "countryCode": {
             "type": "string"
@@ -13814,12 +13810,8 @@
           },
           "lastName": {
             "type": "string",
-            "minLength": 1,
+            "default": "",
             "maxLength": 100
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9]\\d{6,14}$"
           },
           "countryCode": {
             "type": "string",
@@ -13840,9 +13832,6 @@
           }
         },
         "required": [
-          "firstName",
-          "lastName",
-          "phone",
           "countryCode",
           "language",
           "idToken"
@@ -14168,7 +14157,10 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "countryCode": {
             "type": "string"
@@ -14259,7 +14251,6 @@
           },
           "lastName": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 100
           },
           "phone": {
@@ -17513,7 +17504,10 @@
             ]
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visits": {
             "type": "integer",
@@ -17638,7 +17632,10 @@
             ]
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visits": {
             "type": "integer",
@@ -18776,7 +18773,10 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -20731,7 +20731,10 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "avatarUrl": {
             "type": [
@@ -20857,7 +20860,10 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "avatarUrl": {
             "type": [

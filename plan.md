@@ -93,6 +93,10 @@ Paths below are the *new* ones. "Old" lists the old routes the app calls. "Schem
 **A1. Register a client** (built: `POST /api/v2/auth/register/client`)
 - Old: `POST /auth/register`. New: `POST /api/v2/auth/register`.
 - Schema: `users`, `user_profiles`, `verification_codes`, `login_sessions`, `referrals` (if a code is given).
+- Decided 2026-12-24: a client sends `email`, `password`, `countryCode` and `language`. `firstName` and
+  `lastName` are optional; without them the name starts as the first word of the email, until the app sends
+  the real one with `PUT /me/profile`. `phone` is gone for clients (calls go through the app), so `UserDto.phone`,
+  `AdminUserDto.phone`, the salon's client list and team contacts can be null.
 - Notes: country and language are required (they drive currency and message language); the old
   `address` text is no longer part of registration (addresses become places, see C1). Response
   returns the session (access + refresh token) so the app does not need a second login call.
