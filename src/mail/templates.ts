@@ -103,40 +103,31 @@ export function notificationEmail(
   };
 }
 
-type TeamInvitation = { salon: string; code: string; link: string | null; days: number };
+type TeamInvitation = { salon: string; link: string; days: number };
 
 const invitationCopy = {
   fr: (p: TeamInvitation) => ({
     subject: `${p.salon} vous invite dans son équipe`,
-    intro: `Bonjour, ${p.salon} vous garde une place dans son équipe sur Braidsbook. Installez l’application Braidsbook Pro sur votre téléphone, puis rejoignez l’équipe :`,
+    intro: `Bonjour, ${p.salon} vous garde une place dans son équipe sur Braidsbook. Installez l’application Braidsbook Pro sur votre téléphone, puis touchez ce lien :`,
     join: 'Rejoindre l’équipe',
-    code: 'Ou touchez « Mon salon m’a invité » dans l’application, et tapez ce code :',
     outro: `L’invitation est valable ${p.days} jours. Vous ne l’attendiez pas ? Ignorez simplement ce message.`,
   }),
   en: (p: TeamInvitation) => ({
     subject: `${p.salon} invites you to their team`,
-    intro: `Hello! ${p.salon} is keeping a spot for you in their team on Braidsbook. Install the Braidsbook Pro app on your phone, then join them:`,
+    intro: `Hello! ${p.salon} is keeping a spot for you in their team on Braidsbook. Install the Braidsbook Pro app on your phone, then tap this link:`,
     join: 'Join the team',
-    code: 'Or tap “My salon invited me” in the app, and type this code:',
     outro: `The invitation works for ${p.days} days. Not expecting it? Just ignore this message.`,
   }),
 } satisfies Record<Language, unknown>;
 
 export function teamInvitationEmail(language: Language, p: TeamInvitation): MailContent {
   const text = invitationCopy[language](p);
-  const button = p.link
-    ? [
-        `<a href="${escapeHtml(p.link)}" style="display:inline-block;padding:14px 28px;border-radius:28px;background:#a55f21;color:#ffffff;font-weight:bold;text-decoration:none">${escapeHtml(text.join)}</a>`,
-      ]
-    : [];
   return {
     subject: text.subject,
-    text: [text.intro, ...(p.link ? [p.link] : []), text.code, p.code, text.outro].join('\n\n'),
+    text: [text.intro, p.link, text.outro].join('\n\n'),
     html: layout(language, text.subject, [
       escapeHtml(text.intro),
-      ...button,
-      escapeHtml(text.code),
-      `<strong style="font-size:28px;letter-spacing:4px">${escapeHtml(p.code)}</strong>`,
+      `<a href="${escapeHtml(p.link)}" style="display:inline-block;padding:14px 28px;border-radius:28px;background:#a55f21;color:#ffffff;font-weight:bold;text-decoration:none">${escapeHtml(text.join)}</a>`,
       escapeHtml(text.outro),
     ]),
   };
