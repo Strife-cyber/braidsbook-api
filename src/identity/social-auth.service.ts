@@ -5,7 +5,7 @@ import { SessionService } from '../auth/session.service.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
-import { socialLogins, users } from '../db/schema/index.js';
+import { loginSessions, socialLogins, users } from '../db/schema/index.js';
 import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
@@ -48,14 +48,10 @@ export class SocialAuthService {
     if (!found) {
       found = await findAuthUser(this.db, eq(users.email, token.email));
       if (!found) throw new AppError('auth.social_signup_required');
-      await this.db
-        .insert(socialLogins)
-        .values({
-          provider: token.provider,
-          providerUserId: token.providerUserId,
-          userId: found.user.id,
-        })
-        .onConflictDoNothing();
+      await this.link(found.user, token);
+      if (!found.user.emailVerified) {
+        found = { ...found, user: { ...found.user, emailVerified: true, passwordHash: null } };
+      }
     }
 
     assertCanSignIn(found, this.clock.now());
@@ -66,6 +62,28 @@ export class SocialAuthService {
       language: found.profile.language,
     });
     return toAuthResponse(found, session);
+  }
+
+  // Nobody proved the email of an unverified account: whoever chose its password may not own the
+  // address. The provider just proved it, so that password and its sessions stop working.
+  private async link(user: { id: string; emailVerified: boolean }, token: VerifiedWithEmail) {
+    await this.db.transaction(async (tx) => {
+      if (!user.emailVerified) {
+        await tx
+          .update(users)
+          .set({ emailVerified: true, passwordHash: null })
+          .where(eq(users.id, user.id));
+        await tx.delete(loginSessions).where(eq(loginSessions.userId, user.id));
+      }
+      await tx
+        .insert(socialLogins)
+        .values({
+          provider: token.provider,
+          providerUserId: token.providerUserId,
+          userId: user.id,
+        })
+        .onConflictDoNothing();
+    });
   }
 
   async registerClient(body: z.infer<typeof socialRegisterClientSchema>) {

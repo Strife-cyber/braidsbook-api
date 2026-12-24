@@ -115,6 +115,32 @@ test('a social sign-in links to the existing account with the same verified emai
   expect(links).toHaveLength(1);
 });
 
+test('a social sign-in to an unverified account ends its password and sessions', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  const password = 'chosen by someone else';
+  const registered = await send('register/client', { ...profile, email, password });
+  const { refreshToken } = registered.json();
+  const { idToken } = fakeToken({ email });
+
+  const res = await send('social', { idToken });
+  expect(res.statusCode).toBe(200);
+  expect(res.json().user).toMatchObject({ id: registered.json().user.id, emailVerified: true });
+  const [row] = await sql`SELECT password_hash, email_verified FROM users WHERE email = ${email}`;
+  expect(row).toMatchObject({ password_hash: null, email_verified: true });
+  expect((await send('login', { email, password })).json().code).toBe('auth.invalid_credentials');
+  expect((await send('refresh', { refreshToken })).statusCode).toBe(401);
+  expect((await send('refresh', { refreshToken: res.json().refreshToken })).statusCode).toBe(200);
+});
+
+test('a social sign-in to a verified account keeps its password', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  const password = 'correct horse battery';
+  await send('register/client', { ...profile, email, password });
+  await sql`UPDATE users SET email_verified = true WHERE email = ${email}`;
+  expect((await send('social', { idToken: fakeToken({ email }).idToken })).statusCode).toBe(200);
+  expect((await send('login', { email, password })).statusCode).toBe(200);
+});
+
 test('an unverified or missing email is refused', async () => {
   const unverified = fakeToken({ emailVerified: false });
   expect((await send('social', { idToken: unverified.idToken })).json().code).toBe(
