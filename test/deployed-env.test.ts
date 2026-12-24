@@ -27,6 +27,8 @@ test('an API reached over https refuses the public local keys', () => {
 
 test('an API reached over https does not print mails and their codes', () => {
   expect(() => loadEnv({ ...reachable, SMTP_HOST: undefined })).toThrow('SMTP_HOST');
+  const upper = { ...reachable, PUBLIC_URL: 'HTTPS://backend-staging.example.com' };
+  expect(() => loadEnv({ ...upper, SMTP_HOST: undefined })).toThrow('SMTP_HOST');
 });
 
 test('a local API keeps the local keys and printed mails', () => {

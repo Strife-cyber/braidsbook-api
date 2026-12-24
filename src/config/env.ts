@@ -18,7 +18,7 @@ const originsSchema = z
     message: 'Addresses like https://www.example.com, separated by commas',
   });
 
-const isReachable = (env: { PUBLIC_URL: string }) => env.PUBLIC_URL.startsWith('https://');
+const isReachable = (env: { PUBLIC_URL: string }) => new URL(env.PUBLIC_URL).protocol === 'https:';
 
 const schema = z
   .object({

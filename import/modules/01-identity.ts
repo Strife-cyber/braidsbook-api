@@ -128,7 +128,9 @@ export async function importAdmins(ctx: Ctx) {
       ctx.report.drop('Admin', 'blocked admin with an app account: no access given');
       continue;
     }
-    if (account && account.status !== 'active') {
+    if (existing && account?.status !== 'active') {
+      // Still mapped: the catalogue takes its author from it, which needs no access.
+      ctx.ids.set('admin', a.id, existing);
       ctx.report.drop('Admin', 'admin whose app account is blocked or suspended: no access given');
       continue;
     }

@@ -50,8 +50,7 @@ export class SocialAuthService {
       if (!found) throw new AppError('auth.social_signup_required');
       // Before the link: a refused sign-in must leave the account as it was.
       assertCanSignIn(found, this.clock.now());
-      await this.link(found.user, token);
-      if (!found.user.emailVerified) {
+      if (await this.link(found.user, token)) {
         found = { ...found, user: { ...found.user, emailVerified: true, passwordHash: null } };
       }
     }
@@ -67,14 +66,19 @@ export class SocialAuthService {
   }
 
   // Nobody proved the email of an unverified account: whoever chose its password may not own the
-  // address. The provider just proved it, so that password and its sessions stop working.
+  // address. The provider just proved it, so that password and its sessions stop working. Only if
+  // the row is still unverified: a reset finished in the meantime proved the address and keeps its
+  // new password. True when the account was taken back.
   private async link(user: { id: string; emailVerified: boolean }, token: VerifiedWithEmail) {
-    await this.db.transaction(async (tx) => {
-      if (!user.emailVerified) {
-        await tx
-          .update(users)
-          .set({ emailVerified: true, passwordHash: null })
-          .where(eq(users.id, user.id));
+    return this.db.transaction(async (tx) => {
+      const taken = user.emailVerified
+        ? []
+        : await tx
+            .update(users)
+            .set({ emailVerified: true, passwordHash: null })
+            .where(and(eq(users.id, user.id), eq(users.emailVerified, false)))
+            .returning({ id: users.id });
+      if (taken.length > 0) {
         await tx.delete(loginSessions).where(eq(loginSessions.userId, user.id));
       }
       await tx
@@ -85,6 +89,7 @@ export class SocialAuthService {
           userId: user.id,
         })
         .onConflictDoNothing();
+      return taken.length > 0;
     });
   }
 

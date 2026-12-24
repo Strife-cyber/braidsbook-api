@@ -52,7 +52,7 @@ async function run(users: object[], admins: object[]) {
   const user = (email: string) => rows('users').find((row) => row.email === email);
   const grant = (email: string) =>
     rows('administrators').find((row) => row.user_id === user(email)?.id);
-  return { user, grant };
+  return { user, grant, ids: ctx.ids };
 }
 
 test('an admin with a verified app account keeps that account and its password', async () => {
@@ -77,4 +77,7 @@ test('a blocked or suspended app account with an admin email gets no grant', asy
   );
   expect(r.grant('a@braidsbook.com')).toBeUndefined();
   expect(r.grant('b@braidsbook.com')).toBeUndefined();
+  // Still known as the old admins, for the hairstyles they wrote.
+  expect(r.ids.find('admin', 1)).toBe(r.user('a@braidsbook.com')?.id);
+  expect(r.ids.find('admin', 2)).toBe(r.user('b@braidsbook.com')?.id);
 });
