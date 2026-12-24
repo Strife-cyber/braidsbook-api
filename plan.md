@@ -204,13 +204,15 @@ Changes for the app in registration (beyond G1 to G10):
 
 Built shapes (camelCase, all return `201 { user, accessToken, refreshToken, expiresIn }`, rate limit
 policy `register`):
-- **Client:** `email`, `password` (8 to 128), `firstName`, `lastName`, `phone` (E.164), `countryCode`
-  (must exist in `countries`), `language` (`fr` or `en`), optional `referralCode`.
-- **Hairdresser:** the client fields plus `serviceMode`, `place { label, latitude, longitude,
+- **Client:** `email`, `password` (8 to 128), `countryCode` (must exist in `countries`), `language` (`fr` or
+  `en`), optional `firstName`, `lastName` and `referralCode`.
+- **Hairdresser:** `email`, `password`, `firstName`, `lastName`, `countryCode`, `language`, optional `phone`
+  (E.164; nobody needs one since 2026-12-24, calls go through the app), plus `serviceMode`, `place { label, latitude, longitude,
   countryCode, googlePlaceId? }`, optional `travelFee` (Money), `bio`, `weeklyHours [{ weekday,
   startTime, endTime }]`, `services [{ hairstyleId, price (Money), durationMinutes }]`.
-- **Salon owner:** the client fields plus `salon { name, description?, phone, email, place,
-  openingHours [{ weekday, startTime, endTime }] }`.
+- **Salon owner:** the hairdresser's personal fields plus `salon { name, description?, phone?, email?, place,
+  openingHours [{ weekday, startTime, endTime }], services? }`. The email is the owner's when left out;
+  `services` are those of a hairdresser, so the salon goes live with them.
 - Errors: `auth.email_taken` (409), `registration.country_unsupported`,
   `registration.unknown_hairstyle`, `registration.currency_mismatch` (422), `common.validation_failed`
   with per-field errors (422), `common.too_many_requests` (429).
@@ -256,6 +258,9 @@ temps_moy, description, images }], currentPage, totalPages, totalElements, ... }
   directly and sends the chosen place (A2). Add it only if the Google key must leave the app.
 - **Picture URLs:** public pictures are `FILES_PUBLIC_URL` + storage key; imported pictures keep their old
   absolute URL until they are copied. Private files will need signed URLs instead.
+- **`GET /hairstyles/usual-prices?countryCode=`** (new, public, 2026-12-24): `[{ hairstyleId, price, durationMinutes }]`,
+  the median of what hairdressers and salons of that country ask, rounded to 5.00 (500 XAF) and 15 minutes. It
+  fills in the prices at sign-up, in place of `prix_moy` and `temps_moy`. Hairstyles nobody offers are left out.
 
 **B2. Hairdressers list and search** (built): `GET /api/v2/hairdressers`, public. One route replaces
 `GET /users/hairdressers`, `/users/list/hdrs`, `/users/list/hdrs/hstl` and the three home feeds
@@ -670,7 +675,7 @@ client is choosing, the first to commit wins and the other gets a clear error co
 - A suspended or pending member keeps working on their own account, as before.
 - New: push and mail to the member (approved, suspended, reactivated, removed) and to the owner (left). Every change is
   kept in `audit_log` for F8.
-- `POST /salons/{id}/employees` `{ firstName, lastName, email, phone, language?, role? }` (built 2026-12-22) answers the
+- `POST /salons/{id}/employees` `{ firstName, lastName, email, phone?, language?, role? }` (built 2026-12-22) answers the
   member, active at once. No `temp_password` nor `welcome_email_sent`: the mail tells the employee to use "forgot
   password" with their address, so only they know the password. `pp_link` and `notes` are gone. The country and place are
   the salon's. A phone number may be shared, as at registration; a known email is `auth.email_taken` (invite them, F3).

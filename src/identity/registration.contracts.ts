@@ -29,7 +29,9 @@ export const personFields = {
   countryCode,
   language: languageSchema,
 };
-const person = { ...personFields, password };
+// Nobody needs a phone number: calls go through the app.
+const optionalPhone = phone.optional();
+const person = { ...personFields, phone: optionalPhone, password };
 
 // A client only needs an email and a password. The app asks the name right after.
 export const registerClientSchema = z.object({
@@ -43,6 +45,22 @@ export const registerClientSchema = z.object({
   referralCode: z.string().trim().toUpperCase().max(32).optional(),
 });
 
+const starterServices = z
+  .array(
+    z
+      .object({
+        hairstyleId: z.uuid(),
+        price: moneySchema,
+        durationMinutes: z.number().int().min(5).max(1440),
+      })
+      .meta({ id: 'ServiceInputDto' }),
+  )
+  .max(50)
+  .refine((list) => new Set(list.map((s) => s.hairstyleId)).size === list.length, {
+    message: 'each hairstyle can appear once',
+  })
+  .default([]);
+
 export const registerHairdresserSchema = z.object({
   ...person,
   serviceMode: serviceModeSchema,
@@ -50,21 +68,7 @@ export const registerHairdresserSchema = z.object({
   bio: z.string().trim().max(2000).default(''),
   place: placeInputSchema,
   weeklyHours: weeklyHoursSchema.default([]),
-  services: z
-    .array(
-      z
-        .object({
-          hairstyleId: z.uuid(),
-          price: moneySchema,
-          durationMinutes: z.number().int().min(5).max(1440),
-        })
-        .meta({ id: 'ServiceInputDto' }),
-    )
-    .max(50)
-    .refine((list) => new Set(list.map((s) => s.hairstyleId)).size === list.length, {
-      message: 'each hairstyle can appear once',
-    })
-    .default([]),
+  services: starterServices,
 });
 
 export const registerSalonOwnerSchema = z.object({
@@ -73,10 +77,12 @@ export const registerSalonOwnerSchema = z.object({
     .object({
       name: z.string().trim().min(1).max(150),
       description: z.string().trim().max(2000).default(''),
-      phone,
-      email,
+      phone: optionalPhone,
+      // The owner's when left out.
+      email: email.optional(),
       place: placeInputSchema,
       openingHours: weeklyHoursSchema.default([]),
+      services: starterServices,
     })
     .meta({ id: 'SalonInputDto' }),
 });

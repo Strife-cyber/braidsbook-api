@@ -115,6 +115,9 @@ test('the hairdresser’s phone comes with the yes, and a salon gives its own', 
     startsAt: '2029-03-03T10:00:00Z',
   });
   expect(await seen(id, as.client(people.ben))).toBe('+33100000000');
+  await t.sql`UPDATE salons SET phone = '' WHERE id = ${salonId}`;
+  expect(await seen(id, as.client(people.ben))).toBeNull();
+  await t.sql`UPDATE salons SET phone = '+33100000000' WHERE id = ${salonId}`;
   await t.sql`DELETE FROM reservations WHERE id = ${id}`;
 });
 

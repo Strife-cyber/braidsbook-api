@@ -1586,6 +1586,49 @@
         "security": []
       }
     },
+    "/api/v2/hairstyles/usual-prices": {
+      "get": {
+        "operationId": "Hairstyle_listUsualPrices",
+        "parameters": [
+          {
+            "name": "countryCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 2,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsualPriceListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "hairstyles"
+        ],
+        "security": []
+      }
+    },
     "/api/v2/hairdressers": {
       "get": {
         "operationId": "Hairdresser_list",
@@ -13662,7 +13705,6 @@
           "email",
           "firstName",
           "lastName",
-          "phone",
           "countryCode",
           "language",
           "password",
@@ -13700,12 +13742,18 @@
             "items": {
               "$ref": "#/components/schemas/OpeningHourDto"
             }
+          },
+          "services": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceInputDto"
+            }
           }
         },
         "required": [
           "name",
-          "phone",
-          "email",
           "place"
         ]
       },
@@ -13750,7 +13798,6 @@
           "email",
           "firstName",
           "lastName",
-          "phone",
           "countryCode",
           "language",
           "password",
@@ -13901,7 +13948,6 @@
         "required": [
           "firstName",
           "lastName",
-          "phone",
           "countryCode",
           "language",
           "serviceMode",
@@ -13946,7 +13992,6 @@
         "required": [
           "firstName",
           "lastName",
-          "phone",
           "countryCode",
           "language",
           "salon",
@@ -14806,6 +14851,35 @@
           "total",
           "hasNext"
         ]
+      },
+      "UsualPriceDto": {
+        "type": "object",
+        "properties": {
+          "hairstyleId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "hairstyleId",
+          "price",
+          "durationMinutes"
+        ]
+      },
+      "UsualPriceListDto": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/UsualPriceDto"
+        }
       },
       "HairdresserDto": {
         "type": "object",
@@ -18864,8 +18938,7 @@
         "required": [
           "firstName",
           "lastName",
-          "email",
-          "phone"
+          "email"
         ]
       },
       "ChangeRoleDto": {

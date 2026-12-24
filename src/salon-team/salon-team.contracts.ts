@@ -48,7 +48,7 @@ export const createEmployeeSchema = z.object({
   firstName: personFields.firstName,
   lastName: personFields.lastName,
   email: personFields.email,
-  phone: personFields.phone,
+  phone: personFields.phone.optional(),
   // The owner's language when left out.
   language: personFields.language.optional(),
   role: staffRoleSchema.default('junior_stylist'),
