@@ -22,7 +22,7 @@ afterAll(() => t.stop());
 type As = NonNullable<Parameters<typeof t.call>[2]>;
 const newEmail = () => `${uuidv7()}@example.com`;
 const codeSentTo = (email: string) => {
-  const code = /\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/.exec(inbox.lastTo(email)?.text ?? '')?.[0];
+  const code = /\/api\/v2\/join#([A-Z0-9]{8})\s/.exec(inbox.lastTo(email)?.text ?? '')?.[1];
   if (!code) throw new Error('no code in the last mail');
   return code;
 };
@@ -45,7 +45,7 @@ const noticesOf = async (userId: string) =>
       AND data->>'userId' = ${userId} AND data->>'channel' = 'email' ORDER BY created_on`
   ).map((row) => row.notice);
 
-test('someone new types the code, brings their name and password, and is in the team', async () => {
+test('someone new opens the link, brings their name and password, and is in the team', async () => {
   const { salon, owner, url, invite, team } = await newSalon();
   await t.fixtures.salonService(salon.id, braids);
   const email = newEmail();
@@ -59,7 +59,7 @@ test('someone new types the code, brings their name and password, and is in the 
   const code = codeSentTo(email);
   expect(inbox.lastTo(email)?.subject).toBe('Chez Mail vous invite dans son équipe');
 
-  const found = await find(` ${code.toLowerCase().replace('-', ' ')} `);
+  const found = await find(` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `);
   expect(found.statusCode).toBe(200);
   expect(found.json()).toMatchObject({
     salon: { id: salon.id, name: 'Chez Mail', logoUrl: null, place: { id: salon.placeId } },
@@ -258,9 +258,9 @@ test('the link keeps the code away from servers, and its page opens the app', as
   expect(joinLink({ ...env, PUBLIC_URL: 'https://api.example.com' }, 'ABCDEFGH')).toBe(
     'https://api.example.com/api/v2/join#ABCDEFGH',
   );
-  expect(joinLink({ ...env, PUBLIC_URL: undefined }, 'ABCDEFGH')).toBeNull();
   const live = { ...process.env, NODE_ENV: 'production', PUBLIC_URL: 'http://api.example.com' };
   expect(() => loadEnv(live)).toThrow('PUBLIC_URL');
+  expect(() => loadEnv({ ...live, PUBLIC_URL: undefined })).toThrow('PUBLIC_URL');
   const page = await t.get('join');
   expect(page.statusCode).toBe(200);
   expect(page.headers['content-type']).toBe('text/html; charset=utf-8');

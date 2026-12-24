@@ -33,7 +33,7 @@ import type {
   FoundInvitationDto,
 } from './email-invitation.contracts.js';
 import { InvitationService, invitationDays } from './invitation.service.js';
-import { hashInvitationCode, newInvitationCode, readableCode } from './invitation-code.js';
+import { hashInvitationCode, newInvitationCode } from './invitation-code.js';
 import { joinLink } from './join-page.js';
 import { TeamMemberService } from './team-member.service.js';
 
@@ -76,10 +76,9 @@ export class EmailInvitationService {
       const code = newInvitationCode();
       const days = await this.settings.get(invitationDays, tx);
       const invitation = await this.save(tx, { salonId, email, invitedBy: ownerId }, code, days);
-      const link = joinLink(this.env, code);
-      const mail = { salon: salon.name, code: readableCode(code), link, days };
+      const mail = { salon: salon.name, link: joinLink(this.env, code), days };
       const content = teamInvitationEmail(invited?.language ?? salon.language, mail);
-      // Last: a mail that does not leave undoes all this, and the code they have keeps working.
+      // Last: a mail that does not leave undoes all this, and the link they have keeps working.
       await this.mailer.send({ to: email, ...content });
       return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
     });
