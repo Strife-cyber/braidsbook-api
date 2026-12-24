@@ -18,7 +18,9 @@ const originsSchema = z
     message: 'Addresses like https://www.example.com, separated by commas',
   });
 
-const isReachable = (env: { PUBLIC_URL: string }) => new URL(env.PUBLIC_URL).protocol === 'https:';
+// A malformed address is left to the PUBLIC_URL check, which names the field.
+const isReachable = (env: { PUBLIC_URL: string }) =>
+  URL.canParse(env.PUBLIC_URL) && new URL(env.PUBLIC_URL).protocol === 'https:';
 
 const schema = z
   .object({

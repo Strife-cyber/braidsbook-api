@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
 import { AppError } from '../src/common/errors/app-error.js';
+import { SocialAuthService } from '../src/identity/social-auth.service.js';
 import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
@@ -154,6 +155,29 @@ test('a refused social sign-in leaves an unverified account as it was', async ()
   const links = await sql`SELECT 1 FROM social_logins s JOIN users u ON u.id = s.user_id
     WHERE u.email = ${email}`;
   expect(links).toHaveLength(0);
+});
+
+test('a reset that lands during a social sign-in keeps its new password', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  await send('register/client', { ...profile, email, password: 'chosen by someone else' });
+  type Linker = { link: (user: { id: string }, token: unknown) => Promise<boolean> };
+  const service = app.get(SocialAuthService) as unknown as Linker;
+  const link = service.link.bind(service);
+  // The reset finishes after the sign-in read the account and before it links the provider.
+  service.link = async (user, token) => {
+    await sql`UPDATE users SET email_verified = true, password_hash = 'set-by-the-reset'
+      WHERE id = ${user.id}`;
+    return link(user, token);
+  };
+  try {
+    const res = await send('social', { idToken: fakeToken({ email }).idToken });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user.emailVerified).toBe(true);
+  } finally {
+    service.link = link;
+  }
+  const [row] = await sql`SELECT password_hash FROM users WHERE email = ${email}`;
+  expect(row?.password_hash).toBe('set-by-the-reset');
 });
 
 test('an unverified or missing email is refused', async () => {

@@ -37,3 +37,7 @@ test('a local API keeps the local keys and printed mails', () => {
     loadEnv({ ...local, SMTP_HOST: undefined, LIVEKIT_API_SECRET: undefined }),
   ).not.toThrow();
 });
+
+test('a malformed public address is reported as such', () => {
+  expect(() => loadEnv({ ...reachable, PUBLIC_URL: 'not a url' })).toThrow('PUBLIC_URL');
+});
