@@ -48,6 +48,8 @@ export class SocialAuthService {
     if (!found) {
       found = await findAuthUser(this.db, eq(users.email, token.email));
       if (!found) throw new AppError('auth.social_signup_required');
+      // Before the link: a refused sign-in must leave the account as it was.
+      assertCanSignIn(found, this.clock.now());
       await this.link(found.user, token);
       if (!found.user.emailVerified) {
         found = { ...found, user: { ...found.user, emailVerified: true, passwordHash: null } };

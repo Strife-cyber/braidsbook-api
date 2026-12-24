@@ -80,7 +80,12 @@ export class PenaltyService {
             isNull(reservationCancellations.cancelledBy),
             ne(reservationCancellations.cancelledBy, reservations.clientId),
           ),
-          or(isNull(reservationSearches.outcome), ne(reservationSearches.outcome, 'client_chose')),
+          // A refusal is an answer, even when the client then chose someone the search found.
+          or(
+            ne(reservations.status, 'cancelled'),
+            isNull(reservationSearches.outcome),
+            ne(reservationSearches.outcome, 'client_chose'),
+          ),
         ),
       )
       .orderBy(desc(reservations.createdAt), desc(reservations.id))

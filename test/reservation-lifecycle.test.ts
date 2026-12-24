@@ -159,3 +159,20 @@ test('requests replaced by a choice in the search are not missed answers', async
   const [account] = await t.sql`SELECT status FROM users WHERE id = ${pro.id}`;
   expect(account?.status).toBe('active');
 });
+
+test('a refusal still counts as an answer when the client then chose someone else', async () => {
+  const pro = await professional();
+  const miss = async (day: number) => {
+    const id = await booking(pro, 'pending', `2025-04-0${day}T08:00:00Z`);
+    await jobs.run(expireReservation, { reservationId: id });
+  };
+  await miss(1);
+  await miss(2);
+  const refused = await booking(pro, 'refused', '2025-04-03T08:00:00Z');
+  await t.sql`INSERT INTO reservation_searches
+    (reservation_id, started_at, search_until, closed_at, outcome)
+    VALUES (${refused}, now(), now(), now(), 'client_chose')`;
+  await miss(4);
+  const [account] = await t.sql`SELECT status FROM users WHERE id = ${pro.id}`;
+  expect(account?.status).toBe('active');
+});

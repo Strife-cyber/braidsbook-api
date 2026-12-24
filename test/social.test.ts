@@ -141,6 +141,21 @@ test('a social sign-in to a verified account keeps its password', async () => {
   expect((await send('login', { email, password })).statusCode).toBe(200);
 });
 
+test('a refused social sign-in leaves an unverified account as it was', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  const password = 'correct horse battery';
+  await send('register/client', { ...profile, email, password });
+  await sql`UPDATE users SET status = 'blocked' WHERE email = ${email}`;
+  const res = await send('social', { idToken: fakeToken({ email }).idToken });
+  expect(res.json().code).toBe('auth.account_blocked');
+  const [row] = await sql`SELECT password_hash, email_verified FROM users WHERE email = ${email}`;
+  expect(row?.password_hash).not.toBeNull();
+  expect(row?.email_verified).toBe(false);
+  const links = await sql`SELECT 1 FROM social_logins s JOIN users u ON u.id = s.user_id
+    WHERE u.email = ${email}`;
+  expect(links).toHaveLength(0);
+});
+
 test('an unverified or missing email is refused', async () => {
   const unverified = fakeToken({ emailVerified: false });
   expect((await send('social', { idToken: unverified.idToken })).json().code).toBe(
