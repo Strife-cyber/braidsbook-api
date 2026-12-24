@@ -103,6 +103,12 @@ export const fr = {
     'Cette personne n’a pas encore répondu à votre invitation.',
   'problem.salon.already_in_a_team.title': 'Déjà dans un salon',
   'problem.salon.already_in_a_team.detail': 'Cette personne fait déjà partie d’un salon.',
+  'problem.salon.invitation_invalid.title': 'Cette invitation ne fonctionne pas',
+  'problem.salon.invitation_invalid.detail':
+    'Vérifiez le code, ou demandez au salon de vous en envoyer une nouvelle.',
+  'problem.salon.team_full.title': 'L’équipe est complète',
+  'problem.salon.team_full.detail':
+    'L’abonnement de ce salon ne permet pas d’ajouter quelqu’un. Demandez au salon de faire de la place.',
   'problem.salon.member_status_conflict.title': 'Impossible pour le moment',
   'problem.salon.member_status_conflict.detail':
     'Cette action ne correspond pas au statut actuel de ce membre de l’équipe.',

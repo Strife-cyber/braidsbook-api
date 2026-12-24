@@ -101,6 +101,12 @@ export const en = {
   'problem.salon.already_invited.detail': 'This person has not answered your invitation yet.',
   'problem.salon.already_in_a_team.title': 'Already in a salon',
   'problem.salon.already_in_a_team.detail': 'This person already belongs to a salon.',
+  'problem.salon.invitation_invalid.title': 'This invitation does not work',
+  'problem.salon.invitation_invalid.detail':
+    'Check the code, or ask the salon to send you a new one.',
+  'problem.salon.team_full.title': 'The team is full',
+  'problem.salon.team_full.detail':
+    'The plan of this salon does not allow any more hairdressers. Ask the salon to make room.',
   'problem.salon.member_status_conflict.title': 'Not possible right now',
   'problem.salon.member_status_conflict.detail':
     'This does not apply to the current status of this team member.',

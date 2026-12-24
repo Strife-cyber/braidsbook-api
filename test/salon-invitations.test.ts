@@ -34,7 +34,7 @@ const expire = (hairdresserId: string) =>
   t.sql`UPDATE salon_invitations SET expires_at = now() - interval '1 minute'
     WHERE hairdresser_id = ${hairdresserId}`;
 
-test('an accepted invitation makes a member the owner still approves', async () => {
+test('an accepted invitation makes a member at once', async () => {
   const [{ salon, owner, url, invite }, other, pro] = [
     await newSalon(),
     await newSalon('Other'),
@@ -66,7 +66,7 @@ test('an accepted invitation makes a member the owner still approves', async () 
   expect((await t.call('GET', url, owner)).json().total).toBe(0);
   const team = (await t.call('GET', `salons/${salon.id}/hairdressers`, owner)).json();
   expect(team.items).toMatchObject([
-    { hairdresserId: pro.id, status: 'pending', role: 'junior_stylist' },
+    { hairdresserId: pro.id, status: 'active', role: 'junior_stylist' },
   ]);
   expect((await invite(pro.id)).json().code).toBe('salon.already_in_a_team');
   expect(await noticesOf(pro.id)).toEqual([

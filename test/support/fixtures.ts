@@ -88,6 +88,20 @@ export class Fixtures {
       VALUES (${hairdresserId}, ${salonId}, 3, ${status})`;
   }
 
+  // The plan of a salon owner that allows so many active members.
+  async teamLimit(ownerId: string, amount: number) {
+    const plan = uuidv7();
+    await this
+      .sql`INSERT INTO plans (id, code, price, currency) VALUES (${plan}, ${plan}, 900, 'EUR')`;
+    await this.sql`INSERT INTO plan_limits (plan_id, resource, max_amount)
+      VALUES (${plan}, 'team_members', ${amount})`;
+    await this
+      .sql`INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES (${ownerId}, ${ownerId})`;
+    await this.sql`INSERT INTO subscriptions (id, user_id, plan_id, stripe_subscription_id, status,
+        current_period_start, current_period_end)
+      VALUES (${uuidv7()}, ${ownerId}, ${plan}, ${plan}, 'active', '2020-01-01', '2040-01-01')`;
+  }
+
   async hairstyle(name: string, official = true) {
     const id = uuidv7();
     const author = await this.user('admin');

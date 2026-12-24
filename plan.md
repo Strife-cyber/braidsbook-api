@@ -694,10 +694,21 @@ client is choosing, the first to commit wins and the other gets a clear error co
 | `POST /invitations/{id}/accept`, `/reject` | `POST /me/salon-invitations/{salonId}/accept`, `/decline` (204) |
 
 - Answered and expired invitations are not listed (`status` is gone). They last 7 days (`salon.invitation_days`).
-- As before, whoever accepts is `pending` until the owner approves them (F2). Accepting drops their other invitations.
+- Whoever accepts is in the team at once (decided 2026-12-24; before, the owner approved them): the owner chose them by
+  inviting them. Accepting drops their other invitations.
 - `salon.already_invited`, `salon.already_in_a_team`; anything else that is not theirs or has expired is `404`.
 - Invitable people are found by name with `GET /hairdressers?search=`; searching by email or username is gone.
 - New: the owner is told of the answer, by push and mail like the invitation itself.
+- **By email** (built 2026-12-24): the owner types an email, nothing else. The mail holds a code (8 letters and digits) and
+  a link; the person brings their own name and password, or the hairdresser account they have. `email_invitations`.
+  - Owner: `POST /salons/{id}/email-invitations { email }` (again for the same email: a new code), `GET` (a page of
+    `{ id, email, expiresAt }`), `DELETE .../{invitationId}`. A client's or an owner's email is `auth.email_taken`.
+  - Whoever has the code: `POST /email-invitations/find { code }` answers `{ salon, email, hasAccount }`; then
+    `POST /email-invitations/register { code, firstName, lastName, password, language }` (a session, like F1 sign-up, with
+    the email confirmed) or, logged in as a hairdresser, `POST /email-invitations/accept { code }`.
+  - A wrong, used or expired code is `salon.invitation_invalid`; a team that is full when they join is `salon.team_full`.
+  - The link is `PUBLIC_URL/api/v2/join#CODE`: a small page that opens the app (`braidsbookpro://open/join/invitation#CODE`) and
+    shows the code. Without `PUBLIC_URL` the mail only has the code.
 
 **F4. Salon services** (`/salons/{id}/services`, `.../services/{id}/hairdressers`, pricing, `/catalog`):
 `salon_services`, `salon_service_hairdressers`.

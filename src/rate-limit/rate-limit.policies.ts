@@ -10,6 +10,7 @@ export const RATE_LIMIT_POLICIES = [
   'call',
   'livekit_webhook',
   'contact',
+  'team_invitation',
 ] as const;
 export type RateLimitPolicy = (typeof RATE_LIMIT_POLICIES)[number];
 
@@ -30,6 +31,7 @@ export const FALLBACK_LIMITS: Record<RateLimitPolicy, Limit> = {
   call: { limit: 10, windowSeconds: 60 },
   livekit_webhook: { limit: 6000, windowSeconds: 60 },
   contact: { limit: 5, windowSeconds: 3600 },
+  team_invitation: { limit: 30, windowSeconds: 3600 },
 };
 
 export const settingKey = (policy: RateLimitPolicy) => `rate_limit.${policy}`;

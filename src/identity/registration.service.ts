@@ -137,6 +137,19 @@ export class RegistrationService {
     });
   }
 
+  // Their email is proven: the code of the invitation came by mail.
+  registerInvited(
+    person: WithAccount<Person>,
+    placeId: string,
+    join: (tx: Tx, userId: string) => Promise<void>,
+  ): Promise<RegistrationResponse> {
+    const rows = async (tx: Tx, userId: string) => {
+      await this.createSalonHairdresser(tx, userId, placeId);
+      await join(tx, userId);
+    };
+    return this.register('hairdresser', person, undefined, rows, true);
+  }
+
   // An account opened by a salon: no password and no session. They follow the hours of the salon.
   async createStaff(
     person: Omit<Person, 'password'>,
@@ -145,14 +158,19 @@ export class RegistrationService {
   ): Promise<string> {
     const userId = uuidv7();
     await this.save(async (tx) => {
-      await this.createUser(tx, userId, 'hairdresser', person, null, undefined);
-      const calendarId = await this.createCalendar(tx, []);
-      await tx
-        .insert(hairdressers)
-        .values({ userId, serviceMode: 'pro_place', travelFee: 0, bio: '', placeId, calendarId });
+      const input = { ...person, emailVerified: false };
+      await this.createUser(tx, userId, 'hairdresser', input, null, undefined);
+      await this.createSalonHairdresser(tx, userId, placeId);
       await join(tx, userId);
     });
     return userId;
+  }
+
+  private async createSalonHairdresser(tx: Tx, userId: string, placeId: string): Promise<void> {
+    const calendarId = await this.createCalendar(tx, []);
+    await tx
+      .insert(hairdressers)
+      .values({ userId, serviceMode: 'pro_place', travelFee: 0, bio: '', placeId, calendarId });
   }
 
   private async save(work: (tx: Tx) => Promise<void>): Promise<void> {
@@ -169,17 +187,18 @@ export class RegistrationService {
     input: Person,
     social: SocialIdentity | undefined,
     createRoleRows: (tx: Tx, userId: string) => Promise<void>,
+    emailVerified = social !== undefined,
   ): Promise<RegistrationResponse> {
     const passwordHash = input.password ? await this.passwords.hash(input.password) : null;
     const userId = uuidv7();
     await this.save(async (tx) => {
-      await this.createUser(tx, userId, role, input, passwordHash, social);
+      await this.createUser(tx, userId, role, { ...input, emailVerified }, passwordHash, social);
       await createRoleRows(tx, userId);
       // A little later, once the app has registered the phone.
       const at = new Date(this.clock.now().getTime() + WELCOME_DELAY_MS);
       await this.notices.plan(tx, userId, { kind: 'welcome', role }, at);
     });
-    if (!social) await this.verification.sendCode(userId);
+    if (!emailVerified) await this.verification.sendCode(userId);
     const session = await this.sessions.start({
       userId,
       role: role satisfies RoleName,
@@ -197,7 +216,7 @@ export class RegistrationService {
         language: input.language,
         role,
         adminLevel: null,
-        emailVerified: social !== undefined,
+        emailVerified,
       },
       ...session,
     };
@@ -207,7 +226,7 @@ export class RegistrationService {
     tx: Tx,
     userId: string,
     role: RegistrationRole,
-    input: Person,
+    input: Person & { emailVerified: boolean },
     passwordHash: string | null,
     social: SocialIdentity | undefined,
   ): Promise<void> {
@@ -223,7 +242,7 @@ export class RegistrationService {
       email: input.email,
       roleId: ROLE_IDS[role],
       passwordHash,
-      emailVerified: social !== undefined,
+      emailVerified: input.emailVerified,
     });
     if (social) await tx.insert(socialLogins).values({ ...social, userId });
     await tx.insert(userProfiles).values({

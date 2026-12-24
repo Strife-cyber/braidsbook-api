@@ -12,6 +12,7 @@ import {
   couponRedemptions,
   coupons,
   devices,
+  emailInvitations,
   hairdresserFavorites,
   hairdresserPhotos,
   hairdressers,
@@ -154,6 +155,8 @@ export class AccountDeletionService {
       (id): id is string => id !== null && id !== undefined,
     );
 
+    const email = tx.select({ email: users.email }).from(users).where(eq(users.id, userId));
+    await tx.delete(emailInvitations).where(inArray(emailInvitations.email, email));
     await tx
       .update(users)
       .set({

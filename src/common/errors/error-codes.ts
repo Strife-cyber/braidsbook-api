@@ -39,6 +39,8 @@ export const ERROR_CODES = {
   'salon.currency_change': { status: 409 },
   'salon.already_invited': { status: 409 },
   'salon.already_in_a_team': { status: 409 },
+  'salon.invitation_invalid': { status: 404 },
+  'salon.team_full': { status: 409 },
   'salon.member_status_conflict': { status: 409 },
   'time_off.no_salon': { status: 409 },
   'time_off.overlap': { status: 409 },

@@ -140,27 +140,35 @@ export class InvitationService {
     return makePage(items, counted?.total ?? 0, page);
   }
 
-  // The owner still approves them, as for everyone who joins.
   async accept(target: Target): Promise<void> {
-    const { hairdresserId, salonId } = target;
     await this.db.transaction(async (tx) => {
-      // Two salons accepted at once: the second one sees the membership.
-      await tx
-        .select({ id: hairdressers.userId })
-        .from(hairdressers)
-        .where(eq(hairdressers.userId, hairdresserId))
-        .for('no key update');
+      await this.lockHairdresser(tx, target.hairdresserId);
       await this.take(tx, target);
-      await this.requireFree(tx, hairdresserId);
-      const [salon] = await tx
-        .select({ ownerId: salons.ownerId })
-        .from(salons)
-        .where(and(eq(salons.id, salonId), eq(salons.status, 'active')));
-      if (!salon) throw new AppError('common.not_found');
-      await this.members.addPending(tx, target);
-      await tx.delete(salonInvitations).where(eq(salonInvitations.hairdresserId, hairdresserId));
-      await this.tellOwner(tx, target, 'salon_invitation_accepted');
+      await this.join(tx, target);
     });
+  }
+
+  // Two salons accepted at once: the second one sees the membership.
+  async lockHairdresser(tx: Tx, hairdresserId: string): Promise<void> {
+    await tx
+      .select({ id: hairdressers.userId })
+      .from(hairdressers)
+      .where(eq(hairdressers.userId, hairdresserId))
+      .for('no key update');
+  }
+
+  // For whoever has just answered yes, however the salon invited them.
+  async join(tx: Tx, target: Target): Promise<void> {
+    const { hairdresserId, salonId } = target;
+    await this.requireFree(tx, hairdresserId);
+    const [salon] = await tx
+      .select({ id: salons.id })
+      .from(salons)
+      .where(and(eq(salons.id, salonId), eq(salons.status, 'active')));
+    if (!salon) throw new AppError('common.not_found');
+    await this.members.addInvited(tx, target);
+    await tx.delete(salonInvitations).where(eq(salonInvitations.hairdresserId, hairdresserId));
+    await this.tellOwner(tx, target, 'salon_invitation_accepted');
   }
 
   async decline(target: Target): Promise<void> {
@@ -178,7 +186,7 @@ export class InvitationService {
     if (taken.length === 0) throw new AppError('common.not_found');
   }
 
-  private async requireFree(tx: Tx, hairdresserId: string): Promise<void> {
+  async requireFree(tx: Tx, hairdresserId: string): Promise<void> {
     const [member] = await tx
       .select({ salonId: salonMembers.salonId })
       .from(salonMembers)
