@@ -32,10 +32,13 @@ interface OldUser {
 /** Module 1: users, their profile and avatar. */
 export const userCountry = new Map<number, string>();
 export const userEmail = new Map<number, string>();
+// The imported users rows by old id, so the admin step can see and change an account it grants.
+const userRow = new Map<number, Record<string, unknown>>();
 
 export async function importIdentity(ctx: Ctx) {
   userCountry.clear();
   userEmail.clear();
+  userRow.clear();
   const users = await readAll<OldUser>(
     ctx,
     `SELECT u.*, c.langue, c.timezone, l.lattitude AS lat, l.longitude AS lng FROM Utilisateur u
@@ -48,7 +51,7 @@ export async function importIdentity(ctx: Ctx) {
   for (const u of users) {
     const id = ctx.ids.make('user', u.id, asDate(u.created_date));
     const hash = text(u.password);
-    userRows.push({
+    const row: Record<string, unknown> = {
       id,
       email: text(u.email),
       role_id: ROLE[u.user_type],
@@ -58,7 +61,9 @@ export async function importIdentity(ctx: Ctx) {
       status: u.status === 'inactive' ? 'active' : u.status,
       suspended_until: u.status === 'suspended' ? asDate(u.suspended_until) : null,
       created_at: asDate(u.created_date) ?? new Date(),
-    });
+    };
+    userRows.push(row);
+    userRow.set(u.id, row);
     if (!hash.startsWith('$2'))
       ctx.report.guess('no usable password (demo accounts): imported without one');
 
@@ -112,18 +117,29 @@ export async function importAdmins(ctx: Ctx) {
     status: string;
   }>(ctx, 'SELECT * FROM Admin', 'Admin');
   const accounts = new Map(
-    [...userEmail].map(([oldId, email]) => [email.toLowerCase(), ctx.ids.get('user', oldId)]),
+    [...userEmail].map(([oldId, email]): [string, number] => [email.toLowerCase(), oldId]),
   );
   for (const a of admins) {
     const createdAt = asDate(a.created_date) ?? new Date();
-    const existing = accounts.get(text(a.email).toLowerCase());
+    const oldUserId = accounts.get(text(a.email).toLowerCase());
+    const existing = oldUserId === undefined ? undefined : ctx.ids.get('user', oldUserId);
+    const account = oldUserId === undefined ? undefined : userRow.get(oldUserId);
     if (existing && a.status === 'blocked') {
       ctx.report.drop('Admin', 'blocked admin with an app account: no access given');
       continue;
     }
+    if (account && account.status !== 'active') {
+      ctx.report.drop('Admin', 'admin whose app account is blocked or suspended: no access given');
+      continue;
+    }
     const id = existing ?? ctx.ids.make('admin', a.id, asDate(a.created_date));
     ctx.ids.set('admin', a.id, id);
-    if (existing) {
+    if (account && !account.email_verified) {
+      // Anyone could have opened that app account with the admin's email. Without a password,
+      // only the owner of the address gets in, by the reset code sent there.
+      account.password_hash = null;
+      ctx.report.guess('admin whose app account email was never verified: password reset needed');
+    } else if (existing) {
       ctx.report.guess('admin who also uses the app: the app password is the one kept');
     } else {
       add(ctx, 'users', {
