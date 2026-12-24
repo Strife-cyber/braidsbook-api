@@ -64,42 +64,48 @@ export class EmailInvitationService {
   // Asked again for the same email, the new code replaces the old one.
   async invite(ownerId: string, salonId: string, email: string): Promise<EmailInvitationDto> {
     await this.access.requireOwner(ownerId, salonId);
-    const code = newInvitationCode();
-    const now = this.clock.now();
-    const sent = await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       const [salon] = await tx
         .select({ name: salons.name, language: userProfiles.language })
         .from(salons)
         .innerJoin(userProfiles, eq(userProfiles.userId, salons.ownerId))
         .where(and(eq(salons.id, salonId), eq(salons.status, 'active')));
       if (!salon) throw new AppError('auth.forbidden');
-      await this.requireInvitable(tx, email);
+      const invited = await this.requireInvitable(tx, email);
       await this.members.requireSeat(tx, ownerId, salonId);
-      // Of every salon: these are addresses of people who may never have heard of us.
-      await tx.delete(emailInvitations).where(lte(emailInvitations.expiresAt, now));
+      const code = newInvitationCode();
       const days = await this.settings.get(invitationDays, tx);
-      const values = {
-        codeHash: this.hash(code),
-        invitedBy: ownerId,
-        expiresAt: new Date(now.getTime() + days * DAY_MS),
-      };
-      const [invitation] = await tx
-        .insert(emailInvitations)
-        .values({ id: uuidv7(), salonId, email, ...values })
-        .onConflictDoUpdate({
-          target: [emailInvitations.salonId, emailInvitations.email],
-          set: values,
-        })
-        .returning(shown);
-      if (!invitation) throw new AppError('common.internal');
-      return { invitation, salon, days };
+      const invitation = await this.save(tx, { salonId, email, invitedBy: ownerId }, code, days);
+      const link = joinLink(this.env, code);
+      const mail = { salon: salon.name, code: readableCode(code), link, days };
+      const content = teamInvitationEmail(invited?.language ?? salon.language, mail);
+      // Last: a mail that does not leave undoes all this, and the code they have keeps working.
+      await this.mailer.send({ to: email, ...content });
+      return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
     });
-    const { invitation, salon, days } = sent;
-    const link = joinLink(this.env, code);
-    const mail = { salon: salon.name, code: readableCode(code), link, days };
-    // A failure reaches the owner: nobody waits for a mail that never left.
-    await this.mailer.send({ to: email, ...teamInvitationEmail(salon.language, mail) });
-    return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
+  }
+
+  private async save(
+    tx: Tx,
+    { salonId, email, invitedBy }: { salonId: string; email: string; invitedBy: string },
+    code: string,
+    days: number,
+  ) {
+    const now = this.clock.now();
+    // Of every salon: these are addresses of people who may never have heard of us.
+    await tx.delete(emailInvitations).where(lte(emailInvitations.expiresAt, now));
+    const expiresAt = new Date(now.getTime() + days * DAY_MS);
+    const values = { codeHash: this.hash(code), invitedBy, expiresAt };
+    const [invitation] = await tx
+      .insert(emailInvitations)
+      .values({ id: uuidv7(), salonId, email, ...values })
+      .onConflictDoUpdate({
+        target: [emailInvitations.salonId, emailInvitations.email],
+        set: values,
+      })
+      .returning(shown);
+    if (!invitation) throw new AppError('common.internal');
+    return invitation;
   }
 
   async sent(
@@ -202,16 +208,23 @@ export class EmailInvitationService {
     return taken.salonId;
   }
 
-  private async requireInvitable(tx: Tx, email: string): Promise<void> {
+  // The account of that email, when there is one.
+  private async requireInvitable(tx: Tx, email: string) {
     const [account] = await tx
-      .select({ id: users.id, hairdresserId: hairdressers.userId })
+      .select({
+        id: users.id,
+        hairdresserId: hairdressers.userId,
+        language: userProfiles.language,
+      })
       .from(users)
+      .innerJoin(userProfiles, eq(userProfiles.userId, users.id))
       .leftJoin(hairdressers, eq(hairdressers.userId, users.id))
       .where(eq(users.email, email));
-    if (!account) return;
+    if (!account) return null;
     // A client or a salon owner cannot be in a team with that account.
     if (!account.hairdresserId) throw new AppError('auth.email_taken');
     await this.invitations.requireFree(tx, account.id);
+    return account;
   }
 
   private hasCode(code: string) {

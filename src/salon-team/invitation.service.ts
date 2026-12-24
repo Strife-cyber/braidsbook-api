@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, gt, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
@@ -7,6 +7,7 @@ import { FileUrls } from '../common/files/file-urls.js';
 import { makePage, type PaginationQuery } from '../common/pagination/pagination.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
+  emailInvitations,
   files,
   hairdressers,
   places,
@@ -148,13 +149,16 @@ export class InvitationService {
     });
   }
 
-  // Two salons accepted at once: the second one sees the membership.
+  // Two salons accepted at once: the second one sees the membership. The access token of a deleted
+  // account still works for some minutes.
   async lockHairdresser(tx: Tx, hairdresserId: string): Promise<void> {
-    await tx
+    const [hairdresser] = await tx
       .select({ id: hairdressers.userId })
       .from(hairdressers)
-      .where(eq(hairdressers.userId, hairdresserId))
+      .innerJoin(users, eq(users.id, hairdressers.userId))
+      .where(and(eq(hairdressers.userId, hairdresserId), isActiveUser(this.clock.now())))
       .for('no key update');
+    if (!hairdresser) throw new AppError('auth.unauthenticated');
   }
 
   // For whoever has just answered yes, however the salon invited them.
@@ -164,10 +168,14 @@ export class InvitationService {
     const [salon] = await tx
       .select({ id: salons.id })
       .from(salons)
-      .where(and(eq(salons.id, salonId), eq(salons.status, 'active')));
+      .where(and(eq(salons.id, salonId), eq(salons.status, 'active')))
+      .for('no key update');
     if (!salon) throw new AppError('common.not_found');
     await this.members.addInvited(tx, target);
+    // Else an old one would bring them back after the salon removed them.
     await tx.delete(salonInvitations).where(eq(salonInvitations.hairdresserId, hairdresserId));
+    const email = tx.select({ email: users.email }).from(users).where(eq(users.id, hairdresserId));
+    await tx.delete(emailInvitations).where(inArray(emailInvitations.email, email));
     await this.tellOwner(tx, target, 'salon_invitation_accepted');
   }
 

@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import type { Env } from '../src/config/env.js';
+import { type Env, loadEnv } from '../src/config/env.js';
 import { ENV } from '../src/db/db.module.js';
 import { InMemoryMailer, Mailer } from '../src/mail/mailer.js';
 import { joinLink } from '../src/salon-team/join-page.js';
@@ -100,12 +100,56 @@ test('a hairdresser with an account accepts with it, even one made with another 
   await invite(other);
   expect((await accept(codeSentTo(other), as)).statusCode).toBe(204);
   expect((await team()).items).toMatchObject([{ hairdresserId: id, status: 'active' }]);
-  expect((await accept(codeSentTo(`${id}@example.com`), as)).json().code).toBe(
-    'salon.already_in_a_team',
-  );
+  const third = newEmail();
+  await invite(third);
+  expect((await accept(codeSentTo(third), as)).json().code).toBe('salon.already_in_a_team');
   expect((await invite(`${id}@example.com`)).json().code).toBe('salon.already_in_a_team');
   const rows = await t.sql`SELECT 1 FROM salon_members WHERE salon_id = ${salon.id}`;
   expect(rows).toHaveLength(1);
+});
+
+test('a mail that does not leave changes nothing', async () => {
+  const { owner, url, invite } = await newSalon();
+  const email = newEmail();
+  await invite(email);
+  const code = codeSentTo(email);
+  vi.spyOn(t.app.get(Mailer), 'send').mockRejectedValue(new Error('refused'));
+  expect((await invite(email)).statusCode).toBe(500);
+  expect((await invite(newEmail())).statusCode).toBe(500);
+  expect((await find(code)).statusCode).toBe(200);
+  expect((await t.call('GET', url, owner)).json().total).toBe(1);
+});
+
+test('someone with an account gets the mail in their language', async () => {
+  const { invite } = await newSalon();
+  const { id } = await t.fixtures.hairdresser();
+  await t.sql`UPDATE user_profiles SET language = 'en' WHERE user_id = ${id}`;
+  await invite(`${id}@example.com`);
+  expect(inbox.lastTo(`${id}@example.com`)?.subject).toBe('Chez Mail invites you to their team');
+});
+
+test('no old invitation brings back someone the salon removed', async () => {
+  const { salon, owner, invite } = await newSalon();
+  const { id } = await t.fixtures.hairdresser();
+  const as: As = { userId: id, role: 'hairdresser' };
+  await invite(`${id}@example.com`);
+  const code = codeSentTo(`${id}@example.com`);
+  await t.call('POST', `salons/${salon.id}/invitations`, owner, { hairdresserId: id });
+  const url = `me/salon-invitations/${salon.id}/accept`;
+  expect((await t.call('POST', url, as, {})).statusCode).toBe(204);
+  await t.call('DELETE', `salons/${salon.id}/hairdressers/${id}`, owner);
+  expect((await accept(code, as)).json().code).toBe('salon.invitation_invalid');
+});
+
+test('a deleted account joins no team with a token it still has', async () => {
+  const { salon, invite } = await newSalon();
+  const { id } = await t.fixtures.hairdresser();
+  const email = newEmail();
+  await invite(email);
+  await t.sql`UPDATE users SET status = 'deleted' WHERE id = ${id}`;
+  const answer = await accept(codeSentTo(email), { userId: id, role: 'hairdresser' });
+  expect(answer.statusCode).toBe(401);
+  expect(await t.sql`SELECT 1 FROM salon_members WHERE salon_id = ${salon.id}`).toHaveLength(0);
 });
 
 test('a new code replaces the old one, and a withdrawn or expired one is dead', async () => {
@@ -197,12 +241,26 @@ test('only the owner of an open salon invites, and only who can join a team', as
   expect((await invite(newEmail())).statusCode).toBe(403);
 });
 
+test('what makes no sense is refused', async () => {
+  const { owner, url } = await newSalon();
+  const { id } = await t.fixtures.hairdresser();
+  const pro: As = { userId: id, role: 'hairdresser' };
+  expect((await t.call('GET', `${url}?limit=0`, owner)).statusCode).toBe(422);
+  expect((await t.call('DELETE', `${url}/nope`, owner)).statusCode).toBe(422);
+  expect((await t.call('GET', url, pro)).statusCode).toBe(403);
+  expect((await t.call('DELETE', `${url}/${uuidv7()}`, pro)).statusCode).toBe(403);
+  expect((await find('A'.repeat(41))).statusCode).toBe(422);
+  expect((await t.call('POST', 'email-invitations/accept', pro, {})).statusCode).toBe(422);
+});
+
 test('the link keeps the code away from servers, and its page opens the app', async () => {
   const env = t.app.get<Env>(ENV);
   expect(joinLink({ ...env, PUBLIC_URL: 'https://api.example.com' }, 'ABCDEFGH')).toBe(
     'https://api.example.com/api/v2/join#ABCDEFGH',
   );
   expect(joinLink({ ...env, PUBLIC_URL: undefined }, 'ABCDEFGH')).toBeNull();
+  const live = { ...process.env, NODE_ENV: 'production', PUBLIC_URL: 'http://api.example.com' };
+  expect(() => loadEnv(live)).toThrow('PUBLIC_URL');
   const page = await t.get('join');
   expect(page.statusCode).toBe(200);
   expect(page.headers['content-type']).toBe('text/html; charset=utf-8');

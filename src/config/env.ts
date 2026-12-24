@@ -64,6 +64,13 @@ const schema = z
       env.WEB_ORIGINS.every((origin) => origin.startsWith('https://')),
     { path: ['WEB_ORIGINS'], message: 'Only https addresses in production' },
   )
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.PUBLIC_URL?.startsWith('http://') !== true,
+    {
+      path: ['PUBLIC_URL'],
+      message: 'Only an https address in production',
+    },
+  )
   .refine((env) => env.NODE_ENV !== 'production' || env.FILES_PUBLIC_URL.startsWith('https://'), {
     path: ['FILES_PUBLIC_URL'],
     message: 'Required in production',
