@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { PenaltyService } from '../src/booking/penalty.service.js';
 import { completeReservation, expireReservation } from '../src/booking/reservation-jobs.js';
 import { JobService } from '../src/jobs/jobs.service.js';
 import { startTestApp } from './support/fixtures.js';
@@ -142,4 +143,19 @@ test('three missed requests in a row suspend a hairdresser; an answer in between
   await booking(human, 'refused', '2025-02-05T08:00:00Z');
   await miss(human, 3);
   expect((await account(human))?.status).toBe('active');
+});
+
+test('requests replaced by a choice in the search are not missed answers', async () => {
+  const pro = await professional();
+  for (const day of [1, 2, 3]) {
+    const id = await booking(pro, 'cancelled', `2025-03-0${day}T08:00:00Z`);
+    await t.sql`INSERT INTO reservation_cancellations (reservation_id, cancelled_at)
+      VALUES (${id}, now())`;
+    await t.sql`INSERT INTO reservation_searches
+      (reservation_id, started_at, search_until, closed_at, outcome)
+      VALUES (${id}, now(), now(), now(), 'client_chose')`;
+  }
+  await t.app.get(PenaltyService).afterMissedAnswer(pro.id);
+  const [account] = await t.sql`SELECT status FROM users WHERE id = ${pro.id}`;
+  expect(account?.status).toBe('active');
 });

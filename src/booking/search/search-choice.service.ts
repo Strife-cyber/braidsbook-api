@@ -22,7 +22,6 @@ import { DiscountService } from '../../marketing/discount.service.js';
 import { NotificationService } from '../../notifications/notification.service.js';
 import { hairdresserRating } from '../../professionals/hairdresser.queries.js';
 import type { BookableOffer } from '../../professionals/offer.service.js';
-import { PenaltyService } from '../penalty.service.js';
 import type { Reservation } from '../reservation.contracts.js';
 import { ReservationReader } from '../reservation-reader.service.js';
 import { type ReservationRow, ReservationWriter } from '../reservation-writer.service.js';
@@ -32,7 +31,7 @@ import { SearchService } from './search.service.js';
 import { termsOf } from './search-terms.js';
 
 // No id: that hairdresser was booked in the meantime.
-type Choice = { id?: string; missedBy?: string };
+type Choice = { id?: string };
 
 // The client's side of a search.
 @Injectable()
@@ -46,7 +45,6 @@ export class SearchChoiceService {
     private readonly searches: SearchService,
     private readonly discounts: DiscountService,
     private readonly notifications: NotificationService,
-    private readonly penalties: PenaltyService,
     private readonly writer: ReservationWriter,
     private readonly reader: ReservationReader,
   ) {}
@@ -106,7 +104,6 @@ export class SearchChoiceService {
       throw error;
     });
     if (!result.id) throw new AppError('search.offer_unavailable');
-    if (result.missedBy) await this.penalties.afterMissedAnswer(result.missedBy);
     return this.reader.one(result.id);
   }
 
@@ -143,13 +140,14 @@ export class SearchChoiceService {
     await this.searches.close(tx, old, 'client_chose');
     await this.notifications.tell(tx, [offer.hairdresserId], 'offer_chosen', created.id);
     if (old.status !== 'pending') return { id: created.id };
-    // Never answered: cancelled by the system, which the penalty rule counts.
+    // Never answered: cancelled by the system. The penalty rule does not count it: the search may
+    // have opened minutes after the booking, before the hairdresser had a fair chance to answer.
     await tx.update(reservations).set({ status: 'cancelled' }).where(eq(reservations.id, old.id));
     await tx
       .insert(reservationCancellations)
       .values({ reservationId: old.id, cancelledAt: this.clock.now() });
     await this.notifications.tell(tx, [old.hairdresserId], 'appointment_cancelled', old.id);
-    return { id: created.id, missedBy: old.hairdresserId };
+    return { id: created.id };
   }
 
   // Locks the hairdresser as a normal booking does, so the slot cannot go in the meantime.

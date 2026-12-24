@@ -3,7 +3,13 @@ import { and, desc, eq, isNull, max, ne, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
-import { auditLog, reservationCancellations, reservations, users } from '../db/schema/index.js';
+import {
+  auditLog,
+  reservationCancellations,
+  reservationSearches,
+  reservations,
+  users,
+} from '../db/schema/index.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { unansweredPenalty } from './reservation-jobs.js';
@@ -48,7 +54,8 @@ export class PenaltyService {
   }
 
   // Looks at the latest requests in the order they came, since the last suspension. A request
-  // still waiting, or withdrawn by the client, says nothing about the hairdresser.
+  // still waiting, withdrawn by the client, or given up when the client chose someone the search
+  // found, says nothing about the hairdresser.
   private async missedLast(hairdresserId: string, threshold: number): Promise<boolean> {
     const [last] = await this.db
       .select({ at: max(auditLog.createdAt) })
@@ -64,6 +71,7 @@ export class PenaltyService {
         reservationCancellations,
         eq(reservationCancellations.reservationId, reservations.id),
       )
+      .leftJoin(reservationSearches, eq(reservationSearches.reservationId, reservations.id))
       .where(
         and(
           eq(reservations.hairdresserId, hairdresserId),
@@ -72,6 +80,7 @@ export class PenaltyService {
             isNull(reservationCancellations.cancelledBy),
             ne(reservationCancellations.cancelledBy, reservations.clientId),
           ),
+          or(isNull(reservationSearches.outcome), ne(reservationSearches.outcome, 'client_chose')),
         ),
       )
       .orderBy(desc(reservations.createdAt), desc(reservations.id))
