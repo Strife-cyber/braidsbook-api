@@ -25,6 +25,7 @@ import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { ReferralService } from '../marketing/referral.service.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
+import { nameFromEmail } from './name-from-email.js';
 import type {
   RegisterClient,
   RegisterHairdresser,
@@ -42,7 +43,9 @@ const ROLE_IDS: Record<'client' | 'hairdresser' | 'salon_owner', number> = {
 // A social account has no password: the provider already proved the email.
 export type SocialIdentity = { provider: 'google' | 'apple' | 'facebook'; providerUserId: string };
 type WithAccount<T> = Omit<T, 'password'> & { password?: string };
-type Person = WithAccount<RegisterClient | RegisterHairdresser | RegisterSalonOwner>;
+type Person = WithAccount<
+  Omit<RegisterClient, 'firstName'> & { firstName: string; phone: string | null }
+>;
 type RegistrationRole = keyof typeof ROLE_IDS;
 type WeeklyHour = RegisterHairdresser['weeklyHours'][number];
 
@@ -64,7 +67,12 @@ export class RegistrationService {
     input: WithAccount<RegisterClient>,
     social?: SocialIdentity,
   ): Promise<RegistrationResponse> {
-    return this.register('client', input, social, async (tx, userId) => {
+    const person = {
+      ...input,
+      firstName: input.firstName ?? nameFromEmail(input.email),
+      phone: null,
+    };
+    return this.register('client', person, social, async (tx, userId) => {
       await this.points.earn(tx, userId, 'registration');
       await this.referrals.codeOf(tx, userId);
       if (input.referralCode) await this.referrals.linkSponsor(tx, userId, input.referralCode);

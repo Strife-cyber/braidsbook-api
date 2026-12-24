@@ -166,7 +166,7 @@ export class AccountDeletionService {
       .where(eq(users.id, userId));
     await tx
       .update(userProfiles)
-      .set({ firstName: '', lastName: '', phone: '', avatarFileId: null })
+      .set({ firstName: '', lastName: '', phone: null, avatarFileId: null })
       .where(eq(userProfiles.userId, userId));
 
     await tx.delete(loginSessions).where(eq(loginSessions.userId, userId));

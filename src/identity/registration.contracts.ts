@@ -29,8 +29,15 @@ export const personFields = {
 };
 const person = { ...personFields, password };
 
+// A client only needs an email and a password. The app asks the name right after.
 export const registerClientSchema = z.object({
-  ...person,
+  email,
+  password,
+  // Left out, the email says it until they do.
+  firstName: name.optional(),
+  lastName: z.string().trim().max(100).default(''),
+  countryCode,
+  language: languageSchema,
   referralCode: z.string().trim().toUpperCase().max(32).optional(),
 });
 
@@ -77,8 +84,9 @@ export const userSummary = z
     id: z.uuid(),
     email: z.string(),
     firstName: z.string(),
+    // Empty for someone who goes by one name.
     lastName: z.string(),
-    phone: z.string(),
+    phone: z.string().nullable(),
     countryCode: z.string(),
     language: languageSchema,
     // Null for a staff account.

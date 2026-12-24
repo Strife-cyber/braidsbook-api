@@ -82,7 +82,7 @@ export class OrderReader {
         },
         buyerAvatarKey: buyerAvatar.storageKey,
         seller: sellerColumns,
-        sellerPhone: sql<string>`coalesce(${salons.phone}, ${userProfiles.phone})`,
+        sellerPhone: sql<string | null>`coalesce(${salons.phone}, ${userProfiles.phone})`,
       })
       .from(orders)
       .innerJoin(buyer, eq(buyer.userId, orders.buyerId))
@@ -124,8 +124,7 @@ export class OrderReader {
       const money = (amount: number) => ({ amount, currency });
       const own = items.filter((item) => item.orderId === row.id);
       const isAgreed = row.status !== 'pending' && row.status !== 'cancelled';
-      // A deleted account leaves an empty phone.
-      const share = (phone: string) => (isAgreed && phone ? phone : null);
+      const share = (phone: string | null) => (isAgreed ? phone : null);
       const { avatarKey, ...person } = seller;
       return {
         ...row,

@@ -143,7 +143,7 @@ test('a deleted client is anonymised, signed out everywhere, and the email is fr
   expect(user?.password_hash).toBeNull();
   const [profile] =
     await sql`SELECT first_name, last_name, phone FROM user_profiles WHERE user_id = ${client.id}`;
-  expect(profile).toEqual({ first_name: '', last_name: '', phone: '' });
+  expect(profile).toEqual({ first_name: '', last_name: '', phone: null });
   expect(await sql`SELECT 1 FROM login_sessions WHERE user_id = ${client.id}`).toHaveLength(0);
   expect(await sql`SELECT 1 FROM referral_codes WHERE client_id = ${client.id}`).toHaveLength(0);
 

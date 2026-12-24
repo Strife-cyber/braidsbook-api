@@ -97,12 +97,12 @@ test('a valid referral code links the sponsor, an unknown one is ignored', async
 });
 
 test('invalid input is a validation problem with per-field errors', async () => {
-  const res = await post('client', person({ email: 'nope', password: 'short', phone: '123' }));
+  const res = await post('client', person({ email: 'nope', password: 'short', countryCode: 'C' }));
   expect(res.statusCode).toBe(422);
   const body = res.json();
   expect(body.code).toBe('common.validation_failed');
   expect(body.errors.map((e: { field: string }) => e.field)).toEqual(
-    expect.arrayContaining(['email', 'password', 'phone']),
+    expect.arrayContaining(['email', 'password', 'countryCode']),
   );
 });
 
@@ -116,10 +116,37 @@ test('a taken email is refused, in the requested language', async () => {
   expect(res.json()).toMatchObject({ code: 'auth.email_taken', title: 'Email already in use' });
 });
 
-test('the same phone number can be used by two accounts', async () => {
-  const first = person();
-  expect((await post('client', first)).statusCode).toBe(201);
-  expect((await post('client', person({ phone: first.phone }))).statusCode).toBe(201);
+test('a client needs only an email and a password, and has no phone', async () => {
+  const email = `ines.martin+${uuidv7()}@example.com`;
+  const res = await post('client', {
+    email,
+    password: 'correct horse battery',
+    countryCode: 'CA',
+    language: 'fr',
+  });
+  expect(res.statusCode).toBe(201);
+  expect(res.json().user).toMatchObject({ firstName: 'Ines', lastName: '', phone: null });
+  const [row] = await sql`SELECT first_name, last_name, phone FROM user_profiles
+    WHERE user_id = ${res.json().user.id}`;
+  expect(row).toEqual({ first_name: 'Ines', last_name: '', phone: null });
+});
+
+test('a client who tells their name keeps it, and a phone is not stored', async () => {
+  const res = await post('client', person());
+  expect(res.json().user).toMatchObject({ firstName: 'Awa', lastName: 'Ndiaye', phone: null });
+});
+
+test('a hairdresser still needs a phone, which two accounts can share', async () => {
+  const base = { serviceMode: 'pro_place', place };
+  const { phone, ...without } = person();
+  const refused = await post('hairdresser', { ...without, ...base });
+  expect(refused.statusCode).toBe(422);
+  expect(refused.json().errors.map((e: { field: string }) => e.field)).toEqual(['phone']);
+  for (const body of [person({ phone }), person({ phone })]) {
+    const res = await post('hairdresser', { ...body, ...base });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().user.phone).toBe(phone);
+  }
 });
 
 test('an unsupported country is refused and nothing is created', async () => {

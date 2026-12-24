@@ -28,7 +28,7 @@ export async function createStaffAccount(
   const userId = uuidv7();
   const { email, ...person } = input;
   await tx.insert(users).values({ id: userId, email, createdAt: grant.at });
-  await tx.insert(userProfiles).values({ ...person, userId, phone: '' });
+  await tx.insert(userProfiles).values({ ...person, userId });
   await tx.insert(administrators).values({
     userId,
     level: grant.level,
