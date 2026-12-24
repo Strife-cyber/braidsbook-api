@@ -6,13 +6,14 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
-import { PasswordService } from '../src/auth/password.service.js';
 import { AppError } from '../src/common/errors/app-error.js';
 import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
 } from '../src/firebase/social-token-verifier.js';
+import { PasswordResetService } from '../src/identity/password-reset.service.js';
 import { SocialAuthService } from '../src/identity/social-auth.service.js';
+import { VerificationCodesService } from '../src/identity/verification-codes.service.js';
 
 // Tokens in these tests are "fake:" plus the JSON the verifier should return.
 class FakeVerifier extends SocialTokenVerifier {
@@ -161,14 +162,13 @@ test('a refused social sign-in leaves an unverified account as it was', async ()
 test('a reset that lands during a social sign-in keeps its new password', async () => {
   const email = `${uuidv7()}@gmail.com`;
   await send('register/client', { ...profile, email, password: 'chosen by someone else' });
-  const resetHash = await app.get(PasswordService).hash('set by the reset');
   type Linker = { link: (user: { id: string }, token: unknown) => Promise<boolean> };
   const service = app.get(SocialAuthService) as unknown as Linker;
   const link = service.link.bind(service);
   // The reset finishes after the sign-in read the account and before it links the provider.
   service.link = async (user, token) => {
-    await sql`UPDATE users SET email_verified = true, password_hash = ${resetHash}
-      WHERE id = ${user.id}`;
+    const code = await app.get(VerificationCodesService).issue(user.id, 'password_reset');
+    await app.get(PasswordResetService).confirm(email, code, 'set by the reset');
     return link(user, token);
   };
   try {
