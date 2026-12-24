@@ -64,6 +64,26 @@ beforeAll(async () => {
 
 afterAll(() => t.stop());
 
+test('recommended starts with the salons whose owner pays for a plan', async () => {
+  const paid = async () =>
+    (await list('sort=recommended')).items.map((item: { name: string; hasPaidPlan: boolean }) => [
+      item.name,
+      item.hasPaidPlan,
+    ]);
+  const bestRatedFirst = [
+    ['Beta', false],
+    ['Alpha 100%', false],
+  ];
+  expect(await paid()).toEqual(bestRatedFirst);
+  await t.fixtures.teamLimit(alpha.ownerId, 5);
+  expect(await paid()).toEqual([
+    ['Alpha 100%', true],
+    ['Beta', false],
+  ]);
+  await t.sql`UPDATE subscriptions SET status = 'canceled' WHERE user_id = ${alpha.ownerId}`;
+  expect(await paid()).toEqual(bestRatedFirst);
+});
+
 test('open salons are listed with rating, logo and services', async () => {
   const body = await list('sort=distance');
   expect(names(body)).toEqual(['Alpha 100%', 'Beta']);

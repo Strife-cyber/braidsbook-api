@@ -104,6 +104,7 @@ test('browsing shows bookable independents only, with their details', async () =
       countryCode: 'FR',
     },
     distanceKm: 0,
+    hasPaidPlan: false,
     rating: { average: 3.5, count: 2 },
     completedReservations: 2,
     joinedAt: '2026-01-01T00:00:00.000Z',
@@ -146,7 +147,13 @@ test('lists are sorted by rating, bookings, date and recommendation, and paged',
   await t.sql`INSERT INTO subscriptions (id, user_id, plan_id, stripe_subscription_id, status,
       current_period_start, current_period_end)
     VALUES (${uuidv7()}, ${bea.id}, ${plan}, ${`sub_${plan}`}, 'active', now(), now() + interval '1 day')`;
-  expect(names(await list(''))).toEqual(['Bea', 'Cleo', 'Ada']);
+  const { items } = await list('');
+  expect(names({ items })).toEqual(['Bea', 'Cleo', 'Ada']);
+  expect(items.map((item: { hasPaidPlan: boolean }) => item.hasPaidPlan)).toEqual([
+    true,
+    false,
+    false,
+  ]);
 
   const page = await list('sort=distance&limit=1&offset=1');
   expect(names(page)).toEqual(['Bea']);

@@ -15213,6 +15213,9 @@
               "null"
             ]
           },
+          "hasPaidPlan": {
+            "type": "boolean"
+          },
           "rating": {
             "$ref": "#/components/schemas/RatingDto"
           },
@@ -15257,6 +15260,7 @@
           "travelFee",
           "place",
           "distanceKm",
+          "hasPaidPlan",
           "rating",
           "completedReservations",
           "joinedAt",
@@ -15709,6 +15713,9 @@
               "null"
             ]
           },
+          "hasPaidPlan": {
+            "type": "boolean"
+          },
           "rating": {
             "$ref": "#/components/schemas/RatingDto"
           },
@@ -15731,6 +15738,7 @@
           "coverUrl",
           "place",
           "distanceKm",
+          "hasPaidPlan",
           "rating",
           "serviceCount",
           "services"
@@ -23119,6 +23127,7 @@
       "SalonSort": {
         "type": "string",
         "enum": [
+          "recommended",
           "rating",
           "distance",
           "newest",

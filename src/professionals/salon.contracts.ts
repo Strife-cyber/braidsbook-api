@@ -19,7 +19,7 @@ export const listSalonsSchema = paginationQuerySchema
     hairstyleId: z.uuid().optional(),
     minRating: z.coerce.number().min(1).max(5).optional(),
     sort: z
-      .enum(['rating', 'distance', 'newest', 'name'])
+      .enum(['recommended', 'rating', 'distance', 'newest', 'name'])
       .meta({ id: 'SalonSort' })
       .default('rating'),
   })
@@ -34,6 +34,8 @@ export const salonSummarySchema = z
     coverUrl: z.string().nullable(),
     place: placeSchema,
     distanceKm: z.number().nullable(),
+    // The plan of the owner.
+    hasPaidPlan: z.boolean(),
     rating: ratingSchema,
     serviceCount: z.number().int(),
     services: z.array(offeredServiceSchema),
@@ -53,7 +55,7 @@ export const salonServiceSchema = offeredServiceSchema
   .meta({ id: 'SalonServiceDto' });
 
 export const salonProfileSchema = salonSummarySchema
-  .omit({ distanceKm: true, serviceCount: true })
+  .omit({ distanceKm: true, hasPaidPlan: true, serviceCount: true })
   .extend({
     description: z.string(),
     phone: z.string(),

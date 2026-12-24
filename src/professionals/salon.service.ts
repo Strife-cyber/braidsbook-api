@@ -10,7 +10,7 @@ import { contains } from '../db/contains.js';
 import { DB, type Db } from '../db/db.module.js';
 import { countries, files, places, salonServices, salons, users } from '../db/schema/index.js';
 import { distanceKm, placeColumns, placeFilters } from '../geography/place.queries.js';
-import { isActiveUser } from './hairdresser.queries.js';
+import { hasPaidPlan, isActiveUser } from './hairdresser.queries.js';
 import { ratingOf } from './rating.queries.js';
 import type {
   ListSalonsDto,
@@ -61,6 +61,7 @@ export class SalonService {
       return {
         ...this.toSummary(row),
         distanceKm: row.distanceKm,
+        hasPaidPlan: row.hasPaidPlan,
         serviceCount: services.length,
         services: services.slice(0, SERVICES_IN_LIST),
       };
@@ -113,6 +114,7 @@ export class SalonService {
         currency: countries.currencyCode,
         place: placeColumns,
         distanceKm: distanceKm(near),
+        hasPaidPlan: hasPaidPlan(salons.ownerId),
         ratingAverage: salonRating.average,
         ratingCount: salonRating.count,
       })
@@ -155,8 +157,10 @@ export class SalonService {
   }
 
   private order(query: ListSalonsDto): SQL[] {
+    const bestRated = [sql`${salonRating.average} DESC NULLS LAST`, desc(salonRating.count)];
     const orders: Record<ListSalonsDto['sort'], SQL[]> = {
-      rating: [sql`${salonRating.average} DESC NULLS LAST`, desc(salonRating.count)],
+      recommended: [desc(hasPaidPlan(salons.ownerId)), ...bestRated],
+      rating: bestRated,
       distance: [asc(distanceKm(query))],
       newest: [desc(salons.createdAt)],
       name: [asc(salons.name)],
