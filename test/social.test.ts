@@ -7,11 +7,11 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
 import { AppError } from '../src/common/errors/app-error.js';
-import { SocialAuthService } from '../src/identity/social-auth.service.js';
 import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
 } from '../src/firebase/social-token-verifier.js';
+import { SocialAuthService } from '../src/identity/social-auth.service.js';
 
 // Tokens in these tests are "fake:" plus the JSON the verifier should return.
 class FakeVerifier extends SocialTokenVerifier {
