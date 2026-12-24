@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { moneySchema } from '../common/money/money.js';
 import { serviceModeSchema } from '../common/shared.contracts.js';
 import { placeInputSchema, placeSchema } from '../geography/place.contracts.js';
-import { personFields, userSummary } from './registration.contracts.js';
+import { clientLastName, personFields, userSummary } from './registration.contracts.js';
 
 export const profileSchema = userSummary.extend({
   avatarUrl: z.string().nullable(),
@@ -25,7 +25,8 @@ const isNotEmpty = (input: object) => Object.keys(input).length > 0;
 export const updateProfileSchema = z
   .object({
     firstName: personFields.firstName,
-    lastName: personFields.lastName,
+    // Empty for a client only: checked with their role.
+    lastName: clientLastName,
     phone: personFields.phone,
     language: personFields.language,
     avatarFileId: z.uuid().nullable(),

@@ -124,7 +124,8 @@ export class OrderReader {
       const money = (amount: number) => ({ amount, currency });
       const own = items.filter((item) => item.orderId === row.id);
       const isAgreed = row.status !== 'pending' && row.status !== 'cancelled';
-      const share = (phone: string | null) => (isAgreed ? phone : null);
+      // Some imported salons have an empty phone.
+      const share = (phone: string | null) => (isAgreed ? phone || null : null);
       const { avatarKey, ...person } = seller;
       return {
         ...row,

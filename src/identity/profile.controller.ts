@@ -25,6 +25,6 @@ export class ProfileController {
     @CurrentUser() user: CurrentUserData,
     @Body() input: UpdateProfileDto,
   ): Promise<ProfileDto> {
-    return this.profiles.update(user.userId, input);
+    return this.profiles.update(user, input);
   }
 }

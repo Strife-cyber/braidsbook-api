@@ -9,6 +9,8 @@ import { placeInputSchema } from '../geography/place.contracts.js';
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const password = z.string().min(8).max(128);
 const name = z.string().trim().min(1).max(100);
+// Some clients go by one name.
+export const clientLastName = z.string().trim().max(100);
 const phone = z
   .string()
   .trim()
@@ -35,7 +37,7 @@ export const registerClientSchema = z.object({
   password,
   // Left out, the email says it until they do.
   firstName: name.optional(),
-  lastName: z.string().trim().max(100).default(''),
+  lastName: clientLastName.default(''),
   countryCode,
   language: languageSchema,
   referralCode: z.string().trim().toUpperCase().max(32).optional(),

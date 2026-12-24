@@ -55,6 +55,14 @@ test('people read their profile and change only what they send', async () => {
   });
 });
 
+test('a client may go by one name, a professional may not', async () => {
+  const as = await client();
+  const changed = await change(as, { firstName: 'Awa', lastName: '' });
+  expect(changed.json()).toMatchObject({ firstName: 'Awa', lastName: '' });
+  const refused = await change(await hairdresser(), { firstName: 'Awa', lastName: ' ' });
+  expect(refused.json().code).toBe('common.validation_failed');
+});
+
 test('a hairdresser changes how and where they work', async () => {
   const as = await hairdresser();
   const work = {
