@@ -208,6 +208,14 @@ test('only the owner manages the team', async () => {
   expect((await t.call('POST', `salons/${salon.id}/leave`, other.member.as)).statusCode).toBe(404);
 });
 
+test('an employee needs no phone', async () => {
+  const { salon, owner } = await scene();
+  const person = { firstName: 'Awa', lastName: 'Diop', email: `${uuidv7()}@example.com` };
+  const res = await t.call('POST', `salons/${salon.id}/employees`, owner, person);
+  expect(res.statusCode).toBe(201);
+  expect(res.json().contact).toEqual({ email: person.email, phone: null });
+});
+
 test('the salon opens an account, and the employee chooses the password', async () => {
   const { salon, owner, member } = await scene();
   await t.fixtures.salonService(salon.id, braids);

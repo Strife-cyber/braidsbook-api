@@ -5,6 +5,7 @@ import { GeographyModule } from '../geography/geography.module.js';
 import { MarketingModule } from '../marketing/marketing.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { AccountCodesController } from './account-codes.controller.js';
 import { AccountDeletionController } from './account-deletion.controller.js';
 import { AccountDeletionService } from './account-deletion.service.js';
@@ -22,7 +23,14 @@ import { SocialAuthService } from './social-auth.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
 
 @Module({
-  imports: [FilesModule, RateLimitModule, GeographyModule, MarketingModule, NotificationsModule],
+  imports: [
+    FilesModule,
+    RateLimitModule,
+    GeographyModule,
+    MarketingModule,
+    NotificationsModule,
+    SubscriptionsModule,
+  ],
   controllers: [
     RegistrationController,
     LoginController,

@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import postgres from 'postgres';
 import { uuidv7 } from 'uuidv7';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { PlanService } from '../src/subscriptions/plan.service.js';
 
 let app: NestFastifyApplication;
 let sql: postgres.Sql;
@@ -136,12 +137,12 @@ test('a client who tells their name keeps it, and a phone is not stored', async 
   expect(res.json().user).toMatchObject({ firstName: 'Awa', lastName: 'Ndiaye', phone: null });
 });
 
-test('a hairdresser still needs a phone, which two accounts can share', async () => {
+test('a professional needs no phone, and two accounts can share one', async () => {
   const base = { serviceMode: 'pro_place', place };
   const { phone, ...without } = person();
-  const refused = await post('hairdresser', { ...without, ...base });
-  expect(refused.statusCode).toBe(422);
-  expect(refused.json().errors.map((e: { field: string }) => e.field)).toEqual(['phone']);
+  const none = await post('hairdresser', { ...without, ...base });
+  expect(none.statusCode).toBe(201);
+  expect(none.json().user.phone).toBeNull();
   for (const body of [person({ phone }), person({ phone })]) {
     const res = await post('hairdresser', { ...body, ...base });
     expect(res.statusCode).toBe(201);
@@ -248,6 +249,97 @@ test('a salon owner registers with the salon, its place and opening hours', asyn
     await sql`SELECT s.name, p.timezone FROM salons s JOIN places p ON p.id = s.place_id
     WHERE s.owner_id = ${id}`;
   expect(salon).toMatchObject({ name: 'Salon Afro Chic', timezone: 'America/Toronto' });
+});
+
+const salonIn = (more: object) => ({
+  name: 'Maison Tresse',
+  place: { label: 'Québec, QC', latitude: 46.81, longitude: -71.21, countryCode: 'CA' },
+  ...more,
+});
+
+test('a salon opens with its services, without a phone, and never shows the sign-in email', async () => {
+  const { phone, ...owner } = person({ countryCode: 'CA' });
+  const price = { amount: 8000, currency: 'CAD' };
+  const res = await post('salon-owner', {
+    ...owner,
+    salon: salonIn({ services: [{ hairstyleId, price, durationMinutes: 120 }] }),
+  });
+  expect(res.statusCode).toBe(201);
+  expect(res.json().user.phone).toBeNull();
+  const rows = await sql`SELECT s.phone, s.email, v.hairstyle_id, v.price::int, v.duration_minutes
+    FROM salons s JOIN salon_services v ON v.salon_id = s.id WHERE s.owner_id = ${res.json().user.id}`;
+  expect(rows).toEqual([
+    {
+      phone: '',
+      email: '',
+      hairstyle_id: hairstyleId,
+      price: 8000,
+      duration_minutes: 120,
+    },
+  ]);
+});
+
+test('a salon with a price in another currency, or an unknown hairstyle, creates nothing', async () => {
+  const service = {
+    hairstyleId,
+    price: { amount: 8000, currency: 'CAD' },
+    durationMinutes: 120,
+  };
+  const cases = [
+    [{ ...service, price: { amount: 8000, currency: 'EUR' } }, 'registration.currency_mismatch'],
+    [{ ...service, hairstyleId: uuidv7() }, 'registration.unknown_hairstyle'],
+  ] as const;
+  for (const [wrong, code] of cases) {
+    const owner = person({ countryCode: 'CA' });
+    const res = await post('salon-owner', { ...owner, salon: salonIn({ services: [wrong] }) });
+    expect(res.json().code).toBe(code);
+    const rows = await sql`SELECT 1 FROM users WHERE email = ${owner.email.toLowerCase()}`;
+    expect(rows).toHaveLength(0);
+  }
+});
+
+test('prices are in the money of the saved place, whatever country the request says', async () => {
+  const known = { ...place, googlePlaceId: `g-${uuidv7()}` };
+  expect(
+    (await post('salon-owner', { ...person(), salon: salonIn({ place: known }) })).statusCode,
+  ).toBe(201);
+  const inCanada = (currency: string) =>
+    post('salon-owner', {
+      ...person(),
+      salon: salonIn({
+        place: { ...known, countryCode: 'CA' },
+        services: [{ hairstyleId, price: { amount: 8000, currency }, durationMinutes: 120 }],
+      }),
+    });
+  expect((await inCanada('CAD')).json().code).toBe('registration.currency_mismatch');
+  expect((await inCanada('XAF')).statusCode).toBe(201);
+});
+
+test('a price or a travel fee below zero is a wrong field, not an error of ours', async () => {
+  const minus = { amount: -1, currency: 'XAF' };
+  const services = [{ hairstyleId, price: minus, durationMinutes: 120 }];
+  const salon = await post('salon-owner', { ...person(), salon: salonIn({ place, services }) });
+  const alone = { ...person(), serviceMode: 'both', place, travelFee: minus };
+  for (const res of [salon, await post('hairdresser', alone)]) {
+    expect(res.statusCode).toBe(422);
+    expect(res.json().code).toBe('common.validation_failed');
+  }
+});
+
+test('nobody signs up with more services than their plan allows', async () => {
+  // Another file must not meet a free plan with a limit, so only this answer changes.
+  const limits = vi.spyOn(app.get(PlanService), 'limits');
+  limits.mockImplementation(async (_db, ids) => new Map(ids.map((id) => [id, 0])));
+  const services = [
+    { hairstyleId, price: { amount: 8000, currency: 'XAF' }, durationMinutes: 120 },
+  ];
+  const salon = await post('salon-owner', { ...person(), salon: salonIn({ place, services }) });
+  const alone = await post('hairdresser', { ...person(), serviceMode: 'both', place, services });
+  const without = await post('salon-owner', { ...person(), salon: salonIn({ place }) });
+  limits.mockRestore();
+  expect(salon.json().code).toBe('plan.limit_reached');
+  expect(alone.json().code).toBe('plan.limit_reached');
+  expect(without.statusCode).toBe(201);
 });
 
 test('registration is rate limited per IP', async () => {

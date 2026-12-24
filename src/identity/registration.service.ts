@@ -14,6 +14,7 @@ import {
   hairdresserServices,
   hairdressers,
   hairstyles,
+  salonServices,
   salons,
   socialLogins,
   userProfiles,
@@ -24,6 +25,7 @@ import { PlaceService } from '../geography/place.service.js';
 import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { ReferralService } from '../marketing/referral.service.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
+import { PlanService } from '../subscriptions/plan.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { nameFromEmail } from './name-from-email.js';
 import type {
@@ -44,10 +46,11 @@ const ROLE_IDS: Record<'client' | 'hairdresser' | 'salon_owner', number> = {
 export type SocialIdentity = { provider: 'google' | 'apple' | 'facebook'; providerUserId: string };
 type WithAccount<T> = Omit<T, 'password'> & { password?: string };
 type Person = WithAccount<
-  Omit<RegisterClient, 'firstName'> & { firstName: string; phone: string | null }
+  Omit<RegisterClient, 'firstName'> & { firstName: string; phone?: string | null | undefined }
 >;
 type RegistrationRole = keyof typeof ROLE_IDS;
 type WeeklyHour = RegisterHairdresser['weeklyHours'][number];
+type StarterService = RegisterHairdresser['services'][number];
 
 @Injectable()
 export class RegistrationService {
@@ -61,6 +64,7 @@ export class RegistrationService {
     private readonly referrals: ReferralService,
     private readonly clock: Clock,
     private readonly notices: AccountNotices,
+    private readonly plans: PlanService,
   ) {}
 
   registerClient(
@@ -85,11 +89,11 @@ export class RegistrationService {
   ): Promise<RegistrationResponse> {
     return this.register('hairdresser', input, social, async (tx, userId) => {
       const placeId = await this.places.findOrCreate(tx, input.place);
-      const { currencyCode } = await this.places.requireCountry(tx, input.place.countryCode);
-      const prices = [input.travelFee, ...input.services.map((service) => service.price)];
-      if (prices.some((price) => price && price.currency !== currencyCode)) {
+      const currencyCode = await this.places.currencyOf(tx, placeId);
+      if (input.travelFee && input.travelFee.currency !== currencyCode) {
         throw new AppError('registration.currency_mismatch');
       }
+      const services = await this.starterServices(tx, userId, input.services, currencyCode);
       const calendarId = await this.createCalendar(tx, input.weeklyHours);
       await tx.insert(hairdressers).values({
         userId,
@@ -99,7 +103,10 @@ export class RegistrationService {
         placeId,
         calendarId,
       });
-      await this.createServices(tx, userId, input.services);
+      if (services.length === 0) return;
+      await tx
+        .insert(hairdresserServices)
+        .values(services.map((service) => ({ ...service, hairdresserId: userId })));
     });
   }
 
@@ -110,17 +117,23 @@ export class RegistrationService {
     return this.register('salon_owner', input, social, async (tx, userId) => {
       const { salon } = input;
       const placeId = await this.places.findOrCreate(tx, salon.place);
+      const currencyCode = await this.places.currencyOf(tx, placeId);
+      const services = await this.starterServices(tx, userId, salon.services, currencyCode);
       const calendarId = await this.createCalendar(tx, salon.openingHours);
+      const salonId = uuidv7();
       await tx.insert(salons).values({
-        id: uuidv7(),
+        id: salonId,
         ownerId: userId,
         name: salon.name,
         description: salon.description,
-        phone: salon.phone,
-        email: salon.email,
+        phone: salon.phone ?? '',
+        // Clients see it, so the sign-in email never takes its place.
+        email: salon.email ?? '',
         placeId,
         calendarId,
       });
+      if (services.length === 0) return;
+      await tx.insert(salonServices).values(services.map((service) => ({ ...service, salonId })));
     });
   }
 
@@ -179,7 +192,7 @@ export class RegistrationService {
         email: input.email,
         firstName: input.firstName,
         lastName: input.lastName,
-        phone: input.phone,
+        phone: input.phone ?? null,
         countryCode: input.countryCode,
         language: input.language,
         role,
@@ -217,7 +230,7 @@ export class RegistrationService {
       userId,
       firstName: input.firstName,
       lastName: input.lastName,
-      phone: input.phone,
+      phone: input.phone ?? null,
       countryCode: input.countryCode,
       language: input.language,
     });
@@ -232,33 +245,28 @@ export class RegistrationService {
     return calendarId;
   }
 
-  private async createServices(
+  private async starterServices(
     tx: Tx,
-    hairdresserId: string,
-    services: RegisterHairdresser['services'],
-  ): Promise<void> {
-    if (services.length === 0) return;
+    userId: string,
+    services: StarterService[],
+    currencyCode: string,
+  ) {
+    const limit = (await this.plans.limits(tx, [userId], 'services')).get(userId);
+    if (limit !== undefined && services.length > limit) throw new AppError('plan.limit_reached');
+    if (services.some(({ price }) => price.currency !== currencyCode)) {
+      throw new AppError('registration.currency_mismatch');
+    }
+    const ids = services.map(({ hairstyleId }) => hairstyleId);
     const known = await tx
       .select({ id: hairstyles.id })
       .from(hairstyles)
-      .where(
-        and(
-          inArray(
-            hairstyles.id,
-            services.map((service) => service.hairstyleId),
-          ),
-          eq(hairstyles.isOfficial, true),
-        ),
-      );
-    if (known.length !== services.length) throw new AppError('registration.unknown_hairstyle');
-    await tx.insert(hairdresserServices).values(
-      services.map((service) => ({
-        id: uuidv7(),
-        hairdresserId,
-        hairstyleId: service.hairstyleId,
-        price: service.price.amount,
-        durationMinutes: service.durationMinutes,
-      })),
-    );
+      .where(and(inArray(hairstyles.id, ids), eq(hairstyles.isOfficial, true)));
+    if (known.length !== ids.length) throw new AppError('registration.unknown_hairstyle');
+    return services.map(({ hairstyleId, price, durationMinutes }) => ({
+      id: uuidv7(),
+      hairstyleId,
+      price: price.amount,
+      durationMinutes,
+    }));
   }
 }

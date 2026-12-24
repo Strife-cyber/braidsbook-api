@@ -76,7 +76,7 @@ type PersonRow = Row['client'];
 // number of the salon, never the employee's own.
 const SHARES_PHONE: Row['status'][] = ['accepted', 'rescheduling', 'completed'];
 const professionalPhone = (row: Row) =>
-  SHARES_PHONE.includes(row.status) ? (row.salonPhone ?? row.hairdresser.phone) : null;
+  SHARES_PHONE.includes(row.status) ? (row.salonPhone ?? row.hairdresser.phone) || null : null;
 
 // Turns bookings into what the API answers. Callers check first who may see them.
 @Injectable()
