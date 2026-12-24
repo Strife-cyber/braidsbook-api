@@ -44,6 +44,19 @@ test('a hairstyle nobody offers, or only for free, has no usual price', async ()
   expect(await usual(twists, 'FR')).toBeUndefined();
 });
 
+test('the prices of a closed salon, or of someone who left, do not count', async () => {
+  const braids = await t.fixtures.hairstyle('Usual left');
+  const gone = await t.fixtures.hairdresser({ country: 'FR' });
+  await t.fixtures.service(gone.id, braids, 9000);
+  const salon = await t.fixtures.salon();
+  await t.fixtures.salonService(salon.id, braids, [], 9000);
+  expect(await usual(braids, 'FR')).toMatchObject({ price: { amount: 9000 } });
+
+  await t.sql`UPDATE users SET status = 'deleted' WHERE id = ${gone.id}`;
+  await t.sql`UPDATE salons SET status = 'closed' WHERE id = ${salon.id}`;
+  expect(await usual(braids, 'FR')).toBeUndefined();
+});
+
 test('a hairstyle a professional made for themself is not shown', async () => {
   const own = await t.fixtures.hairstyle('Usual own', false);
   await offer(own, 5000, 'FR');

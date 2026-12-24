@@ -211,11 +211,11 @@ policy `register`):
   countryCode, googlePlaceId? }`, optional `travelFee` (Money), `bio`, `weeklyHours [{ weekday,
   startTime, endTime }]`, `services [{ hairstyleId, price (Money), durationMinutes }]`.
 - **Salon owner:** the hairdresser's personal fields plus `salon { name, description?, phone?, email?, place,
-  openingHours [{ weekday, startTime, endTime }], services? }`. The email is the owner's when left out;
-  `services` are those of a hairdresser, so the salon goes live with them.
+  openingHours [{ weekday, startTime, endTime }], services? }`. A salon without an email shows none:
+  the owner's stays private. `services` are those of a hairdresser, so the salon goes live with them.
 - Errors: `auth.email_taken` (409), `registration.country_unsupported`,
-  `registration.unknown_hairstyle`, `registration.currency_mismatch` (422), `common.validation_failed`
-  with per-field errors (422), `common.too_many_requests` (429).
+  `registration.unknown_hairstyle`, `registration.currency_mismatch` (422), `plan.limit_reached` (403),
+  `common.validation_failed` with per-field errors (422), `common.too_many_requests` (429).
 - Everything is written in one transaction. The timezone of a place is computed from its coordinates.
 - More changes for the app: `selectedHairstyles` (ids) becomes `services` with a price and a
   duration, because the new hairstyle catalogue has no average price or time to copy; `selectedDays`
@@ -260,7 +260,8 @@ temps_moy, description, images }], currentPage, totalPages, totalElements, ... }
   absolute URL until they are copied. Private files will need signed URLs instead.
 - **`GET /hairstyles/usual-prices?countryCode=`** (new, public, 2026-12-24): `[{ hairstyleId, price, durationMinutes }]`,
   the median of what hairdressers and salons of that country ask, rounded to 5.00 (500 XAF) and 15 minutes. It
-  fills in the prices at sign-up, in place of `prix_moy` and `temps_moy`. Hairstyles nobody offers are left out.
+  fills in the prices at sign-up, in place of `prix_moy` and `temps_moy`. Hairstyles nobody offers are left out,
+  and people who left or closed salons do not count.
 
 **B2. Hairdressers list and search** (built): `GET /api/v2/hairdressers`, public. One route replaces
 `GET /users/hairdressers`, `/users/list/hdrs`, `/users/list/hdrs/hstl` and the three home feeds

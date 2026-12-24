@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
+import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
 import {
   countries,
@@ -10,7 +11,9 @@ import {
   places,
   salonServices,
   salons,
+  users,
 } from '../db/schema/index.js';
+import { isActiveUser } from '../professionals/hairdresser.queries.js';
 import { type UsualPriceListDto, usualPriceListSchema } from './hairstyle.contracts.js';
 
 // 5.00 in dollars and euros, 500 in francs.
@@ -19,7 +22,10 @@ const MINUTES_STEP = 15;
 
 @Injectable()
 export class UsualPriceService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly clock: Clock,
+  ) {}
 
   // The median: one very high price does not move it.
   async list(countryCode: string): Promise<UsualPriceListDto> {
@@ -44,7 +50,9 @@ export class UsualPriceService {
     );
   }
 
+  // Only of professionals clients can still find.
   private offers(countryCode: string) {
+    const isActive = isActiveUser(this.clock.now());
     const own = this.db
       .select({
         hairstyleId: hairdresserServices.hairstyleId,
@@ -53,8 +61,9 @@ export class UsualPriceService {
       })
       .from(hairdresserServices)
       .innerJoin(hairdressers, eq(hairdressers.userId, hairdresserServices.hairdresserId))
+      .innerJoin(users, eq(users.id, hairdressers.userId))
       .innerJoin(places, eq(places.id, hairdressers.placeId))
-      .where(and(eq(places.countryCode, countryCode), gt(hairdresserServices.price, 0)));
+      .where(and(isActive, eq(places.countryCode, countryCode), gt(hairdresserServices.price, 0)));
     const inSalons = this.db
       .select({
         hairstyleId: salonServices.hairstyleId,
@@ -63,8 +72,16 @@ export class UsualPriceService {
       })
       .from(salonServices)
       .innerJoin(salons, eq(salons.id, salonServices.salonId))
+      .innerJoin(users, eq(users.id, salons.ownerId))
       .innerJoin(places, eq(places.id, salons.placeId))
-      .where(and(eq(places.countryCode, countryCode), gt(salonServices.price, 0)));
+      .where(
+        and(
+          isActive,
+          eq(salons.status, 'active'),
+          eq(places.countryCode, countryCode),
+          gt(salonServices.price, 0),
+        ),
+      );
     return unionAll(own, inSalons);
   }
 }

@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import postgres from 'postgres';
 import { uuidv7 } from 'uuidv7';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { PlanService } from '../src/subscriptions/plan.service.js';
 
 let app: NestFastifyApplication;
 let sql: postgres.Sql;
@@ -256,7 +257,7 @@ const salonIn = (more: object) => ({
   ...more,
 });
 
-test('a salon opens with its services, without a phone, on the email of its owner', async () => {
+test('a salon opens with its services, without a phone, and never shows the sign-in email', async () => {
   const { phone, ...owner } = person({ countryCode: 'CA' });
   const price = { amount: 8000, currency: 'CAD' };
   const res = await post('salon-owner', {
@@ -270,7 +271,7 @@ test('a salon opens with its services, without a phone, on the email of its owne
   expect(rows).toEqual([
     {
       phone: '',
-      email: owner.email.toLowerCase(),
+      email: '',
       hairstyle_id: hairstyleId,
       price: 8000,
       duration_minutes: 120,
@@ -295,6 +296,39 @@ test('a salon with a price in another currency, or an unknown hairstyle, creates
     const rows = await sql`SELECT 1 FROM users WHERE email = ${owner.email.toLowerCase()}`;
     expect(rows).toHaveLength(0);
   }
+});
+
+test('prices are in the money of the saved place, whatever country the request says', async () => {
+  const known = { ...place, googlePlaceId: `g-${uuidv7()}` };
+  expect(
+    (await post('salon-owner', { ...person(), salon: salonIn({ place: known }) })).statusCode,
+  ).toBe(201);
+  const inCanada = (currency: string) =>
+    post('salon-owner', {
+      ...person(),
+      salon: salonIn({
+        place: { ...known, countryCode: 'CA' },
+        services: [{ hairstyleId, price: { amount: 8000, currency }, durationMinutes: 120 }],
+      }),
+    });
+  expect((await inCanada('CAD')).json().code).toBe('registration.currency_mismatch');
+  expect((await inCanada('XAF')).statusCode).toBe(201);
+});
+
+test('nobody signs up with more services than their plan allows', async () => {
+  // Another file must not meet a free plan with a limit, so only this answer changes.
+  const limits = vi.spyOn(app.get(PlanService), 'limits');
+  limits.mockImplementation(async (_db, ids) => new Map(ids.map((id) => [id, 0])));
+  const services = [
+    { hairstyleId, price: { amount: 8000, currency: 'XAF' }, durationMinutes: 120 },
+  ];
+  const salon = await post('salon-owner', { ...person(), salon: salonIn({ place, services }) });
+  const alone = await post('hairdresser', { ...person(), serviceMode: 'both', place, services });
+  const without = await post('salon-owner', { ...person(), salon: salonIn({ place }) });
+  limits.mockRestore();
+  expect(salon.json().code).toBe('plan.limit_reached');
+  expect(alone.json().code).toBe('plan.limit_reached');
+  expect(without.statusCode).toBe(201);
 });
 
 test('registration is rate limited per IP', async () => {

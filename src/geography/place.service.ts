@@ -41,14 +41,21 @@ export class PlaceService {
     place: PlaceInput,
     refusal: 'salon.currency_change' | 'profile.currency_change',
   ): Promise<string> {
-    const [current] = await tx
+    const current = await this.currencyOf(tx, currentPlaceId);
+    const next = await this.findOrCreate(tx, place);
+    if ((await this.currencyOf(tx, next)) !== current) throw new AppError(refusal);
+    return next;
+  }
+
+  // Of the saved place: a known Google place can be in another country than the request says.
+  async currencyOf(tx: Tx, placeId: string): Promise<string> {
+    const [place] = await tx
       .select({ currency: countries.currencyCode })
       .from(places)
       .innerJoin(countries, eq(countries.code, places.countryCode))
-      .where(eq(places.id, currentPlaceId));
-    const next = await this.requireCountry(tx, place.countryCode);
-    if (next.currencyCode !== current?.currency) throw new AppError(refusal);
-    return this.findOrCreate(tx, place);
+      .where(eq(places.id, placeId));
+    if (!place) throw new Error(`Place ${placeId} does not exist`);
+    return place.currency;
   }
 
   private async findByGoogleId(tx: Tx, googlePlaceId?: string): Promise<string | undefined> {

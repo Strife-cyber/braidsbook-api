@@ -78,7 +78,7 @@ export const registerSalonOwnerSchema = z.object({
       name: z.string().trim().min(1).max(150),
       description: z.string().trim().max(2000).default(''),
       phone: optionalPhone,
-      // The owner's when left out.
+      // Clients see it. Left out, the salon shows none.
       email: email.optional(),
       place: placeInputSchema,
       openingHours: weeklyHoursSchema.default([]),

@@ -25,6 +25,7 @@ import { PlaceService } from '../geography/place.service.js';
 import { LoyaltyPoints } from '../marketing/loyalty-points.service.js';
 import { ReferralService } from '../marketing/referral.service.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
+import { PlanService } from '../subscriptions/plan.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { nameFromEmail } from './name-from-email.js';
 import type {
@@ -63,6 +64,7 @@ export class RegistrationService {
     private readonly referrals: ReferralService,
     private readonly clock: Clock,
     private readonly notices: AccountNotices,
+    private readonly plans: PlanService,
   ) {}
 
   registerClient(
@@ -87,11 +89,11 @@ export class RegistrationService {
   ): Promise<RegistrationResponse> {
     return this.register('hairdresser', input, social, async (tx, userId) => {
       const placeId = await this.places.findOrCreate(tx, input.place);
-      const { currencyCode } = await this.places.requireCountry(tx, input.place.countryCode);
+      const currencyCode = await this.places.currencyOf(tx, placeId);
       if (input.travelFee && input.travelFee.currency !== currencyCode) {
         throw new AppError('registration.currency_mismatch');
       }
-      const services = await this.starterServices(tx, input.services, currencyCode);
+      const services = await this.starterServices(tx, userId, input.services, currencyCode);
       const calendarId = await this.createCalendar(tx, input.weeklyHours);
       await tx.insert(hairdressers).values({
         userId,
@@ -115,8 +117,8 @@ export class RegistrationService {
     return this.register('salon_owner', input, social, async (tx, userId) => {
       const { salon } = input;
       const placeId = await this.places.findOrCreate(tx, salon.place);
-      const { currencyCode } = await this.places.requireCountry(tx, salon.place.countryCode);
-      const services = await this.starterServices(tx, salon.services, currencyCode);
+      const currencyCode = await this.places.currencyOf(tx, placeId);
+      const services = await this.starterServices(tx, userId, salon.services, currencyCode);
       const calendarId = await this.createCalendar(tx, salon.openingHours);
       const salonId = uuidv7();
       await tx.insert(salons).values({
@@ -125,7 +127,8 @@ export class RegistrationService {
         name: salon.name,
         description: salon.description,
         phone: salon.phone ?? '',
-        email: salon.email ?? input.email,
+        // Clients see it, so the sign-in email never takes its place.
+        email: salon.email ?? '',
         placeId,
         calendarId,
       });
@@ -242,7 +245,14 @@ export class RegistrationService {
     return calendarId;
   }
 
-  private async starterServices(tx: Tx, services: StarterService[], currencyCode: string) {
+  private async starterServices(
+    tx: Tx,
+    userId: string,
+    services: StarterService[],
+    currencyCode: string,
+  ) {
+    const limit = (await this.plans.limits(tx, [userId], 'services')).get(userId);
+    if (limit !== undefined && services.length > limit) throw new AppError('plan.limit_reached');
     if (services.some(({ price }) => price.currency !== currencyCode)) {
       throw new AppError('registration.currency_mismatch');
     }
