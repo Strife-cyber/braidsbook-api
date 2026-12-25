@@ -8,9 +8,12 @@ export const COUNTRIES = Object.keys(CURRENCY);
 const ZONES = COUNTRIES.map((country) => {
   const regions = country === 'US' ? ['US', 'GU'] : [country];
   const zones = regions.flatMap((region) => {
-    // Node has it; the TypeScript library does not know it yet.
-    const locale = new Intl.Locale(`und-${region}`) as Intl.Locale & { getTimeZones(): string[] };
-    return locale.getTimeZones();
+    // Node 24 has getTimeZones(), Node 22 (CI) the older timeZones; TypeScript knows neither yet.
+    const locale = new Intl.Locale(`und-${region}`) as Intl.Locale & {
+      getTimeZones?: () => string[];
+      timeZones?: string[];
+    };
+    return locale.getTimeZones?.() ?? locale.timeZones ?? [];
   });
   return { country, zones: new Set(zones) };
 });

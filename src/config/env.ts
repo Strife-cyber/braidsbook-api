@@ -18,6 +18,10 @@ const originsSchema = z
     message: 'Addresses like https://www.example.com, separated by commas',
   });
 
+// A malformed address is left to the PUBLIC_URL check, which names the field.
+const isReachable = (env: { PUBLIC_URL: string }) =>
+  URL.canParse(env.PUBLIC_URL) && new URL(env.PUBLIC_URL).protocol === 'https:';
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -96,6 +100,32 @@ const schema = z
         'LIVEKIT_URL (wss), LIVEKIT_API_KEY and LIVEKIT_API_SECRET are required in production',
     },
   )
+  // Reached over https, the API serves real people, whatever NODE_ENV says (staging included):
+  // the local keys are public in this repository, and printed mails would put codes in the logs.
+  .refine(
+    (env) =>
+      !isReachable(env) ||
+      (env.STORAGE_ACCESS_KEY !== LOCAL_STORAGE_KEY &&
+        env.STORAGE_SECRET_KEY !== LOCAL_STORAGE_SECRET),
+    {
+      path: ['STORAGE_SECRET_KEY'],
+      message: 'The local storage key is public: set STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY',
+    },
+  )
+  .refine(
+    (env) =>
+      !isReachable(env) ||
+      (env.LIVEKIT_API_KEY !== LOCAL_LIVEKIT_KEY &&
+        env.LIVEKIT_API_SECRET !== LOCAL_LIVEKIT_SECRET),
+    {
+      path: ['LIVEKIT_API_SECRET'],
+      message: 'The local call key is public: set LIVEKIT_API_KEY and LIVEKIT_API_SECRET',
+    },
+  )
+  .refine((env) => !isReachable(env) || env.SMTP_HOST, {
+    path: ['SMTP_HOST'],
+    message: 'Required when PUBLIC_URL is https: without it, mails and their codes go to the logs',
+  })
   .refine((env) => env.STORAGE_PRIVATE_BUCKET !== env.STORAGE_BUCKET, {
     path: ['STORAGE_PRIVATE_BUCKET'],
     message: 'Must be another bucket than STORAGE_BUCKET, which is public',

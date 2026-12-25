@@ -11,6 +11,9 @@ import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
 } from '../src/firebase/social-token-verifier.js';
+import { PasswordResetService } from '../src/identity/password-reset.service.js';
+import { SocialAuthService } from '../src/identity/social-auth.service.js';
+import { VerificationCodesService } from '../src/identity/verification-codes.service.js';
 
 // Tokens in these tests are "fake:" plus the JSON the verifier should return.
 class FakeVerifier extends SocialTokenVerifier {
@@ -113,6 +116,69 @@ test('a social sign-in links to the existing account with the same verified emai
   const links =
     await sql`SELECT 1 FROM social_logins WHERE provider_user_id = ${token.providerUserId}`;
   expect(links).toHaveLength(1);
+});
+
+test('a social sign-in to an unverified account ends its password and sessions', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  const password = 'chosen by someone else';
+  const registered = await send('register/client', { ...profile, email, password });
+  const { refreshToken } = registered.json();
+  const { idToken } = fakeToken({ email });
+
+  const res = await send('social', { idToken });
+  expect(res.statusCode).toBe(200);
+  expect(res.json().user).toMatchObject({ id: registered.json().user.id, emailVerified: true });
+  const [row] = await sql`SELECT password_hash, email_verified FROM users WHERE email = ${email}`;
+  expect(row).toMatchObject({ password_hash: null, email_verified: true });
+  expect((await send('login', { email, password })).json().code).toBe('auth.invalid_credentials');
+  expect((await send('refresh', { refreshToken })).statusCode).toBe(401);
+  expect((await send('refresh', { refreshToken: res.json().refreshToken })).statusCode).toBe(200);
+});
+
+test('a social sign-in to a verified account keeps its password', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  const password = 'correct horse battery';
+  await send('register/client', { ...profile, email, password });
+  await sql`UPDATE users SET email_verified = true WHERE email = ${email}`;
+  expect((await send('social', { idToken: fakeToken({ email }).idToken })).statusCode).toBe(200);
+  expect((await send('login', { email, password })).statusCode).toBe(200);
+});
+
+test('a refused social sign-in leaves an unverified account as it was', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  const password = 'correct horse battery';
+  await send('register/client', { ...profile, email, password });
+  await sql`UPDATE users SET status = 'blocked' WHERE email = ${email}`;
+  const res = await send('social', { idToken: fakeToken({ email }).idToken });
+  expect(res.json().code).toBe('auth.account_blocked');
+  const [row] = await sql`SELECT password_hash, email_verified FROM users WHERE email = ${email}`;
+  expect(row?.password_hash).not.toBeNull();
+  expect(row?.email_verified).toBe(false);
+  const links = await sql`SELECT 1 FROM social_logins s JOIN users u ON u.id = s.user_id
+    WHERE u.email = ${email}`;
+  expect(links).toHaveLength(0);
+});
+
+test('a reset that lands during a social sign-in keeps its new password', async () => {
+  const email = `${uuidv7()}@gmail.com`;
+  await send('register/client', { ...profile, email, password: 'chosen by someone else' });
+  type Linker = { link: (user: { id: string }, token: unknown) => Promise<boolean> };
+  const service = app.get(SocialAuthService) as unknown as Linker;
+  const link = service.link.bind(service);
+  // The reset finishes after the sign-in read the account and before it links the provider.
+  service.link = async (user, token) => {
+    const code = await app.get(VerificationCodesService).issue(user.id, 'password_reset');
+    await app.get(PasswordResetService).confirm(email, code, 'set by the reset');
+    return link(user, token);
+  };
+  try {
+    const res = await send('social', { idToken: fakeToken({ email }).idToken });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user.emailVerified).toBe(true);
+  } finally {
+    service.link = link;
+  }
+  expect((await send('login', { email, password: 'set by the reset' })).statusCode).toBe(200);
 });
 
 test('an unverified or missing email is refused', async () => {

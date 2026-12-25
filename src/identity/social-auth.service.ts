@@ -5,7 +5,7 @@ import { SessionService } from '../auth/session.service.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
-import { socialLogins, users } from '../db/schema/index.js';
+import { loginSessions, socialLogins, users } from '../db/schema/index.js';
 import {
   SocialTokenVerifier,
   type VerifiedSocialToken,
@@ -48,14 +48,14 @@ export class SocialAuthService {
     if (!found) {
       found = await findAuthUser(this.db, eq(users.email, token.email));
       if (!found) throw new AppError('auth.social_signup_required');
-      await this.db
-        .insert(socialLogins)
-        .values({
-          provider: token.provider,
-          providerUserId: token.providerUserId,
-          userId: found.user.id,
-        })
-        .onConflictDoNothing();
+      // Before the link: a refused sign-in must leave the account as it was.
+      assertCanSignIn(found, this.clock.now());
+      const taken = await this.link(found.user, token);
+      // Unverified at the lookup and verified now: by this link, or by a reset that came first.
+      if (!found.user.emailVerified) {
+        const passwordHash = taken ? null : found.user.passwordHash;
+        found = { ...found, user: { ...found.user, emailVerified: true, passwordHash } };
+      }
     }
 
     assertCanSignIn(found, this.clock.now());
@@ -66,6 +66,34 @@ export class SocialAuthService {
       language: found.profile.language,
     });
     return toAuthResponse(found, session);
+  }
+
+  // Nobody proved the email of an unverified account: whoever chose its password may not own the
+  // address. The provider just proved it, so that password and its sessions stop working. Only if
+  // the row is still unverified: a reset finished in the meantime proved the address and keeps its
+  // new password. True when the account was taken back.
+  private async link(user: { id: string; emailVerified: boolean }, token: VerifiedWithEmail) {
+    return this.db.transaction(async (tx) => {
+      const taken = user.emailVerified
+        ? []
+        : await tx
+            .update(users)
+            .set({ emailVerified: true, passwordHash: null })
+            .where(and(eq(users.id, user.id), eq(users.emailVerified, false)))
+            .returning({ id: users.id });
+      if (taken.length > 0) {
+        await tx.delete(loginSessions).where(eq(loginSessions.userId, user.id));
+      }
+      await tx
+        .insert(socialLogins)
+        .values({
+          provider: token.provider,
+          providerUserId: token.providerUserId,
+          userId: user.id,
+        })
+        .onConflictDoNothing();
+      return taken.length > 0;
+    });
   }
 
   async registerClient(body: z.infer<typeof socialRegisterClientSchema>) {
