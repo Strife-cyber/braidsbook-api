@@ -11,7 +11,12 @@ export type Facts = {
   startsAt: Date;
   proposedStartsAt: Date | null;
   timezone: string;
-  // Closed by the system because nobody answered in time.
+  // At a salon, whose owner can answer and suggest a time as well as the hairdresser.
+  isSalon: boolean;
+  // The list also shows these after the appointment.
+  isPast: boolean;
+  // Ended without an answer. The client hears it when the time is past, the hairdresser only when
+  // the client chose somebody else meanwhile: nothing they are to blame for.
   isUnanswered: boolean;
 };
 export type Text = { title: string; body: string };
@@ -36,6 +41,7 @@ function dateText(date: Date, timeZone: string, language: Language): string {
 // These show on a locked phone: first names only, never a price, a phone number or an address.
 // Someone who only received an offer does not learn who the client is. A refusal or a cancellation
 // does not say whose choice it was: it can also be the salon, or a new time left without an answer.
+// Nor does a yes, or a new time, at a salon.
 const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> = {
   fr: {
     appointment_requested: (w) => ({
@@ -43,14 +49,14 @@ const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> 
       body: `${w.what}. Répondez vite, ${w.clientName} attend.`,
     }),
     appointment_accepted: (w) =>
-      w.isClient
+      w.isClient && !w.isSalon
         ? { title: `${w.hairdresserName} a dit oui !`, body: `${w.what}. C’est réservé.` }
-        : { title: `C’est réservé avec ${w.clientName} !`, body: `${w.what}.` },
+        : { title: `C’est réservé avec ${w.other} !`, body: `${w.what}.` },
     appointment_refused: (w) => ({
       title: `Ça ne se fera pas avec ${w.other} cette fois`,
       body: w.isClient
         ? `${w.what}. On vous trouve quelqu’un d’autre ?`
-        : `${w.what}. Ce créneau est de nouveau libre.`,
+        : `${w.what}.${w.isPast ? '' : ' Ce créneau est de nouveau libre.'}`,
     }),
     appointment_cancelled: (w) => {
       if (!w.isUnanswered) {
@@ -61,7 +67,7 @@ const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> 
             }
           : {
               title: `Le rendez-vous avec ${w.clientName} est annulé`,
-              body: `${w.what}. Ce créneau est de nouveau libre.`,
+              body: `${w.what}.${w.isPast ? '' : ' Ce créneau est de nouveau libre.'}`,
             };
       }
       return w.isClient
@@ -70,23 +76,34 @@ const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> 
             body: `C’était pour ${w.what}. On vous trouve quelqu’un de libre ?`,
           }
         : {
-            title: `Vous avez manqué une demande : ${w.clientName}`,
-            body: `${w.what}. Répondez à temps à la prochaine pour garder votre compte actif.`,
+            title: `${w.clientName} a choisi quelqu’un d’autre`,
+            body: `${w.what}. La prochaine demande sera peut-être la bonne.`,
           };
     },
-    appointment_reminder: (w) =>
-      w.isClient
+    appointment_reminder: (w) => {
+      if (w.isPast) return { title: `Votre rendez-vous avec ${w.other}`, body: `${w.what}.` };
+      return w.isClient
         ? {
             title: `Bientôt votre rendez-vous avec ${w.hairdresserName}`,
             body: `${w.what}. Vous allez être superbe !`,
           }
-        : { title: `Bientôt : ${w.clientName}`, body: `${w.what}.` },
-    reschedule_proposed: (w) => ({
-      title: `${w.hairdresserName} propose un autre horaire`,
-      body: w.proposed
-        ? `Pour ${w.hairstyle} : ${w.proposed}. Ça vous va ?`
-        : `C’était pour ${w.hairstyle}.`,
-    }),
+        : { title: `Bientôt : ${w.clientName}`, body: `${w.what}.` };
+    },
+    reschedule_proposed: (w) => {
+      const about = w.proposed ? `Pour ${w.hairstyle} : ${w.proposed}.` : `Pour ${w.hairstyle}.`;
+      if (!w.isClient) {
+        return {
+          title: `Un autre horaire a été proposé à ${w.clientName}`,
+          body: w.proposed ? `${about} On vous dit dès que ${w.clientName} répond.` : about,
+        };
+      }
+      return {
+        title: w.isSalon
+          ? `Un autre horaire avec ${w.hairdresserName} ?`
+          : `${w.hairdresserName} propose un autre horaire`,
+        body: w.proposed ? `${about} Ça vous va ?` : about,
+      };
+    },
     service_ended: (w) => ({
       title: `C’était comment avec ${w.hairdresserName} ?`,
       body: `Racontez-nous votre nouvelle tête : ${w.hairstyle}.`,
@@ -120,14 +137,17 @@ const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> 
       body: `${w.what}. Answer soon, ${w.clientName} is waiting.`,
     }),
     appointment_accepted: (w) =>
-      w.isClient
+      w.isClient && !w.isSalon
         ? { title: `${w.hairdresserName} said yes!`, body: `${w.what}. It’s in the books.` }
-        : { title: `It’s booked with ${w.clientName}!`, body: `${w.what}.` },
+        : {
+            title: w.isClient ? `You’re booked with ${w.other}!` : `It’s booked with ${w.other}!`,
+            body: `${w.what}.`,
+          },
     appointment_refused: (w) => ({
       title: `It won’t work out with ${w.other} this time`,
       body: w.isClient
         ? `${w.what}. Let’s find you someone else.`
-        : `${w.what}. That time is free again.`,
+        : `${w.what}.${w.isPast ? '' : ' That time is free again.'}`,
     }),
     appointment_cancelled: (w) => {
       if (!w.isUnanswered) {
@@ -138,7 +158,7 @@ const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> 
             }
           : {
               title: `The appointment with ${w.clientName} is cancelled`,
-              body: `${w.what}. That time is free again.`,
+              body: `${w.what}.${w.isPast ? '' : ' That time is free again.'}`,
             };
       }
       return w.isClient
@@ -147,23 +167,34 @@ const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> 
             body: `It was for ${w.what}. Let’s find you someone who’s free.`,
           }
         : {
-            title: `You missed a request from ${w.clientName}`,
-            body: `${w.what}. Answer the next one in time to keep your account active.`,
+            title: `${w.clientName} went with someone else`,
+            body: `${w.what}. The next one could be yours.`,
           };
     },
-    appointment_reminder: (w) =>
-      w.isClient
+    appointment_reminder: (w) => {
+      if (w.isPast) return { title: `Your appointment with ${w.other}`, body: `${w.what}.` };
+      return w.isClient
         ? {
             title: `Your appointment with ${w.hairdresserName} is coming up`,
             body: `${w.what}. You’re going to look great!`,
           }
-        : { title: `Coming up: ${w.clientName}`, body: `${w.what}.` },
-    reschedule_proposed: (w) => ({
-      title: `${w.hairdresserName} asks for a new time`,
-      body: w.proposed
-        ? `${w.proposed} for ${w.hairstyle}. Does that suit you?`
-        : `It was for ${w.hairstyle}.`,
-    }),
+        : { title: `Coming up: ${w.clientName}`, body: `${w.what}.` };
+    },
+    reschedule_proposed: (w) => {
+      const about = w.proposed ? `${w.proposed} for ${w.hairstyle}.` : `For ${w.hairstyle}.`;
+      if (!w.isClient) {
+        return {
+          title: `A new time was suggested to ${w.clientName}`,
+          body: w.proposed ? `${about} We’ll tell you once ${w.clientName} answers.` : about,
+        };
+      }
+      return {
+        title: w.isSalon
+          ? `A new time with ${w.hairdresserName}?`
+          : `${w.hairdresserName} asks for a new time`,
+        body: w.proposed ? `${about} Does that suit you?` : about,
+      };
+    },
     service_ended: (w) => ({
       title: `How was it with ${w.hairdresserName}?`,
       body: `Tell us about your new look: ${w.hairstyle}.`,
