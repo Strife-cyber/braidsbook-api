@@ -21,134 +21,169 @@ const LOCALES: Record<Language, string> = { fr: 'fr-FR', en: 'en-CA' };
 
 function dateText(date: Date, timeZone: string, language: Language): string {
   const parts = { weekday: 'short', day: 'numeric', month: 'short' } as const;
-  const time = { hour: '2-digit', minute: '2-digit', timeZone } as const;
+  const time = {
+    hour: language === 'fr' ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    timeZone,
+  } as const;
   const locale = LOCALES[language];
   const day = new Intl.DateTimeFormat(locale, { ...parts, timeZone }).format(date);
   const hour = new Intl.DateTimeFormat(locale, time).format(date);
-  return language === 'fr' ? `${day} à ${hour}` : `${day} at ${hour}`;
+  // "10:00 am", because the dots of "a.m." look like the end of a sentence.
+  return language === 'fr' ? `${day} à ${hour}` : `${day} at ${hour.replaceAll('.', '')}`;
 }
 
 // These show on a locked phone: first names only, never a price, a phone number or an address.
-// Someone who only received an offer does not learn who the client is.
+// Someone who only received an offer does not learn who the client is. A refusal or a cancellation
+// does not say whose choice it was: it can also be the salon, or a new time left without an answer.
 const texts: Record<Language, Record<NotificationKind, (words: Words) => Text>> = {
   fr: {
     appointment_requested: (w) => ({
-      title: 'Nouvelle demande de rendez-vous',
-      body: `${w.clientName} : ${w.what}. Répondez vite pour ne pas perdre la demande.`,
+      title: `${w.clientName} aimerait réserver avec vous`,
+      body: `${w.what}. Répondez vite, ${w.clientName} attend.`,
     }),
-    appointment_accepted: (w) => ({
-      title: 'Rendez-vous confirmé',
-      body: `${w.what}, avec ${w.other}.`,
-    }),
+    appointment_accepted: (w) =>
+      w.isClient
+        ? { title: `${w.hairdresserName} a dit oui !`, body: `${w.what}. C’est réservé.` }
+        : { title: `C’est réservé avec ${w.clientName} !`, body: `${w.what}.` },
     appointment_refused: (w) => ({
-      title: 'Rendez-vous non confirmé',
-      body: `${w.what}, avec ${w.other}, n’aura pas lieu.`,
+      title: `Ça ne se fera pas avec ${w.other} cette fois`,
+      body: w.isClient
+        ? `${w.what}. On vous trouve quelqu’un d’autre ?`
+        : `${w.what}. Ce créneau est de nouveau libre.`,
     }),
     appointment_cancelled: (w) => {
       if (!w.isUnanswered) {
-        return { title: 'Rendez-vous annulé', body: `${w.what}, avec ${w.other}.` };
+        return w.isClient
+          ? {
+              title: `Votre rendez-vous avec ${w.hairdresserName} est annulé`,
+              body: `C’était pour ${w.what}. On trouve un autre moment ?`,
+            }
+          : {
+              title: `Le rendez-vous avec ${w.clientName} est annulé`,
+              body: `${w.what}. Ce créneau est de nouveau libre.`,
+            };
       }
       return w.isClient
         ? {
-            title: 'Demande sans réponse',
-            body: `${w.hairdresserName} n’a pas répondu à temps : ${w.what}. Vous pouvez choisir quelqu’un d’autre.`,
+            title: `${w.hairdresserName} n’a pas répondu à temps`,
+            body: `C’était pour ${w.what}. On vous trouve quelqu’un de libre ?`,
           }
         : {
-            title: 'Demande perdue',
-            body: `Restée sans réponse : ${w.what}, pour ${w.clientName}. Répondez plus vite pour éviter une suspension.`,
+            title: `Vous avez manqué une demande : ${w.clientName}`,
+            body: `${w.what}. Répondez à temps à la prochaine pour garder votre compte actif.`,
           };
     },
-    appointment_reminder: (w) => ({
-      title: 'Rappel de rendez-vous',
-      body: `${w.what}, avec ${w.other}.`,
-    }),
+    appointment_reminder: (w) =>
+      w.isClient
+        ? {
+            title: `Bientôt votre rendez-vous avec ${w.hairdresserName}`,
+            body: `${w.what}. Vous allez être superbe !`,
+          }
+        : { title: `Bientôt : ${w.clientName}`, body: `${w.what}.` },
     reschedule_proposed: (w) => ({
-      title: 'Nouvel horaire proposé',
+      title: `${w.hairdresserName} propose un autre horaire`,
       body: w.proposed
-        ? `${w.hairdresserName} propose ${w.proposed} pour ${w.hairstyle}. Votre réponse est attendue.`
-        : `${w.hairdresserName} a proposé un autre horaire pour ${w.hairstyle}.`,
+        ? `Pour ${w.hairstyle} : ${w.proposed}. Ça vous va ?`
+        : `C’était pour ${w.hairstyle}.`,
     }),
     service_ended: (w) => ({
-      title: 'Votre avis compte',
-      body: `${w.hairstyle} avec ${w.hairdresserName} : comment cela s’est-il passé ?`,
+      title: `C’était comment avec ${w.hairdresserName} ?`,
+      body: `Racontez-nous votre nouvelle tête : ${w.hairstyle}.`,
     }),
     offer_received: (w) => ({
-      title: 'Une demande près de chez vous',
-      body: `${w.what}. Acceptez avant les autres.`,
+      title: 'On cherche une coiffure près de chez vous',
+      body: `${w.what}. Dites oui avant les autres.`,
     }),
     offer_accepted: (w) => ({
-      title: 'Quelqu’un est disponible',
-      body: `Une réponse positive pour ${w.what}. Consultez et choisissez.`,
+      title: 'Quelqu’un est libre pour vous !',
+      body: `${w.what}. Jetez un œil et choisissez.`,
     }),
     offer_chosen: (w) => ({
-      title: 'Rendez-vous confirmé',
-      body: `${w.clientName} vous a choisi : ${w.what}.`,
+      title: `${w.clientName} vous fait confiance !`,
+      body: `${w.what}.`,
     }),
     search_closed: (w) =>
       w.isClient
         ? {
-            title: 'Recherche terminée',
-            body: `Nous n’avons trouvé personne d’autre pour ${w.what}.`,
+            title: 'On a cherché partout',
+            body: `Personne d’autre n’est libre pour ${w.what}. Un autre moment pourrait marcher.`,
           }
-        : { title: 'Demande clôturée', body: `${w.what} : cette demande n’est plus disponible.` },
+        : {
+            title: 'Cette demande est close',
+            body: `${w.what}. La prochaine sera peut-être la vôtre.`,
+          },
   },
   en: {
     appointment_requested: (w) => ({
-      title: 'New appointment request',
-      body: `${w.clientName}: ${w.what}. Answer soon so you do not lose it.`,
+      title: `${w.clientName} wants to book you`,
+      body: `${w.what}. Answer soon, ${w.clientName} is waiting.`,
     }),
-    appointment_accepted: (w) => ({
-      title: 'Appointment confirmed',
-      body: `${w.what}, with ${w.other}.`,
-    }),
+    appointment_accepted: (w) =>
+      w.isClient
+        ? { title: `${w.hairdresserName} said yes!`, body: `${w.what}. It’s in the books.` }
+        : { title: `It’s booked with ${w.clientName}!`, body: `${w.what}.` },
     appointment_refused: (w) => ({
-      title: 'Appointment not confirmed',
-      body: `${w.what}, with ${w.other}, will not take place.`,
+      title: `It won’t work out with ${w.other} this time`,
+      body: w.isClient
+        ? `${w.what}. Let’s find you someone else.`
+        : `${w.what}. That time is free again.`,
     }),
     appointment_cancelled: (w) => {
       if (!w.isUnanswered) {
-        return { title: 'Appointment cancelled', body: `${w.what}, with ${w.other}.` };
+        return w.isClient
+          ? {
+              title: `Your appointment with ${w.hairdresserName} is cancelled`,
+              body: `It was for ${w.what}. Want to pick another time?`,
+            }
+          : {
+              title: `The appointment with ${w.clientName} is cancelled`,
+              body: `${w.what}. That time is free again.`,
+            };
       }
       return w.isClient
         ? {
-            title: 'No answer to your request',
-            body: `${w.hairdresserName} did not answer in time: ${w.what}. You can choose someone else.`,
+            title: `${w.hairdresserName} didn’t answer in time`,
+            body: `It was for ${w.what}. Let’s find you someone who’s free.`,
           }
         : {
-            title: 'Request lost',
-            body: `Left without an answer: ${w.what}, for ${w.clientName}. Answer sooner to avoid a suspension.`,
+            title: `You missed a request from ${w.clientName}`,
+            body: `${w.what}. Answer the next one in time to keep your account active.`,
           };
     },
-    appointment_reminder: (w) => ({
-      title: 'Appointment reminder',
-      body: `${w.what}, with ${w.other}.`,
-    }),
+    appointment_reminder: (w) =>
+      w.isClient
+        ? {
+            title: `Your appointment with ${w.hairdresserName} is coming up`,
+            body: `${w.what}. You’re going to look great!`,
+          }
+        : { title: `Coming up: ${w.clientName}`, body: `${w.what}.` },
     reschedule_proposed: (w) => ({
-      title: 'New time proposed',
+      title: `${w.hairdresserName} asks for a new time`,
       body: w.proposed
-        ? `${w.hairdresserName} proposes ${w.proposed} for ${w.hairstyle}. They are waiting for your answer.`
-        : `${w.hairdresserName} proposed another time for ${w.hairstyle}.`,
+        ? `${w.proposed} for ${w.hairstyle}. Does that suit you?`
+        : `It was for ${w.hairstyle}.`,
     }),
     service_ended: (w) => ({
-      title: 'How did it go?',
-      body: `Tell us about ${w.hairstyle} with ${w.hairdresserName}.`,
+      title: `How was it with ${w.hairdresserName}?`,
+      body: `Tell us about your new look: ${w.hairstyle}.`,
     }),
     offer_received: (w) => ({
-      title: 'A request near you',
-      body: `${w.what}. Accept it before someone else does.`,
+      title: 'Someone near you needs a hairdresser',
+      body: `${w.what}. Say yes before someone else does.`,
     }),
     offer_accepted: (w) => ({
-      title: 'Someone is available',
-      body: `A positive answer for ${w.what}. Have a look and choose.`,
+      title: 'Someone’s free for you!',
+      body: `${w.what}. Have a look and choose.`,
     }),
-    offer_chosen: (w) => ({
-      title: 'Appointment confirmed',
-      body: `${w.clientName} chose you: ${w.what}.`,
-    }),
+    offer_chosen: (w) => ({ title: `${w.clientName} picked you!`, body: `${w.what}.` }),
     search_closed: (w) =>
       w.isClient
-        ? { title: 'Search finished', body: `We found nobody else for ${w.what}.` }
-        : { title: 'Request closed', body: `${w.what}: this request is no longer available.` },
+        ? {
+            title: 'We looked everywhere',
+            body: `Nobody else is free for ${w.what}. Another time might just work.`,
+          }
+        : { title: 'This request is closed', body: `${w.what}. The next one could be yours.` },
   },
 };
 
