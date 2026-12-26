@@ -53,35 +53,100 @@ async function tell(as: As, kind: NotificationKind, reservationId: string): Prom
 const list = async (as: As, query = '') =>
   (await t.call('GET', `notifications${query}`, as)).json();
 
+const facts = {
+  clientName: 'Cleo',
+  hairdresserName: 'Pro',
+  hairstyle: 'Braids',
+  startsAt: new Date('2030-01-07T23:30:00Z'),
+  proposedStartsAt: null,
+  timezone: 'Europe/Paris',
+  isClient: true,
+  isSalon: false,
+  isPast: false,
+  isUnanswered: false,
+};
+const newTime = new Date('2030-01-09T09:00:00Z');
+
 test('every kind has a text in both languages, for both sides, without gaps', () => {
-  const facts = {
-    clientName: 'Cleo',
-    hairdresserName: 'Pro',
-    hairstyle: 'Braids',
-    startsAt: new Date('2030-01-07T23:30:00Z'),
-    timezone: 'Europe/Paris',
-  };
+  const either = [true, false];
+  const cases = either.flatMap((isClient) =>
+    either.flatMap((isUnanswered) =>
+      either.flatMap((isSalon) =>
+        either.flatMap((isPast) =>
+          [null, newTime].map((proposedStartsAt) => ({
+            ...facts,
+            isClient,
+            isUnanswered,
+            isSalon,
+            isPast,
+            proposedStartsAt,
+          })),
+        ),
+      ),
+    ),
+  );
   for (const kind of notificationKind.enumValues) {
-    for (const isClient of [true, false]) {
-      for (const isUnanswered of [true, false]) {
-        for (const proposedStartsAt of [null, new Date('2030-01-09T09:00:00Z')]) {
-          const all = { ...facts, isClient, isUnanswered, proposedStartsAt };
-          const [fr, en] = [notificationText(kind, 'fr', all), notificationText(kind, 'en', all)];
-          expect(`${fr.title}${fr.body}${en.title}${en.body}`).not.toMatch(/undefined|null|NaN/);
-          expect(fr).not.toEqual(en);
-        }
-      }
+    for (const all of cases) {
+      const [fr, en] = [notificationText(kind, 'fr', all), notificationText(kind, 'en', all)];
+      expect(`${fr.title}${fr.body}${en.title}${en.body}`).not.toMatch(/undefined|null|NaN/);
+      expect(fr).not.toEqual(en);
+      expect(`${fr.body}${en.body}`).not.toContain('..');
     }
   }
-  const all = { ...facts, isClient: true, isUnanswered: false, proposedStartsAt: null };
   // Already Tuesday in Paris.
-  expect(notificationText('appointment_accepted', 'fr', all)).toEqual({
-    title: 'Rendez-vous confirmé',
-    body: 'Braids, mar. 8 janv. à 00:30, avec Pro.',
+  expect(notificationText('appointment_accepted', 'fr', facts)).toEqual({
+    title: 'Pro a dit oui !',
+    body: 'Braids, mar. 8 janv. à 00:30. C’est réservé.',
   });
   // Whoever only got an offer must not learn who the client is.
-  const offer = notificationText('offer_received', 'en', { ...all, isClient: false });
-  expect(offer.body).not.toContain('Cleo');
+  const offer = notificationText('offer_received', 'en', { ...facts, isClient: false });
+  expect(`${offer.title}${offer.body}`).not.toContain('Cleo');
+});
+
+test('a text never says that somebody did what the salon can do for them', () => {
+  const salon = { ...facts, isSalon: true, proposedStartsAt: newTime };
+  expect(notificationText('appointment_accepted', 'en', salon).title).toBe(
+    'You’re booked with Pro!',
+  );
+  expect(notificationText('reschedule_proposed', 'en', salon).title).toBe('A new time with Pro?');
+  const pro = { ...salon, isClient: false };
+  expect(notificationText('appointment_accepted', 'en', pro).title).toBe('It’s booked with Cleo!');
+  // Only the client can answer.
+  expect(notificationText('reschedule_proposed', 'fr', pro)).toEqual({
+    title: 'Un autre horaire a été proposé à Cleo',
+    body: 'Pour Braids : mer. 9 janv. à 10:00. On vous dit dès que Cleo répond.',
+  });
+  const own = notificationText('reschedule_proposed', 'en', { ...salon, isSalon: false });
+  expect(own.title).toBe('Pro asks for a new time');
+  expect(own.body.replace(/\s/g, ' ')).toBe(
+    'Wed, Jan 9 at 10:00 am for Braids. Does that suit you?',
+  );
+});
+
+test('a hairdresser the client replaced is not told they missed a request', () => {
+  const replaced = { ...facts, isClient: false, isUnanswered: true };
+  const text = notificationText('appointment_cancelled', 'en', replaced);
+  expect(text.title).toBe('Cleo went with someone else');
+  expect(text.body).not.toContain('account');
+});
+
+test('once the time is past, a text does not speak of it as still to come', () => {
+  const pro = { ...facts, isClient: false };
+  for (const kind of ['appointment_refused', 'appointment_cancelled'] as const) {
+    expect(notificationText(kind, 'en', pro).body).toContain('free again');
+    expect(notificationText(kind, 'en', { ...pro, isPast: true }).body).not.toContain('free');
+  }
+  expect(notificationText('appointment_reminder', 'en', facts).title).toBe(
+    'Your appointment with Pro is coming up',
+  );
+  for (const isClient of [true, false]) {
+    const past = notificationText('appointment_reminder', 'en', {
+      ...facts,
+      isClient,
+      isPast: true,
+    });
+    expect(`${past.title}${past.body}`).not.toMatch(/coming up|going to/i);
+  }
 });
 
 test('a push goes to every phone of the person, in their language', async () => {
@@ -95,7 +160,7 @@ test('a push goes to every phone of the person, in their language', async () => 
     phones.map(({ pushToken }) => pushToken).toSorted(),
   );
   expect(sent[0]?.push).toMatchObject({
-    title: 'Appointment confirmed',
+    title: 'Pro said yes!',
     data: { type: 'appointment_accepted', notificationId: id, reservationId: c.reservationId },
     tag: id,
   });
@@ -156,6 +221,20 @@ test('a phone belongs to whoever signed in last, and leaves on sign-out', async 
   expect(await owners()).toHaveLength(0);
 });
 
+test('the list knows a booking at a salon, and one that is past', async () => {
+  const c = await startChat(t, braids, true);
+  await tell(c.client, 'appointment_accepted', c.reservationId);
+  await tell(c.client, 'appointment_reminder', c.reservationId);
+  const titles = async () =>
+    (await list(c.client)).items.map((item: { title: string }) => item.title);
+  expect(await titles()).toEqual([
+    'Bientôt votre rendez-vous avec Pro',
+    'C’est réservé avec Pro !',
+  ]);
+  await t.sql`UPDATE reservations SET starts_at = '2020-01-06T09:00:00Z' WHERE id = ${c.reservationId}`;
+  expect((await titles())[0]).toBe('Votre rendez-vous avec Pro');
+});
+
 test('the list: newest first, read one, read all, delete one, delete all', async () => {
   const c = await startChat(t, braids);
   const ids: string[] = [];
@@ -165,7 +244,7 @@ test('the list: newest first, read one, read all, delete one, delete all', async
   const page = await list(c.client, '?limit=2');
   expect(page).toMatchObject({ total: 3, hasNext: true });
   expect(page.items.map((item: { id: string }) => item.id)).toEqual(ids.slice(0, 2));
-  expect(page.items[0]).toMatchObject({ title: 'Votre avis compte', readAt: null });
+  expect(page.items[0]).toMatchObject({ title: 'C’était comment avec Pro ?', readAt: null });
   const unread = async () =>
     (await t.call('GET', 'notifications/unread', c.client)).json().unreadCount;
   await t.call('PUT', `notifications/${ids[0]}/read`, c.client);
