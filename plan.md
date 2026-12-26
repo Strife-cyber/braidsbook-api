@@ -361,6 +361,14 @@ the active announcements, newest first, at most 50.
 - Item: `{ id, title, body, closingText, createdAt, images }`. `content` becomes `body`, `endMessage`
   becomes `closingText`, `createdDate` becomes `createdAt`. `images` is still a list of URLs, in order.
 
+**B9. Style recommendations** (built 2026-12-26, no schema change): `GET /api/v2/recommendations/hairstyles`, clients only. New:
+the old backend had nothing like it.
+- Query: `latitude` and `longitude` (together), `radiusKm` (default 20), `limit` (default 10, at most 50). Without a point it
+  looks around the client's home, then in their whole country; `area` says which (`point`, `home`, `country`).
+- Answer: `{ area, items }`, best first, each hairstyle once: `{ id, name, type, images, bookedBefore, reasons, basedOn,
+  hairdresserCount, bestOffer }`. `reasons` are codes, the app writes the sentence; `basedOn` is the past hairstyle behind it.
+- Not a page: no `offset`, no `total`. Paid plans change nothing here.
+
 ### Wave C. Book
 
 **C1. Client home places.** New contract, needed because the old API took a text address:

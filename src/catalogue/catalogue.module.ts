@@ -6,6 +6,6 @@ import { UsualPriceService } from './usual-price.service.js';
 @Module({
   controllers: [HairstyleController],
   providers: [HairstyleService, UsualPriceService],
-  exports: [HairstyleService],
+  exports: [HairstyleService, UsualPriceService],
 })
 export class CatalogueModule {}

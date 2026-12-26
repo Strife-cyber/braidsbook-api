@@ -8,6 +8,6 @@ import { PlaceService } from './place.service.js';
 @Module({
   controllers: [CountryController, HomeController],
   providers: [CountryService, HomeService, PlaceService],
-  exports: [PlaceService],
+  exports: [HomeService, PlaceService],
 })
 export class GeographyModule {}

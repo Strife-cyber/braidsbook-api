@@ -7340,6 +7340,85 @@
         ]
       }
     },
+    "/api/v2/recommendations/hairstyles": {
+      "get": {
+        "operationId": "Recommendation_listHairstyles",
+        "parameters": [
+          {
+            "name": "latitude",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": -90,
+              "maximum": 90,
+              "type": "number"
+            }
+          },
+          {
+            "name": "longitude",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": -180,
+              "maximum": 180,
+              "type": "number"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0.1,
+              "maximum": 500,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "recommendations"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v2/reservations/{reservationId}/review": {
       "put": {
         "operationId": "Review_write",
@@ -18861,6 +18940,155 @@
           "call",
           "url",
           "token"
+        ]
+      },
+      "RecommendationArea": {
+        "type": "string",
+        "enum": [
+          "point",
+          "home",
+          "country"
+        ]
+      },
+      "RecommendedHairstyleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/HairstyleType"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bookedBefore": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendationReason"
+            }
+          },
+          "basedOn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRefDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hairdresserCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "bestOffer": {
+            "$ref": "#/components/schemas/RecommendedOfferDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "images",
+          "bookedBefore",
+          "reasons",
+          "basedOn",
+          "hairdresserCount",
+          "bestOffer"
+        ]
+      },
+      "RecommendationReason": {
+        "type": "string",
+        "enum": [
+          "booked_before",
+          "clients_also_booked",
+          "same_type",
+          "popular_nearby",
+          "favorite_hairdresser",
+          "known_hairdresser",
+          "in_price_range",
+          "well_rated",
+          "close"
+        ]
+      },
+      "RecommendedOfferDto": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyDto"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "distanceKm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hairdresser": {
+            "$ref": "#/components/schemas/PersonDto"
+          },
+          "salon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRefDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "$ref": "#/components/schemas/RatingDto"
+          }
+        },
+        "required": [
+          "serviceId",
+          "price",
+          "durationMinutes",
+          "distanceKm",
+          "hairdresser",
+          "salon",
+          "rating"
+        ]
+      },
+      "RecommendationListDto": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/RecommendationArea"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendedHairstyleDto"
+            }
+          }
+        },
+        "required": [
+          "area",
+          "items"
         ]
       },
       "WriteReviewDto": {
