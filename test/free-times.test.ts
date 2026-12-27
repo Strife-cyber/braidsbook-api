@@ -50,7 +50,8 @@ test('salon staff work their own hours while the salon is open', () => {
 
 test('the longest shift is what the hairdresser and the salon ever have in common', () => {
   const tuesdays = calendar({ weekly: [{ weekday: 'tuesday', start: h(8), end: h(20) }] });
-  const longest = (own: Calendar, salon?: Calendar) => longestShift(monday, own, salon);
+  const longest = (own: Calendar, salon?: Calendar) =>
+    longestShift(monday, wallClockIn('Europe/Paris'), own, salon);
   expect(longest(nineToFive)).toBe(h(8));
   expect(longest(calendar())).toBe(0);
   expect(longest(nineToFive, tuesdays)).toBe(0);
@@ -61,6 +62,9 @@ test('the longest shift is what the hairdresser and the salon ever have in commo
   const special = [{ date: '2030-06-05', start: h(6), end: h(20) }];
   expect(longest({ ...nineToFive, special })).toBe(h(14));
   expect(longest({ ...nineToFive, special }, tuesdays)).toBe(0);
+  // The clocks move forward on Sunday 2030-03-31: weekly hours are not shorter for it.
+  const nights = calendar({ weekly: [{ weekday: 'sunday', start: 0, end: h(4) }] });
+  expect(longestShift('2030-03-25', wallClockIn('Europe/Paris'), nights)).toBe(h(4));
 });
 
 test('wall-clock times follow the timezone and daylight saving', () => {

@@ -90,6 +90,7 @@ function offersAfter(db: Db, search: OfferSearch, last: OfferKey | undefined, si
       salonName: salons.name,
       salonCalendarId: salons.calendarId,
       countryCode: places.countryCode,
+      timezone: places.timezone,
       currency: countries.currencyCode,
       distanceKm: distanceKm(area),
       ratingAverage: hairdresserRating.average,

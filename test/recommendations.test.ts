@@ -1,5 +1,8 @@
 import 'reflect-metadata';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { ScheduleService } from '../src/availability/schedule.service.js';
+import { Clock } from '../src/common/clock/clock.js';
 import { DB, type Db } from '../src/db/db.module.js';
 import { offersIn } from '../src/recommendations/recommendation.queries.js';
 import { startTestApp } from './support/fixtures.js';
@@ -275,6 +278,37 @@ test('a service that fits in no working period is not shown', async () => {
   expect(ids(await listed(around(at), me))).toEqual([short]);
   await t.sql`UPDATE hairdresser_services SET duration_minutes = 300 WHERE id = ${service}`;
   expect(ids(await listed(around(at), me)).toSorted()).toEqual([long, short].toSorted());
+});
+
+test('working periods are measured in the time of the place', async () => {
+  const db = t.app.get<Db>(DB);
+  const now = vi.spyOn(t.app.get(Clock), 'now');
+  // The longest service that fits in the only hours they have, in minutes.
+  const longest = async (at: string, date: string, start: string, end: string) => {
+    now.mockReturnValue(new Date(at));
+    const calendarId = randomUUID();
+    await t.sql`INSERT INTO calendars (id) VALUES (${calendarId})`;
+    await t.sql`INSERT INTO calendar_special_hours (calendar_id, on_date, start_time, end_time)
+      VALUES (${calendarId}, ${date}, ${start}, ${end})`;
+    const offers = [60, 120, 180, 240, 300].map((durationMinutes) => ({
+      calendarId,
+      salonCalendarId: null,
+      timezone: 'America/Toronto',
+      durationMinutes,
+    }));
+    const fit = await t.app.get(ScheduleService).thatFit(db, offers);
+    return Math.max(0, ...fit.map((offer) => offer.durationMinutes));
+  };
+  try {
+    // Already the 27th in UTC, still the evening of the 26th there; a day later it is over.
+    expect(await longest('2026-12-27T01:00:00Z', '2026-12-26', '21:00', '23:00')).toBe(120);
+    expect(await longest('2026-12-28T01:00:00Z', '2026-12-26', '21:00', '23:00')).toBe(0);
+    // The clocks go back on 2027-11-07 and forward on 2027-03-14.
+    expect(await longest('2026-12-27T01:00:00Z', '2027-11-07', '00:00', '03:00')).toBe(240);
+    expect(await longest('2026-12-27T01:00:00Z', '2027-03-14', '00:00', '04:00')).toBe(180);
+  } finally {
+    now.mockRestore();
+  }
 });
 
 test('what another client saved, booked and rated changes nothing for me', async () => {

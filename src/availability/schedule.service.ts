@@ -80,17 +80,30 @@ export class ScheduleService {
 
   // Leaves out the services that are longer than every working period. Bookings are not looked at.
   async thatFit<
-    O extends Pick<BookableOffer, 'calendarId' | 'salonCalendarId' | 'durationMinutes'>,
+    O extends Pick<
+      BookableOffer,
+      'calendarId' | 'salonCalendarId' | 'timezone' | 'durationMinutes'
+    >,
   >(db: Db | Tx, offers: O[]): Promise<O[]> {
-    const today = this.clock.now().toISOString().slice(0, 10);
+    const now = this.clock.now().getTime();
+    // The earliest date it still is somewhere: UTC-12.
+    const from = new Date(now - 12 * HOUR_MS).toISOString().slice(0, 10);
     const ids = offers.flatMap(({ calendarId, salonCalendarId }) =>
       salonCalendarId ? [calendarId, salonCalendarId] : [calendarId],
     );
-    const calendars = await loadCalendars(db, [...new Set(ids)], today);
-    return offers.filter(({ calendarId, salonCalendarId, durationMinutes }) => {
+    const calendars = await loadCalendars(db, [...new Set(ids)], from);
+    const zones = new Map(
+      [...new Set(offers.map(({ timezone }) => timezone))].map((timezone) => [
+        timezone,
+        { today: dateIn(timezone, now), at: wallClockIn(timezone) },
+      ]),
+    );
+    return offers.filter(({ calendarId, salonCalendarId, timezone, durationMinutes }) => {
+      const zone = zones.get(timezone);
       const own = calendars.get(calendarId);
       const salon = salonCalendarId ? calendars.get(salonCalendarId) : undefined;
-      return own !== undefined && durationMinutes <= longestShift(today, own, salon);
+      if (!own || !zone) return false;
+      return durationMinutes <= longestShift(zone.today, zone.at, own, salon);
     });
   }
 
