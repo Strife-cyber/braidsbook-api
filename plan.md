@@ -368,6 +368,9 @@ the old backend had nothing like it.
 - Answer: `{ area, items }`, best first, each hairstyle once: `{ id, name, type, images, bookedBefore, reasons, basedOn,
   hairdresserCount, bestOffer }`. `reasons` are codes, the app writes the sentence; `basedOn` is the past hairstyle behind it.
 - Not a page: no `offset`, no `total`. Paid plans change nothing here.
+- Left out: services longer than every working period (hairdresser and salon hours together), staff of a salon whose owner is
+  blocked or suspended, and hairdressers whose latest rating from this client was 1 or 2 stars, however old. Free slots are
+  not checked: someone fully booked is still shown.
 
 ### Wave C. Book
 

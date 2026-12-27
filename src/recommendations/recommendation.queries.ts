@@ -1,4 +1,17 @@
-import { and, asc, countDistinct, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  countDistinct,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db/db.module.js';
 import {
   countries,
@@ -17,12 +30,11 @@ import {
 import { distanceKm, placeFilters } from '../geography/place.queries.js';
 import {
   hairdresserRating,
-  hasHours,
   isActiveUser,
   offeredServices,
   worksSomewhere,
 } from '../professionals/hairdresser.queries.js';
-import { pairKey } from './style-scoring.js';
+import { isBadRating, pairKey } from './style-scoring.js';
 
 export type Area = {
   latitude?: number | undefined;
@@ -31,15 +43,36 @@ export type Area = {
   countryCode?: string | undefined;
 };
 
-// The nearest ones are kept: a whole country must not fill the memory.
-const MAX_OFFERS = 2000;
+// A whole country must not fill the memory.
+const OFFER_BATCH = 2000;
 // Fewer shared clients is chance, and would tell what one person booked.
 const MIN_SHARED_CLIENTS = 2;
 
-// Every official hairstyle that can be booked in the area, once per hairdresser who offers it.
-export function offersIn(db: Db, area: Area, now: Date) {
+const owner = alias(users, 'owner');
+
+type OfferSearch = {
+  area: Area;
+  now: Date;
+  // Hairdressers the client must not see.
+  hidden: string[];
+};
+type OfferKey = { serviceId: string; hairdresserId: string };
+export type OfferRow = Awaited<ReturnType<typeof offersAfter>>[number];
+
+// Every official hairstyle offered in the area, once per hairdresser who offers it. Says nothing
+// about working hours.
+export async function* offersIn(db: Db, search: OfferSearch, size = OFFER_BATCH) {
+  let last: OfferKey | undefined;
+  do {
+    const batch = await offersAfter(db, search, last, size);
+    yield batch;
+    last = batch.length === size ? batch.at(-1) : undefined;
+  } while (last);
+}
+
+function offersAfter(db: Db, search: OfferSearch, last: OfferKey | undefined, size: number) {
+  const { area, now, hidden } = search;
   const offered = offeredServices(db);
-  const distance = distanceKm(area);
   return db
     .select({
       serviceId: offered.id,
@@ -52,11 +85,13 @@ export function offersIn(db: Db, area: Area, now: Date) {
       firstName: userProfiles.firstName,
       lastName: userProfiles.lastName,
       avatarKey: files.storageKey,
+      calendarId: hairdressers.calendarId,
       salonId: salons.id,
       salonName: salons.name,
+      salonCalendarId: salons.calendarId,
       countryCode: places.countryCode,
       currency: countries.currencyCode,
-      distanceKm: distance,
+      distanceKm: distanceKm(area),
       ratingAverage: hairdresserRating.average,
       ratingCount: hairdresserRating.count,
     })
@@ -74,18 +109,23 @@ export function offersIn(db: Db, area: Area, now: Date) {
       and(eq(salonMembers.hairdresserId, users.id), eq(salonMembers.status, 'active')),
     )
     .leftJoin(salons, and(eq(salons.id, salonMembers.salonId), eq(salons.status, 'active')))
+    .leftJoin(owner, eq(owner.id, salons.ownerId))
     .innerJoin(places, eq(places.id, sql`coalesce(${salons.placeId}, ${hairdressers.placeId})`))
     .innerJoin(countries, eq(countries.code, places.countryCode))
     .where(
       and(
         isActiveUser(now),
         worksSomewhere,
-        hasHours(now.toISOString().slice(0, 10)),
+        // The page of a salon is hidden with its owner.
+        or(isNull(salons.id), isActiveUser(now, owner)),
+        notInArray(hairdressers.userId, hidden),
+        last &&
+          sql`(${offered.id}, ${hairdressers.userId}) > (${last.serviceId}, ${last.hairdresserId})`,
         ...placeFilters(area),
       ),
     )
-    .orderBy(asc(distance), asc(offered.id))
-    .limit(MAX_OFFERS);
+    .orderBy(asc(offered.id), asc(hairdressers.userId))
+    .limit(size);
 }
 
 // What the client chose, even when it is still to come. Refused and cancelled bookings are left out.
@@ -115,6 +155,20 @@ export function bookingsOf(db: Db, clientId: string) {
     .limit(100);
 }
 
+// The latest rating decides: a client who came back happy sees the hairdresser again.
+export async function dislikedBy(db: Db, clientId: string): Promise<string[]> {
+  const latest = await db
+    .selectDistinctOn([reservations.hairdresserId], {
+      hairdresserId: reservations.hairdresserId,
+      rating: reviews.rating,
+    })
+    .from(reviews)
+    .innerJoin(reservations, eq(reservations.id, reviews.reservationId))
+    .where(eq(reservations.clientId, clientId))
+    .orderBy(reservations.hairdresserId, desc(reservations.startsAt), desc(reservations.id));
+  return latest.flatMap((row) => (isBadRating(row.rating) ? [row.hairdresserId] : []));
+}
+
 export async function favoritesOf(db: Db, clientId: string): Promise<Set<string>> {
   const rows = await db
     .select({ id: hairdresserFavorites.hairdresserId })
@@ -135,7 +189,13 @@ export async function popularityWith(db: Db, clientId: string, hairdresserIds: s
       clients: countDistinct(reservations.clientId),
     })
     .from(reservations)
-    .where(and(doneByOthers(clientId), inArray(reservations.hairdresserId, hairdresserIds)))
+    .where(
+      and(
+        doneByOthers(clientId),
+        // One parameter: a whole country has more hairdressers than a query may have parameters.
+        sql`${reservations.hairdresserId} = ANY(${`{${hairdresserIds.join(',')}}`}::uuid[])`,
+      ),
+    )
     .groupBy(reservations.hairstyleId);
   return new Map(rows.map((row) => [row.hairstyleId, row.clients]));
 }

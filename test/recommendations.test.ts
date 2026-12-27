@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { DB, type Db } from '../src/db/db.module.js';
+import { offersIn } from '../src/recommendations/recommendation.queries.js';
 import { startTestApp } from './support/fixtures.js';
 
 let t: Awaited<ReturnType<typeof startTestApp>>;
@@ -166,6 +168,135 @@ test('a favourite is preferred, and a hairdresser the client rated badly is hidd
     bestOffer: { hairdresser: { id: saved.id } },
   });
   expect(items[0]?.reasons).toContain('favorite_hairdresser');
+});
+
+test('every offer is compared, not only the nearest ones', async () => {
+  const at = town();
+  const me = await client();
+  const style = await t.fixtures.hairstyle('Rec batches');
+  const salon = await t.fixtures.salon(at);
+  const staff = [await t.fixtures.hairdresser(), await t.fixtures.hairdresser()];
+  for (const { id } of staff) await t.fixtures.member(salon.id, id);
+  // One service of a salon, so both offers have the same id.
+  await t.fixtures.salonService(
+    salon.id,
+    style,
+    staff.map(({ id }) => id),
+  );
+  const saved = await t.fixtures.hairdresser({ ...at, latitude: at.latitude + 0.02 });
+  await t.fixtures.service(saved.id, style);
+  await t.call('PUT', `me/favorites/${saved.id}`, me);
+
+  const everyone = [...staff, saved].map(({ id }) => id).toSorted();
+  const search = { area: { ...at, radiusKm: 20 }, now: new Date(), hidden: [] };
+  for (const size of [1, 2, 3, 4]) {
+    const found: string[] = [];
+    for await (const batch of offersIn(t.app.get<Db>(DB), search, size)) {
+      expect(batch.length).toBeLessThanOrEqual(size);
+      found.push(...batch.map(({ hairdresserId }) => hairdresserId));
+    }
+    expect(found.toSorted(), `batches of ${size}`).toEqual(everyone);
+  }
+  expect((await listed(around(at), me)).items).toMatchObject([
+    { id: style, hairdresserCount: 3, bestOffer: { hairdresser: { id: saved.id } } },
+  ]);
+});
+
+test('the latest rating of a hairdresser decides, however long ago it was', async () => {
+  const at = town();
+  const me = await client();
+  const style = await t.fixtures.hairstyle('Rec ratings');
+  const [forgiven, dropped] = [await t.fixtures.hairdresser(at), await t.fixtures.hairdresser(at)];
+  for (const { id } of [forgiven, dropped]) await t.fixtures.service(id, style);
+  const book = (to: { id: string; placeId: string }, days: number, rating?: number) =>
+    t.fixtures.booking({
+      clientId: me.userId,
+      hairdresserId: to.id,
+      hairstyleId: style,
+      placeId: to.placeId,
+      startsAt: recent(days),
+      ...(rating && { rating }),
+    });
+  await book(forgiven, 400, 1);
+  await book(forgiven, 300, 5);
+  await book(dropped, 400, 5);
+  await book(dropped, 300, 1);
+  // More bookings than the taste looks at.
+  for (let days = 1; days <= 100; days++) await book(forgiven, days);
+  const { items } = await listed(around(at), me);
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({
+    hairdresserCount: 1,
+    bestOffer: { hairdresser: { id: forgiven.id } },
+  });
+});
+
+test('the staff of a salon are hidden while its owner is blocked or suspended', async () => {
+  const at = town();
+  const me = await client();
+  const style = await t.fixtures.hairstyle('Rec owner');
+  const salon = await t.fixtures.salon(at);
+  const staff = await t.fixtures.hairdresser();
+  await t.fixtures.member(salon.id, staff.id);
+  await t.fixtures.salonService(salon.id, style, [staff.id]);
+  const shown = async () => ids(await listed(around(at), me));
+  expect(await shown()).toEqual([style]);
+  await t.sql`UPDATE users SET status = 'blocked' WHERE id = ${salon.ownerId}`;
+  expect(await shown()).toEqual([]);
+  const suspend = (until: string) =>
+    t.sql`UPDATE users SET status = 'suspended', suspended_until = ${until} WHERE id = ${salon.ownerId}`;
+  await suspend('2099-01-01');
+  expect(await shown()).toEqual([]);
+  await suspend('2026-01-01');
+  expect(await shown()).toEqual([style]);
+});
+
+test('a service that fits in no working period is not shown', async () => {
+  const at = town();
+  const me = await client();
+  const [long, short] = [
+    await t.fixtures.hairstyle('Rec long'),
+    await t.fixtures.hairstyle('Rec ok'),
+  ];
+  // Works five hours in a row at most.
+  const { id } = await t.fixtures.hairdresser(at);
+  const service = await t.fixtures.service(id, long);
+  await t.sql`UPDATE hairdresser_services SET duration_minutes = 301 WHERE id = ${service}`;
+  await t.fixtures.service(id, short);
+  // Works when the salon is closed.
+  const apart = await t.fixtures.hairstyle('Rec apart');
+  const salon = await t.fixtures.salon(at);
+  const staff = await t.fixtures.hairdresser();
+  await t.fixtures.member(salon.id, staff.id);
+  await t.fixtures.salonService(salon.id, apart, [staff.id]);
+  await t.sql`DELETE FROM calendar_weekly_hours WHERE calendar_id = ${staff.calendarId}`;
+  await t.sql`INSERT INTO calendar_weekly_hours (calendar_id, weekday, start_time, end_time)
+    VALUES (${staff.calendarId}, 'friday', '09:00', '18:00')`;
+  expect(ids(await listed(around(at), me))).toEqual([short]);
+  await t.sql`UPDATE hairdresser_services SET duration_minutes = 300 WHERE id = ${service}`;
+  expect(ids(await listed(around(at), me)).toSorted()).toEqual([long, short].toSorted());
+});
+
+test('what another client saved, booked and rated changes nothing for me', async () => {
+  const at = town();
+  const [me, other] = [await client(), await client()];
+  const style = await t.fixtures.hairstyle('Rec private');
+  const [saved, bad] = [await t.fixtures.hairdresser(at), await t.fixtures.hairdresser(at)];
+  for (const { id } of [saved, bad]) await t.fixtures.service(id, style);
+  await t.call('PUT', `me/favorites/${saved.id}`, other);
+  await t.fixtures.booking({
+    clientId: other.userId,
+    hairdresserId: bad.id,
+    hairstyleId: style,
+    placeId: bad.placeId,
+    rating: 1,
+  });
+  const [mine] = (await listed(around(at), me)).items;
+  expect(mine).toMatchObject({ bookedBefore: false, basedOn: null, hairdresserCount: 2 });
+  expect(mine?.reasons).not.toContain('favorite_hairdresser');
+  const [theirs] = (await listed(around(at), other)).items;
+  expect(theirs).toMatchObject({ bookedBefore: true, hairdresserCount: 1 });
+  expect(theirs?.reasons).toContain('favorite_hairdresser');
 });
 
 test('without a point it looks around the home, then in the whole country', async () => {

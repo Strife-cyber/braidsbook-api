@@ -25,16 +25,21 @@ export type PastBooking = {
   rating: number | null;
 };
 
-export type Signals<O extends Offer> = {
-  offers: O[];
+// What tells which of two offers suits the client better.
+export type OfferSignals = {
   history: PastBooking[];
   favorites: Set<string>;
-  // Keys are made with `pairKey`: country and hairstyle, then booked and candidate hairstyle.
+  // Keys are made with `pairKey`: country and hairstyle.
   usualPrices: Map<string, number>;
+  now: Date;
+};
+
+export type Signals<O extends Offer> = OfferSignals & {
+  offers: O[];
+  // Keys are made with `pairKey`: booked and candidate hairstyle.
   related: Map<string, number>;
   // Clients who booked the hairstyle nearby.
   popularity: Map<string, number>;
-  now: Date;
 };
 
 export type Reason =
@@ -54,7 +59,6 @@ export type Recommendation<O extends Offer> = {
   reasons: Reason[];
   basedOn: { id: string; name: string } | null;
   bookedBefore: boolean;
-  hairdresserCount: number;
 };
 
 const HALF_LIFE_DAYS = 180;
@@ -66,7 +70,7 @@ const TASTE_SHARE = 0.5;
 const OFFER_SHARES = { price: 0.35, distance: 0.25, rating: 0.25, known: 0.15 };
 // Someone without reviews counts as three reviews of 4: neither first nor last.
 const ASSUMED_RATING = { average: 4, count: 3 };
-const DISCOVERY_EVERY = 5;
+const MAX_KNOWN_IN_A_ROW = 4;
 
 export const pairKey = (first: string, second: string) => `${first}:${second}`;
 
@@ -76,7 +80,7 @@ export function recency(startsAt: Date, now: Date): number {
   return 0.5 ** (days / HALF_LIFE_DAYS);
 }
 
-const wasBad = ({ rating }: PastBooking) => rating !== null && rating <= BAD_RATING;
+export const isBadRating = (rating: number | null) => rating !== null && rating <= BAD_RATING;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 // How much the client usually pays against the usual price: 1.2 is 20 % more. Few bookings stay near 1.
@@ -120,7 +124,7 @@ function likeness(booking: PastBooking, offer: Offer, related: Map<string, numbe
 
 // The less we know about the client, the more the taste of the others counts.
 function tasteOf<O extends Offer>(offer: O, signals: Signals<O>, mostPopular: number) {
-  const liked = signals.history.filter((booking) => !wasBad(booking));
+  const liked = signals.history.filter(({ rating }) => !isBadRating(rating));
   const links = liked.map((booking) => {
     const weight = recency(booking.startsAt, signals.now);
     const { value, why } = likeness(booking, offer, signals.related);
@@ -137,7 +141,7 @@ function tasteOf<O extends Offer>(offer: O, signals: Signals<O>, mostPopular: nu
   return { value: trust * affinity + (1 - trust) * popular, popular, strongest };
 }
 
-function scoreOffer<O extends Offer>(offer: O, signals: Signals<O>, level: number) {
+function scoreOffer<O extends Offer>(offer: O, signals: OfferSignals, level: number) {
   const usualPrice = signals.usualPrices.get(pairKey(offer.countryCode, offer.hairstyleId));
   const price = priceFit(offer.price, usualPrice, level);
   const favorite = signals.favorites.has(offer.hairdresserId);
@@ -163,35 +167,32 @@ function offerReasons<O extends Offer>(scored: ScoredOffer<O>, hasHistory: boole
   return reasons;
 }
 
-function byStyle<O extends Offer>(offers: O[]): O[][] {
-  const groups = new Map<string, O[]>();
+const isBetter = <O extends Offer>(a: ScoredOffer<O>, b: ScoredOffer<O>) =>
+  a.value === b.value
+    ? pairKey(a.offer.serviceId, a.offer.hairdresserId) <
+      pairKey(b.offer.serviceId, b.offer.hairdresserId)
+    : a.value > b.value;
+
+// The offer of each hairstyle that suits the client best.
+export function bestOffers<O extends Offer>(offers: O[], signals: OfferSignals): ScoredOffer<O>[] {
+  const level = priceLevel(signals.history, signals.usualPrices, signals.now);
+  const best = new Map<string, ScoredOffer<O>>();
   for (const offer of offers) {
-    const group = groups.get(offer.hairstyleId);
-    if (group) group.push(offer);
-    else groups.set(offer.hairstyleId, [offer]);
+    const scored = scoreOffer(offer, signals, level);
+    const current = best.get(offer.hairstyleId);
+    if (!current || isBetter(scored, current)) best.set(offer.hairstyleId, scored);
   }
-  return [...groups.values()];
+  return [...best.values()];
 }
 
-// The latest rating decides: a client who came back happy sees the hairdresser again.
-function dislikedHairdressers(history: PastBooking[]): Set<string> {
-  const latest = new Map<string, PastBooking>();
-  for (const booking of history.toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime())) {
-    if (booking.rating !== null) latest.set(booking.hairdresserId, booking);
-  }
-  return new Set([...latest].flatMap(([id, booking]) => (wasBad(booking) ? [id] : [])));
-}
-
-// The last place of every five goes to a hairstyle the client never booked, if the four before were
-// all known ones: otherwise the list would only repeat the past.
+// After four hairstyles in a row that the client already had comes a new one, if there is any left:
+// otherwise the list would only repeat the past.
 export function withDiscoveries<T extends { bookedBefore: boolean }>(ranked: T[], limit: number) {
   const left = [...ranked];
   const picked: T[] = [];
   while (picked.length < limit && left.length > 0) {
-    const before = picked.slice(-(DISCOVERY_EVERY - 1));
-    const due =
-      picked.length % DISCOVERY_EVERY === DISCOVERY_EVERY - 1 &&
-      before.every((p) => p.bookedBefore);
+    const before = picked.slice(-MAX_KNOWN_IN_A_ROW);
+    const due = before.length === MAX_KNOWN_IN_A_ROW && before.every((p) => p.bookedBefore);
     const unseen = due ? left.findIndex((item) => !item.bookedBefore) : 0;
     picked.push(...left.splice(Math.max(0, unseen), 1));
   }
@@ -199,32 +200,24 @@ export function withDiscoveries<T extends { bookedBefore: boolean }>(ranked: T[]
 }
 
 function recommend<O extends Offer>(
-  group: O[],
+  best: ScoredOffer<O>,
   signals: Signals<O>,
-  level: number,
   mostPopular: number,
-): Recommendation<O>[] {
-  const [best] = group
-    .map((offer) => scoreOffer(offer, signals, level))
-    .toSorted((a, b) => b.value - a.value || (a.offer.serviceId < b.offer.serviceId ? -1 : 1));
-  if (!best) return [];
+): Recommendation<O> {
   const { offer } = best;
   const { value, popular, strongest } = tasteOf(offer, signals, mostPopular);
   const reasons = offerReasons(best, signals.history.length > 0);
   if (popular >= 0.5) reasons.unshift('popular_nearby');
   if (strongest) reasons.unshift(strongest.why);
-  return [
-    {
-      offer,
-      score: TASTE_SHARE * value + (1 - TASTE_SHARE) * best.value,
-      reasons,
-      basedOn: strongest
-        ? { id: strongest.booking.hairstyleId, name: strongest.booking.hairstyleName }
-        : null,
-      bookedBefore: signals.history.some((b) => b.hairstyleId === offer.hairstyleId),
-      hairdresserCount: new Set(group.map(({ hairdresserId }) => hairdresserId)).size,
-    },
-  ];
+  return {
+    offer,
+    score: TASTE_SHARE * value + (1 - TASTE_SHARE) * best.value,
+    reasons,
+    basedOn: strongest
+      ? { id: strongest.booking.hairstyleId, name: strongest.booking.hairstyleName }
+      : null,
+    bookedBefore: signals.history.some((b) => b.hairstyleId === offer.hairstyleId),
+  };
 }
 
 // One entry per hairstyle, with its best offer, best first.
@@ -232,12 +225,12 @@ export function rankStyles<O extends Offer>(
   signals: Signals<O>,
   limit: number,
 ): Recommendation<O>[] {
-  const disliked = dislikedHairdressers(signals.history);
-  const offers = signals.offers.filter(({ hairdresserId }) => !disliked.has(hairdresserId));
-  const level = priceLevel(signals.history, signals.usualPrices, signals.now);
-  const mostPopular = Math.max(0, ...signals.popularity.values());
-  const ranked = byStyle(offers)
-    .flatMap((group) => recommend(group, signals, level, mostPopular))
+  const best = bestOffers(signals.offers, signals);
+  // Only among what can be booked: a hairstyle nobody offers any more is no measure.
+  const clients = best.map(({ offer }) => signals.popularity.get(offer.hairstyleId) ?? 0);
+  const mostPopular = Math.max(0, ...clients);
+  const ranked = best
+    .map((scored) => recommend(scored, signals, mostPopular))
     .toSorted((a, b) => b.score - a.score || (a.offer.hairstyleId < b.offer.hairstyleId ? -1 : 1));
   return withDiscoveries(ranked, limit);
 }

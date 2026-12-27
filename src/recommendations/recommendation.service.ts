@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import { ScheduleService } from '../availability/schedule.service.js';
 import { HairstyleService } from '../catalogue/hairstyle.service.js';
 import { UsualPriceService } from '../catalogue/usual-price.service.js';
 import { Clock } from '../common/clock/clock.js';
@@ -12,14 +13,21 @@ import type { ListRecommendationsDto, RecommendationListDto } from './recommenda
 import {
   type Area,
   bookingsOf,
+  dislikedBy,
   favoritesOf,
+  type OfferRow,
   offersIn,
   popularityWith,
   relatedTo,
 } from './recommendation.queries.js';
-import { pairKey, type Recommendation, rankStyles } from './style-scoring.js';
+import {
+  bestOffers,
+  type OfferSignals,
+  pairKey,
+  type Recommendation,
+  rankStyles,
+} from './style-scoring.js';
 
-type OfferRow = Awaited<ReturnType<typeof offersIn>>[number];
 type Place = { area: RecommendationListDto['area']; near: Area };
 
 // Computed on read from the caller's own bookings, so there is no other owner to check.
@@ -32,6 +40,7 @@ export class RecommendationService {
     private readonly homes: HomeService,
     private readonly hairstyles: HairstyleService,
     private readonly prices: UsualPriceService,
+    private readonly schedules: ScheduleService,
   ) {}
 
   async hairstylesFor(
@@ -40,25 +49,51 @@ export class RecommendationService {
   ): Promise<RecommendationListDto> {
     const now = this.clock.now();
     const { area, near } = await this.placeOf(clientId, query);
-    const [offers, history, favorites] = await Promise.all([
-      offersIn(this.db, near, now),
+    const [history, favorites, hidden] = await Promise.all([
       bookingsOf(this.db, clientId),
       favoritesOf(this.db, clientId),
+      dislikedBy(this.db, clientId),
     ]);
+    const client = { history, favorites, usualPrices: await this.usualPrices(history), now };
+    const { offers, hairdressers } = await this.offersFor(client, near, hidden);
     const booked = [...new Set(history.map(({ hairstyleId }) => hairstyleId))];
-    const nearby = [...new Set(offers.map(({ hairdresserId }) => hairdresserId))];
-    const [usualPrices, related, popularity] = await Promise.all([
-      this.usualPrices([...offers, ...history]),
+    const nearby = [...new Set([...hairdressers.values()].flatMap((ids) => [...ids]))];
+    const [related, popularity] = await Promise.all([
       relatedTo(this.db, clientId, booked),
       popularityWith(this.db, clientId, nearby),
     ]);
-    const signals = { offers, history, favorites, usualPrices, related, popularity, now };
-    const ranked = rankStyles(signals, query.limit);
+    const ranked = rankStyles({ ...client, offers, related, popularity }, query.limit);
     const images = await this.hairstyles.imagesOf(ranked.map(({ offer }) => offer.hairstyleId));
     return {
       area,
-      items: ranked.map((item) => this.toItem(item, images.get(item.offer.hairstyleId) ?? [])),
+      items: ranked.map((item) => {
+        const { hairstyleId } = item.offer;
+        const hairdresserCount = hairdressers.get(hairstyleId)?.size ?? 0;
+        return this.toItem(item, hairdresserCount, images.get(hairstyleId) ?? []);
+      }),
     };
+  }
+
+  // The best offer of each hairstyle, and everyone who offers it. Every offer is compared, but only
+  // the best ones stay in memory. Adds the usual prices of the countries it meets to the client's.
+  private async offersFor(client: OfferSignals, area: Area, hidden: string[]) {
+    const hairdressers = new Map<string, Set<string>>();
+    const countries = new Set(client.history.map(({ countryCode }) => countryCode));
+    let offers: OfferRow[] = [];
+    for await (const batch of offersIn(this.db, { area, now: client.now, hidden })) {
+      const bookable = await this.schedules.thatFit(this.db, batch);
+      const unpriced = bookable.filter(({ countryCode }) => !countries.has(countryCode));
+      for (const [key, price] of await this.usualPrices(unpriced)) {
+        client.usualPrices.set(key, price);
+      }
+      for (const { countryCode, hairstyleId, hairdresserId } of bookable) {
+        countries.add(countryCode);
+        const ids = hairdressers.get(hairstyleId) ?? new Set();
+        hairdressers.set(hairstyleId, ids.add(hairdresserId));
+      }
+      offers = bestOffers([...offers, ...bookable], client).map(({ offer }) => offer);
+    }
+    return { offers, hairdressers };
   }
 
   private async placeOf(clientId: string, query: ListRecommendationsDto): Promise<Place> {
@@ -91,8 +126,8 @@ export class RecommendationService {
     return new Map(lists.flat());
   }
 
-  private toItem(item: Recommendation<OfferRow>, images: string[]) {
-    const { offer, reasons, basedOn, bookedBefore, hairdresserCount } = item;
+  private toItem(item: Recommendation<OfferRow>, hairdresserCount: number, images: string[]) {
+    const { offer, reasons, basedOn, bookedBefore } = item;
     const currency = moneySchema.shape.currency.parse(offer.currency);
     return {
       id: offer.hairstyleId,

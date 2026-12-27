@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  bestOffers,
   type Offer,
   type PastBooking,
   pairKey,
@@ -94,6 +95,15 @@ test('a new client sees what is popular nearby; a known one sees their own taste
   expect(order({ offers, popularity, history })).toEqual(['mine', 'popular']);
 });
 
+test('a hairstyle nobody offers any more does not make the others look less popular', () => {
+  const popularity = new Map([
+    ['withdrawn', 50],
+    ['offered', 10],
+  ]);
+  const [item] = rankStyles(signals({ offers: [offer('offered')], popularity }), 10);
+  expect(item?.reasons).toContain('popular_nearby');
+});
+
 test('what similar clients booked comes before a hairstyle of the same type', () => {
   const offers = [
     offer('type', { hairstyleType: 'braided' }),
@@ -126,18 +136,32 @@ test('each hairstyle comes once, with the offer that suits the client best', () 
   ];
   const best = (more: Partial<Signals<Offer>>) => rankStyles(signals({ offers, ...more }), 10);
   expect(best({})).toHaveLength(1);
-  expect(best({})[0]).toMatchObject({ offer: { hairdresserId: 'near' }, hairdresserCount: 3 });
+  expect(best({})[0]).toMatchObject({ offer: { hairdresserId: 'near' } });
   const [favorite] = best({ favorites: new Set(['saved']) });
   expect(favorite?.offer.hairdresserId).toBe('saved');
   expect(favorite?.reasons).toContain('favorite_hairdresser');
 });
 
-test('a hairdresser the client rated badly is left out, until a later good rating', () => {
-  const offers = [offer('a', { hairdresserId: 'x' })];
-  const bad = booked('a', { hairdresserId: 'x', rating: 1, startsAt: daysAgo(90) });
-  expect(order({ offers, history: [bad] })).toEqual([]);
-  const good = booked('a', { hairdresserId: 'x', rating: 5, startsAt: daysAgo(10) });
-  expect(order({ offers, history: [good, bad] })).toEqual(['a']);
+test('the best offers are the same when the offers come in batches, in any order', () => {
+  const offers = [
+    offer('a', { hairdresserId: 'near', distanceKm: 1 }),
+    offer('b'),
+    offer('a', { hairdresserId: 'saved', distanceKm: 2 }),
+    offer('a', { hairdresserId: 'far', distanceKm: 18 }),
+    offer('b', { serviceId: 'b-h', hairdresserId: 'same score' }),
+  ];
+  const client = signals({ favorites: new Set(['saved']) });
+  const inBatches = (list: Offer[]) => {
+    let kept: Offer[] = [];
+    for (const next of list) {
+      kept = bestOffers([...kept, next], client).map((best) => best.offer);
+    }
+    return kept
+      .map(({ hairstyleId, hairdresserId }) => `${hairstyleId} ${hairdresserId}`)
+      .toSorted();
+  };
+  expect(inBatches(offers)).toEqual(['a saved', 'b h']);
+  expect(inBatches(offers.toReversed())).toEqual(['a saved', 'b h']);
 });
 
 test('a badly rated booking does not make its hairstyle a favourite', () => {
@@ -154,5 +178,8 @@ test('the fifth place goes to something new when the four before are known', () 
   expect(ids(withDiscoveries([...known, item('N', false)], 6))).toBe('abcdNe');
   expect(ids(withDiscoveries(known, 6))).toBe('abcdef');
   expect(ids(withDiscoveries([item('N', false), ...known], 5))).toBe('Nabcd');
+  // Four in a row count from any place.
+  const late = [item('N', false), ...known, item('M', false)];
+  expect(ids(withDiscoveries(late, 7))).toBe('NabcdMe');
   expect(ids(withDiscoveries(known, 2))).toBe('ab');
 });

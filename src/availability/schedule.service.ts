@@ -6,7 +6,7 @@ import type { BookableOffer } from '../professionals/offer.service.js';
 import { BookingQuotaService } from '../subscriptions/booking-quota.service.js';
 import { dateIn, overlaps, type Period, type ToInstant, wallClockIn } from './free-times.js';
 import { loadBusy, loadCalendars, loadTimeOff } from './schedule.queries.js';
-import { shiftsOn } from './working-hours.js';
+import { longestShift, shiftsOn } from './working-hours.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -75,6 +75,22 @@ export class ScheduleService {
                 end: at(date, shift.end),
               })),
       };
+    });
+  }
+
+  // Leaves out the services that are longer than every working period. Bookings are not looked at.
+  async thatFit<
+    O extends Pick<BookableOffer, 'calendarId' | 'salonCalendarId' | 'durationMinutes'>,
+  >(db: Db | Tx, offers: O[]): Promise<O[]> {
+    const today = this.clock.now().toISOString().slice(0, 10);
+    const ids = offers.flatMap(({ calendarId, salonCalendarId }) =>
+      salonCalendarId ? [calendarId, salonCalendarId] : [calendarId],
+    );
+    const calendars = await loadCalendars(db, [...new Set(ids)], today);
+    return offers.filter(({ calendarId, salonCalendarId, durationMinutes }) => {
+      const own = calendars.get(calendarId);
+      const salon = salonCalendarId ? calendars.get(salonCalendarId) : undefined;
+      return own !== undefined && durationMinutes <= longestShift(today, own, salon);
     });
   }
 

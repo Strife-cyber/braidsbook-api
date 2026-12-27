@@ -59,3 +59,17 @@ export function shiftsOn(date: string, own: Calendar, salon?: Calendar): Shift[]
   if (!hasHours(own)) return own.daysOff.has(date) ? [] : openOn(salon, date);
   return common(openOn(own, date), openOn(salon, date));
 }
+
+// In minutes, from `today` on; 0 when they never work. The week after the last special hours and
+// days off shows the plain weekly hours.
+export function longestShift(today: string, own: Calendar, salon?: Calendar): number {
+  const calendars = salon ? [own, salon] : [own];
+  const special = calendars.flatMap((calendar) => calendar.special.map(({ date }) => date));
+  const daysOff = calendars.flatMap((calendar) => [...calendar.daysOff]);
+  const last = [...special, ...daysOff].reduce((a, b) => (a > b ? a : b), today);
+  const dayAfter = (days: number) =>
+    new Date(Date.parse(last) + days * DAY_MS).toISOString().slice(0, 10);
+  const dates = new Set([...special, ...datesBetween(dayAfter(1), dayAfter(7))]);
+  const shifts = [...dates].flatMap((date) => shiftsOn(date, own, salon));
+  return Math.max(0, ...shifts.map(({ start, end }) => end - start));
+}

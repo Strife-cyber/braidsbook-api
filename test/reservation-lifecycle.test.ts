@@ -45,7 +45,7 @@ const kinds = async (id: string) =>
 const planned = async (id: string) =>
   (
     await t.sql`SELECT name, start_after FROM pgboss.job
-      WHERE data->>'reservationId' = ${id} AND name LIKE 'reservation.%' ORDER BY start_after`
+      WHERE data->>'reservationId' = ${id} AND name LIKE 'reservation.%' ORDER BY start_after, name`
   ).map((row) => [row.name, row.start_after.toISOString()]);
 
 test('booking, accepting and moving an appointment plan the right jobs', async () => {
