@@ -1,10 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, gt, lt } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { z } from 'zod';
 import { Clock } from '../common/clock/clock.js';
-import { DB, type Db } from '../db/db.module.js';
+import type { Env } from '../config/env.js';
+import { DB, type Db, ENV } from '../db/db.module.js';
 import { loginSessions } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 
@@ -17,24 +17,37 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-// The session of a token, which stays when the token is swapped. Tokens given before have none.
-function sessionOf(token: string): string | undefined {
-  return z.uuid().safeParse(token.split('.')[0]).data;
-}
-
-// A refresh token names its session, then holds a random secret; only the hash of the whole is
-// stored, one row per session.
+// A refresh token names its session, then holds a random secret and our signature; only the hash of
+// the whole is stored, one row per session.
 @Injectable()
 export class RefreshTokenService {
   private readonly logger = new Logger(RefreshTokenService.name);
 
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(ENV) private readonly env: Env,
     private readonly clock: Clock,
   ) {}
 
   private newToken(sessionId: string): string {
-    return `${sessionId}.${randomBytes(32).toString('base64url')}`;
+    const named = `${sessionId}.${randomBytes(32).toString('base64url')}`;
+    return `${named}.${this.sign(named)}`;
+  }
+
+  private sign(named: string): string {
+    return createHmac('sha256', this.env.JWT_SECRET)
+      .update(`refresh-token:${named}`)
+      .digest('base64url');
+  }
+
+  // The session of a token we gave, even one already swapped. Without the signature, anyone who
+  // knows the id of a session could end it. Tokens of before 2026-12-27 name none.
+  private sessionOf(token: string): string | undefined {
+    const [id = '', secret = '', signature = ''] = token.split('.');
+    const given = Buffer.from(signature);
+    const expected = Buffer.from(this.sign(`${id}.${secret}`));
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return undefined;
+    return id;
   }
 
   private expiry(): Date {
@@ -77,7 +90,7 @@ export class RefreshTokenService {
   // A token that was already swapped is held by two people, and nobody can tell who is the thief:
   // both have to sign in again. A session was last swapped when its 30 days started.
   private async endIfReused(token: string): Promise<void> {
-    const sessionId = sessionOf(token);
+    const sessionId = this.sessionOf(token);
     if (!sessionId) return;
     const swappedBefore = new Date(this.expiry().getTime() - REPEAT_MS);
     const [ended] = await this.db

@@ -136,7 +136,8 @@ moves to `DELETE /me/devices/{id}` (E2). Every session of a user is revoked on p
 change (`RefreshTokenService.revokeAll`, called from A8). **Decision (2026-12-27, replaces "no reuse detection"
 of 2026-12-21):** a token that was already swapped is refused, and used again more than 10 seconds later it also
 ends its session, so a stolen token stops working for the thief and the owner, who signs in again. Within those
-seconds nothing ends: the app may send a token twice. Nothing changes for the app; a token is now longer.
+seconds nothing ends: the app may send a token twice. Nothing changes for the app; a token is now
+longer.
 
 **A7. Email verification** (built): `GET /auth/verification-status` becomes `GET /api/v2/auth/me/verification`
 (`{ emailVerified }`). `GET /auth/email-verification/request` becomes `POST` (it sends an email, `204`).

@@ -16,7 +16,7 @@ type As = NonNullable<Parameters<typeof t.call>[2]>;
 beforeAll(async () => {
   t = await startTestApp();
   braids = await t.fixtures.hairstyle('Deleted braids');
-  await t.sql`INSERT INTO product_categories (id, name) VALUES (9301, 'Soins D')`;
+  await t.sql`INSERT INTO product_categories (id, name) VALUES (9417, 'Soins Deleted')`;
 });
 afterAll(() => t.stop());
 
@@ -69,7 +69,7 @@ test('a deleted account books and orders nothing with a token it still has', asy
   const created = await t.call('POST', 'products', seller, {
     name: 'Gel',
     price: { amount: 900, currency: 'EUR' },
-    categoryId: 9301,
+    categoryId: 9417,
     stockQuantity: 5,
   });
   expect(created.statusCode, created.body).toBe(201);

@@ -95,6 +95,26 @@ test('an old refresh token used again later ends the session: one of the two is 
   expect(rows).toHaveLength(0);
 });
 
+test('a made-up token that names a session does not end it', async () => {
+  const session = await newSession();
+  const [id, secret, signature] = session.refreshToken.split('.');
+  const now = vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(Date.now() + 60_000));
+  try {
+    const made = [
+      `${id}.${'x'.repeat(43)}`,
+      `${id}.${'x'.repeat(43)}.${signature}`,
+      `${id}.${secret}`,
+    ];
+    for (const refreshToken of made) {
+      expect((await send('refresh', { refreshToken })).statusCode).toBe(401);
+    }
+    const { refreshToken } = session;
+    expect((await send('refresh', { refreshToken })).statusCode).toBe(200);
+  } finally {
+    now.mockRestore();
+  }
+});
+
 test('a refresh token given before sessions were named in it still works', async () => {
   const session = await newSession();
   const old = 'o'.repeat(20) + uuidv7();

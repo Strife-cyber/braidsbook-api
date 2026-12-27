@@ -38,7 +38,6 @@ import { joinLink } from './join-page.js';
 import { TeamMemberService } from './team-member.service.js';
 
 const DAY_MS = 86_400_000;
-type Saved = Pick<typeof emailInvitations.$inferSelect, 'codeHash' | 'invitedBy' | 'expiresAt'>;
 const shown = {
   id: emailInvitations.id,
   email: emailInvitations.email,
@@ -64,12 +63,13 @@ export class EmailInvitationService {
     private readonly fileUrls: FileUrls,
   ) {}
 
-  // Asked again for the same email, the new code replaces the old one. The mail leaves once all is
-  // saved: a slow mail server must not keep the database waiting.
+  // Asked again for the same email, the new code replaces the old one. The mail leaves before that is
+  // saved: when it fails, the link they have keeps working. No transaction is open meanwhile, so a
+  // slow mail server does not keep the database waiting.
   async invite(ownerId: string, salonId: string, email: string): Promise<EmailInvitationDto> {
     await this.access.requireOwner(ownerId, salonId);
     const code = newInvitationCode();
-    const { invitation, previous, content } = await this.db.transaction(async (tx) => {
+    const { days, content } = await this.db.transaction(async (tx) => {
       const [salon] = await tx
         .select({ name: salons.name, language: userProfiles.language })
         .from(salons)
@@ -79,44 +79,18 @@ export class EmailInvitationService {
       const invited = await this.requireInvitable(tx, email);
       await this.members.requireSeat(tx, ownerId, salonId);
       const days = await this.settings.get(invitationDays, tx);
-      const [previous] = await tx
-        .select({
-          codeHash: emailInvitations.codeHash,
-          invitedBy: emailInvitations.invitedBy,
-          expiresAt: emailInvitations.expiresAt,
-        })
-        .from(emailInvitations)
-        .where(
-          and(
-            eq(emailInvitations.salonId, salonId),
-            eq(emailInvitations.email, email),
-            this.isLive(),
-          ),
-        )
-        .for('update');
-      const invitation = await this.save(tx, { salonId, email, invitedBy: ownerId }, code, days);
       const mail = { salon: salon.name, link: joinLink(this.env, code), days };
-      const content = teamInvitationEmail(invited?.language ?? salon.language, mail);
-      return { invitation, previous, content };
+      return { days, content: teamInvitationEmail(invited?.language ?? salon.language, mail) };
     });
-    await this.mailer.send({ to: email, ...content }).catch(async () => {
-      await this.takeBack(invitation.id, code, previous);
+    await this.mailer.send({ to: email, ...content }).catch(() => {
       // The mail server's own error may hold the address.
-      this.logger.error(`Could not send the mail of invitation ${invitation.id}`);
+      this.logger.error(`Could not send an invitation mail of salon ${salonId}`);
       throw new AppError('common.internal');
     });
-    return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
-  }
-
-  // The mail did not leave: the link they already have works again. Nothing changes when the salon
-  // invited them once more meanwhile.
-  private async takeBack(id: string, code: string, previous: Saved | undefined): Promise<void> {
-    const sameCode = and(
-      eq(emailInvitations.id, id),
-      eq(emailInvitations.codeHash, this.hash(code)),
+    const invitation = await this.db.transaction((tx) =>
+      this.save(tx, { salonId, email, invitedBy: ownerId }, code, days),
     );
-    if (previous) await this.db.update(emailInvitations).set(previous).where(sameCode);
-    else await this.db.delete(emailInvitations).where(sameCode);
+    return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
   }
 
   private async save(

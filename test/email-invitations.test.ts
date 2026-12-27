@@ -122,14 +122,40 @@ test('a mail that does not leave changes nothing', async () => {
 
 test('the database waits for no mail server', async () => {
   const { salon, invite } = await newSalon();
-  const saved: number[] = [];
+  const email = newEmail();
+  await invite(email);
+  const seen: number[] = [];
   vi.spyOn(t.app.get(Mailer), 'send').mockImplementation(async () => {
-    // Seen from another connection: nothing is held open.
-    const rows = await t.sql`SELECT 1 FROM email_invitations WHERE salon_id = ${salon.id}`;
-    saved.push(rows.length);
+    // Fails when a transaction still holds the invitation.
+    const rows = await t.sql`SELECT 1 FROM email_invitations WHERE salon_id = ${salon.id}
+      FOR UPDATE NOWAIT`;
+    seen.push(rows.length);
   });
-  expect((await invite(newEmail())).statusCode).toBe(201);
-  expect(saved).toEqual([1]);
+  expect((await invite(email)).statusCode).toBe(201);
+  expect(seen).toEqual([1]);
+});
+
+test('several mails that fail together leave the link they have', async () => {
+  const { invite } = await newSalon();
+  const email = newEmail();
+  await invite(email);
+  const code = codeSentTo(email);
+  // Both are on their way before the first one fails.
+  let waiting = 0;
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  vi.spyOn(t.app.get(Mailer), 'send').mockImplementation(async () => {
+    const turn = ++waiting;
+    if (turn === 2) open();
+    await gate;
+    await new Promise((done) => setTimeout(done, turn * 50));
+    throw new Error('refused');
+  });
+  const answers = await Promise.all([invite(email), invite(email)]);
+  expect(answers.map((res) => res.statusCode)).toEqual([500, 500]);
+  expect((await find(code)).statusCode).toBe(200);
 });
 
 test('a mail that fails late does not undo a newer invitation', async () => {
