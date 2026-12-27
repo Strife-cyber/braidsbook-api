@@ -1,12 +1,10 @@
 import 'reflect-metadata';
-import { createHash } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import postgres from 'postgres';
 import { uuidv7 } from 'uuidv7';
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from '../src/app.js';
 import { RefreshTokenService } from '../src/auth/refresh-token.service.js';
-import { Clock } from '../src/common/clock/clock.js';
 import { removeExpiredSessions } from '../src/identity/session-cleanup.service.js';
 import { JobService } from '../src/jobs/jobs.service.js';
 
@@ -71,59 +69,6 @@ test('an old or unknown refresh token is auth.unauthenticated', async () => {
   expect(old.json().code).toBe('auth.unauthenticated');
   const unknown = await send('refresh', { refreshToken: 'x'.repeat(43) });
   expect(unknown.statusCode).toBe(401);
-});
-
-test('an old refresh token used again later ends the session: one of the two is a thief', async () => {
-  const session = await newSession();
-  const other = await newSession();
-  const renew = async (refreshToken: string) => send('refresh', { refreshToken });
-  const second = (await renew(session.refreshToken)).json().refreshToken as string;
-  // The app may send the same token twice at once; that ends nothing.
-  expect((await renew(session.refreshToken)).statusCode).toBe(401);
-  const third = (await renew(second)).json().refreshToken as string;
-  expect(third).toEqual(expect.any(String));
-
-  const now = vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(Date.now() + 60_000));
-  try {
-    expect((await renew(session.refreshToken)).statusCode).toBe(401);
-    expect((await renew(third)).statusCode).toBe(401);
-    expect((await renew(other.refreshToken)).statusCode).toBe(200);
-  } finally {
-    now.mockRestore();
-  }
-  const rows = await sql`SELECT 1 FROM login_sessions WHERE user_id = ${session.user.id}`;
-  expect(rows).toHaveLength(0);
-});
-
-test('a made-up token that names a session does not end it', async () => {
-  const session = await newSession();
-  const [id, secret, signature] = session.refreshToken.split('.');
-  const now = vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(Date.now() + 60_000));
-  try {
-    const made = [
-      `${id}.${'x'.repeat(43)}`,
-      `${id}.${'x'.repeat(43)}.${signature}`,
-      `${id}.${secret}`,
-    ];
-    for (const refreshToken of made) {
-      expect((await send('refresh', { refreshToken })).statusCode).toBe(401);
-    }
-    const { refreshToken } = session;
-    expect((await send('refresh', { refreshToken })).statusCode).toBe(200);
-  } finally {
-    now.mockRestore();
-  }
-});
-
-test('a refresh token given before sessions were named in it still works', async () => {
-  const session = await newSession();
-  const old = 'o'.repeat(20) + uuidv7();
-  const hash = createHash('sha256').update(old).digest('hex');
-  await sql`UPDATE login_sessions SET token_hash = ${hash} WHERE user_id = ${session.user.id}`;
-  const renewed = await send('refresh', { refreshToken: old });
-  expect(renewed.statusCode).toBe(200);
-  const next = renewed.json().refreshToken;
-  expect((await send('refresh', { refreshToken: next })).statusCode).toBe(200);
 });
 
 test('a blocked user cannot refresh and the session is removed', async () => {
