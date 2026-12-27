@@ -216,7 +216,7 @@ test('a booking mail greets the person in their language; a failure hides the ad
   const [request] = await told(s.pro, 'appointment_requested');
   const job = { notificationId: request ?? '' };
   await jobs.run(emailNotification, job);
-  expect(mails[0]).toMatchObject({ subject: 'New appointment request' });
+  expect(mails[0]).toMatchObject({ subject: 'Cleo wants to book you' });
   expect(mails[0]?.text).toContain('Hello <b>Pro,');
   expect(mails[0]?.html).not.toContain('<b>');
   expect(mails[0]?.html).toContain('&#60;b&#62;Pro');

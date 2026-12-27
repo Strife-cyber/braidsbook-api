@@ -98,13 +98,16 @@ export class NotificationReader {
     if (rows.length === 0) return [];
     const bookings = await this.bookings([...new Set(rows.map((row) => row.reservationId))]);
     const pictures = await this.pictures(bookings.map((booking) => booking.hairstyleId));
+    const now = this.clock.now();
     return rows.flatMap(({ userId, createdAt, readAt, ...row }) => {
       const booking = bookings.find((one) => one.id === row.reservationId);
       if (!booking) return [];
-      const { clientId, hairstyleId, cancelledAt, cancelledBy, ...facts } = booking;
+      const { clientId, salonId, hairstyleId, cancelledAt, cancelledBy, ...facts } = booking;
       const text = notificationText(row.kind, language, {
         ...facts,
         isClient: userId === clientId,
+        isSalon: salonId !== null,
+        isPast: facts.startsAt <= now,
         isUnanswered: cancelledAt !== null && cancelledBy === null,
       });
       return {
@@ -137,6 +140,7 @@ export class NotificationReader {
       .select({
         id: reservations.id,
         clientId: reservations.clientId,
+        salonId: reservations.salonId,
         clientName: client.firstName,
         hairdresserName: hairdresser.firstName,
         hairstyleId: reservations.hairstyleId,
