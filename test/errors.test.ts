@@ -5,14 +5,16 @@ import {
   Get,
   HttpException,
   HttpStatus,
+  Logger,
   Module,
   Param,
   Post,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { createZodDto } from 'nestjs-zod';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { API_PREFIX } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
@@ -43,6 +45,11 @@ class ProblemTestController {
   @Get('plain-error')
   plainError(): never {
     throw new Error('secret internal detail');
+  }
+
+  @Get('query-error/:secret')
+  queryError(@Param('secret') secret: string): never {
+    throw new DrizzleQueryError('select $1', [secret], new Error('connection lost'));
   }
 
   @Get('http/:status')
@@ -98,6 +105,10 @@ test('error codes carry their HTTP statuses', () => {
     'auth.forbidden': { status: 403 },
     'common.not_found': { status: 404 },
     'common.validation_failed': { status: 422 },
+    'common.bad_request': { status: 400 },
+    'common.method_not_allowed': { status: 405 },
+    'common.body_too_large': { status: 413 },
+    'common.unsupported_media_type': { status: 415 },
     'reservation.overlap': { status: 409 },
     'reservation.time_unavailable': { status: 409 },
     'reservation.status_conflict': { status: 409 },
@@ -250,7 +261,12 @@ test('Nest HttpException statuses map to problem codes and others are generic', 
     [403, 'auth.forbidden', 403],
     [404, 'common.not_found', 404],
     [429, 'common.too_many_requests', 429],
-    [418, 'common.internal', 500],
+    [400, 'common.bad_request', 400],
+    [405, 'common.method_not_allowed', 405],
+    [413, 'common.body_too_large', 413],
+    [415, 'common.unsupported_media_type', 415],
+    [418, 'common.bad_request', 400],
+    [502, 'common.internal', 500],
   ] as const;
 
   for (const [thrownStatus, code, expectedStatus] of cases) {
@@ -261,6 +277,50 @@ test('Nest HttpException statuses map to problem codes and others are generic', 
     expect(res.statusCode).toBe(expectedStatus);
     expect(res.json().code).toBe(code);
     expect(res.body).not.toContain('hidden reason');
+  }
+});
+
+test('a body the server cannot read is the fault of the sender', async () => {
+  const post = (contentType: string, payload: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v2/problem-test/validation',
+      headers: { 'content-type': contentType },
+      payload,
+    });
+  const codes = [
+    await post('application/json', '{"name":'),
+    await post('application/json', JSON.stringify({ name: 'x'.repeat(1_100_000) })),
+    await post('application/xml', '<name/>'),
+  ].map((res) => [res.statusCode, res.json().code]);
+  expect(codes).toEqual([
+    [400, 'common.bad_request'],
+    [413, 'common.body_too_large'],
+    [415, 'common.unsupported_media_type'],
+  ]);
+});
+
+test('an unexpected error is logged with its request, never with personal values', async () => {
+  const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+  try {
+    const get = (path: string) =>
+      app.inject({ method: 'GET', url: `/api/v2/problem-test/${path}` });
+    const { requestId } = (await get('plain-error?email=awa@example.com')).json();
+    await get('query-error/awa@example.com');
+    const [plain = '', query = ''] = log.mock.calls.map((call) => call.join('\n'));
+    expect(plain).toContain(requestId);
+    expect(plain).toContain('GET /api/v2/problem-test/plain-error');
+    expect(plain).toContain('secret internal detail');
+    expect(plain).toContain('errors.test.ts');
+    expect(query).toContain('select $1');
+    expect(query).toContain('connection lost');
+    expect(plain + query).not.toContain('awa@example.com');
+    log.mockClear();
+    await get('app-error');
+    await get('http/404');
+    expect(log).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
   }
 });
 

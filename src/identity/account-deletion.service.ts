@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, count, eq, gt, inArray, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { PasswordService } from '../auth/password.service.js';
 import { Clock } from '../common/clock/clock.js';
@@ -23,6 +23,7 @@ import {
   products,
   profileReminders,
   referralCodes,
+  rescheduleProposals,
   reservations,
   salonInvitations,
   salonMembers,
@@ -38,7 +39,8 @@ import { FileService } from '../files/file.service.js';
 import { Mailer } from '../mail/mailer.js';
 import { accountDeletedEmail } from '../mail/templates.js';
 import type { DeleteAccountDto, DeletionCheckDto } from './account-deletion.contracts.js';
-import { findAuthUser } from './auth-user.js';
+import { lockForDeletion } from './account-lock.js';
+import { type AuthUser, findAuthUser } from './auth-user.js';
 
 @Injectable()
 export class AccountDeletionService {
@@ -53,15 +55,16 @@ export class AccountDeletionService {
   ) {}
 
   // What still stands in the way of deleting this account.
-  async check(userId: string): Promise<DeletionCheckDto> {
-    const found = await findAuthUser(this.db, eq(users.id, userId));
+  async check(userId: string, db: Db | Tx = this.db): Promise<DeletionCheckDto> {
+    const found = await findAuthUser(db, eq(users.id, userId));
     if (!found) throw new AppError('auth.unauthenticated');
     const now = this.clock.now();
 
-    const [upcoming] = await this.db
+    const [upcoming] = await db
       .select({ total: count() })
       .from(reservations)
       .leftJoin(salons, eq(salons.id, reservations.salonId))
+      .leftJoin(rescheduleProposals, eq(rescheduleProposals.reservationId, reservations.id))
       .where(
         and(
           or(
@@ -69,11 +72,13 @@ export class AccountDeletionService {
             eq(reservations.hairdresserId, userId),
             eq(salons.ownerId, userId),
           ),
-          gt(reservations.startsAt, now),
+          // Not over yet, at the time agreed or at the one proposed since.
+          sql`greatest(${reservations.startsAt}, ${rescheduleProposals.proposedStartsAt})
+            + ${reservations.durationMinutes} * interval '1 minute' > ${now.toISOString()}`,
           inArray(reservations.status, ['pending', 'accepted', 'rescheduling']),
         ),
       );
-    const [open] = await this.db
+    const [open] = await db
       .select({ total: count() })
       .from(orders)
       .where(
@@ -82,11 +87,11 @@ export class AccountDeletionService {
           inArray(orders.status, ['pending', 'confirmed', 'ready']),
         ),
       );
-    const [subscription] = await this.db
+    const [subscription] = await db
       .select({ total: count() })
       .from(subscriptions)
       .where(and(eq(subscriptions.userId, userId), ne(subscriptions.status, 'canceled')));
-    const [salon] = await this.db
+    const [salon] = await db
       .select({ total: count() })
       .from(salons)
       .where(and(eq(salons.ownerId, userId), ne(salons.status, 'closed')));
@@ -96,14 +101,25 @@ export class AccountDeletionService {
       openOrders: open?.total ?? 0,
       liveSubscription: (subscription?.total ?? 0) > 0,
       activeSalon: (salon?.total ?? 0) > 0,
+      lastSuperAdmin: await this.isLastSuperAdmin(db, found),
       requiresPassword: found.user.passwordHash !== null,
     };
     const blocked =
       result.upcomingReservations > 0 ||
       result.openOrders > 0 ||
       result.liveSubscription ||
-      result.activeSalon;
+      result.activeSalon ||
+      result.lastSuperAdmin;
     return { ...result, canDelete: !blocked };
+  }
+
+  private async isLastSuperAdmin(db: Db | Tx, { user, adminLevel }: AuthUser): Promise<boolean> {
+    if (adminLevel !== 'super_admin') return false;
+    const [others] = await db
+      .select({ total: count() })
+      .from(administrators)
+      .where(and(eq(administrators.level, 'super_admin'), ne(administrators.userId, user.id)));
+    return others?.total === 0;
   }
 
   async delete(userId: string, input: DeleteAccountDto): Promise<void> {
@@ -115,10 +131,11 @@ export class AccountDeletionService {
         : false;
       if (!valid) throw new AppError('auth.password_incorrect');
     }
-    if (!(await this.check(userId)).canDelete) throw new AppError('account.deletion_blocked');
 
     await this.db.transaction(async (tx) => {
+      await lockForDeletion(tx, userId);
       await this.dropAdminGrant(tx, userId);
+      if (!(await this.check(userId, tx)).canDelete) throw new AppError('account.deletion_blocked');
       await this.anonymise(tx, userId, input);
     });
 

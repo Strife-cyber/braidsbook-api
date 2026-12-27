@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, count, desc, eq, gt, lte } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
@@ -38,6 +38,7 @@ import { joinLink } from './join-page.js';
 import { TeamMemberService } from './team-member.service.js';
 
 const DAY_MS = 86_400_000;
+type Saved = Pick<typeof emailInvitations.$inferSelect, 'codeHash' | 'invitedBy' | 'expiresAt'>;
 const shown = {
   id: emailInvitations.id,
   email: emailInvitations.email,
@@ -48,6 +49,8 @@ const shown = {
 // hairdresser account they have. Only invitations waiting for an answer exist.
 @Injectable()
 export class EmailInvitationService {
+  private readonly logger = new Logger(EmailInvitationService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
@@ -61,10 +64,12 @@ export class EmailInvitationService {
     private readonly fileUrls: FileUrls,
   ) {}
 
-  // Asked again for the same email, the new code replaces the old one.
+  // Asked again for the same email, the new code replaces the old one. The mail leaves once all is
+  // saved: a slow mail server must not keep the database waiting.
   async invite(ownerId: string, salonId: string, email: string): Promise<EmailInvitationDto> {
     await this.access.requireOwner(ownerId, salonId);
-    return this.db.transaction(async (tx) => {
+    const code = newInvitationCode();
+    const { invitation, previous, content } = await this.db.transaction(async (tx) => {
       const [salon] = await tx
         .select({ name: salons.name, language: userProfiles.language })
         .from(salons)
@@ -73,15 +78,45 @@ export class EmailInvitationService {
       if (!salon) throw new AppError('auth.forbidden');
       const invited = await this.requireInvitable(tx, email);
       await this.members.requireSeat(tx, ownerId, salonId);
-      const code = newInvitationCode();
       const days = await this.settings.get(invitationDays, tx);
+      const [previous] = await tx
+        .select({
+          codeHash: emailInvitations.codeHash,
+          invitedBy: emailInvitations.invitedBy,
+          expiresAt: emailInvitations.expiresAt,
+        })
+        .from(emailInvitations)
+        .where(
+          and(
+            eq(emailInvitations.salonId, salonId),
+            eq(emailInvitations.email, email),
+            this.isLive(),
+          ),
+        )
+        .for('update');
       const invitation = await this.save(tx, { salonId, email, invitedBy: ownerId }, code, days);
       const mail = { salon: salon.name, link: joinLink(this.env, code), days };
       const content = teamInvitationEmail(invited?.language ?? salon.language, mail);
-      // Last: a mail that does not leave undoes all this, and the link they have keeps working.
-      await this.mailer.send({ to: email, ...content });
-      return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
+      return { invitation, previous, content };
     });
+    await this.mailer.send({ to: email, ...content }).catch(async () => {
+      await this.takeBack(invitation.id, code, previous);
+      // The mail server's own error may hold the address.
+      this.logger.error(`Could not send the mail of invitation ${invitation.id}`);
+      throw new AppError('common.internal');
+    });
+    return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
+  }
+
+  // The mail did not leave: the link they already have works again. Nothing changes when the salon
+  // invited them once more meanwhile.
+  private async takeBack(id: string, code: string, previous: Saved | undefined): Promise<void> {
+    const sameCode = and(
+      eq(emailInvitations.id, id),
+      eq(emailInvitations.codeHash, this.hash(code)),
+    );
+    if (previous) await this.db.update(emailInvitations).set(previous).where(sameCode);
+    else await this.db.delete(emailInvitations).where(sameCode);
   }
 
   private async save(

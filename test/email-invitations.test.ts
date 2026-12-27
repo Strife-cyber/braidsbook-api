@@ -120,6 +120,31 @@ test('a mail that does not leave changes nothing', async () => {
   expect((await t.call('GET', url, owner)).json().total).toBe(1);
 });
 
+test('the database waits for no mail server', async () => {
+  const { salon, invite } = await newSalon();
+  const saved: number[] = [];
+  vi.spyOn(t.app.get(Mailer), 'send').mockImplementation(async () => {
+    // Seen from another connection: nothing is held open.
+    const rows = await t.sql`SELECT 1 FROM email_invitations WHERE salon_id = ${salon.id}`;
+    saved.push(rows.length);
+  });
+  expect((await invite(newEmail())).statusCode).toBe(201);
+  expect(saved).toEqual([1]);
+});
+
+test('a mail that fails late does not undo a newer invitation', async () => {
+  const { invite } = await newSalon();
+  const email = newEmail();
+  const send = vi.spyOn(t.app.get(Mailer), 'send');
+  send.mockImplementationOnce(async () => {
+    send.mockImplementation((mail) => inbox.send(mail));
+    expect((await invite(email)).statusCode).toBe(201);
+    throw new Error('refused');
+  });
+  expect((await invite(email)).statusCode).toBe(500);
+  expect((await find(codeSentTo(email))).statusCode).toBe(200);
+});
+
 test('someone with an account gets the mail in their language', async () => {
   const { invite } = await newSalon();
   const { id } = await t.fixtures.hairdresser();

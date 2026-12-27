@@ -3,6 +3,7 @@ import { type AdminLevel, APP_ROLES, type AppRole } from '../auth/roles.js';
 import { AppError } from '../common/errors/app-error.js';
 import type { Db } from '../db/db.module.js';
 import { administrators, roles, userProfiles, users } from '../db/schema/index.js';
+import type { Tx } from '../db/tx.js';
 import type { RegistrationResponse } from './registration.contracts.js';
 
 type UserRow = typeof users.$inferSelect;
@@ -14,7 +15,7 @@ export type AuthUser = {
   adminLevel: AdminLevel | null;
 };
 
-export async function findAuthUser(db: Db, condition: SQL): Promise<AuthUser | undefined> {
+export async function findAuthUser(db: Db | Tx, condition: SQL): Promise<AuthUser | undefined> {
   const [row] = await db
     .select({
       user: users,
@@ -38,6 +39,15 @@ export function assertCanSignIn({ user }: AuthUser, now: Date): void {
   if (user.status === 'blocked') throw new AppError('auth.account_blocked');
   if (user.status === 'suspended' && (!user.suspendedUntil || user.suspendedUntil > now)) {
     throw new AppError('auth.account_suspended');
+  }
+}
+
+export function canSignIn(found: AuthUser, now: Date): boolean {
+  try {
+    assertCanSignIn(found, now);
+    return true;
+  } catch {
+    return false;
   }
 }
 

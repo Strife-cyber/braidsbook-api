@@ -132,10 +132,11 @@ account starts with `emailVerified: true` and no password.
 same body as login; the old token stops working. A blocked or suspended user is refused and the session
 removed. `POST /auth/logout` with `{ refreshToken }` and the access token returns `204`, is idempotent and
 only ends the caller's own session. The old logout also took a `deviceToken`; unregistering a device
-moves to `DELETE /me/devices/{id}` (E2). **Decision (2026-12-21): no reuse detection.** A rotated-out
-token is simply refused. Instead, every session of a user is revoked on password reset and password
-change (`RefreshTokenService.revokeAll`, to be called from A8). Known, accepted gap: a stolen token
-refreshed before its owner keeps working until that reset.
+moves to `DELETE /me/devices/{id}` (E2). Every session of a user is revoked on password reset and password
+change (`RefreshTokenService.revokeAll`, called from A8). **Decision (2026-12-27, replaces "no reuse detection"
+of 2026-12-21):** a token that was already swapped is refused, and used again more than 10 seconds later it also
+ends its session, so a stolen token stops working for the thief and the owner, who signs in again. Within those
+seconds nothing ends: the app may send a token twice. Nothing changes for the app; a token is now longer.
 
 **A7. Email verification** (built): `GET /auth/verification-status` becomes `GET /api/v2/auth/me/verification`
 (`{ emailVerified }`). `GET /auth/email-verification/request` becomes `POST` (it sends an email, `204`).
@@ -149,16 +150,17 @@ limits come from the `verification_code` rate-limit policy.
 `204`, whether or not the account exists. `POST /auth/password-reset/confirm` with `{ email, code,
 newPassword }` returns `204`. The old backend sent a link to a web page; the app now enters the 6-digit
 code (15 minutes, same five-attempt rule). A reset **signs the user out everywhere** (`revokeAll`).
-Also works for a social account: it gains a password.
+Also works for a social account: it gains a password. Since 2026-12-27 a suspended or blocked account gets no code,
+and a code it already had answers `auth.account_suspended` or `auth.account_blocked`.
 
 **A9. Delete the account** (built): `DELETE /api/v2/users/me` with `{ password, confirmDeletion: true, reason?,
 details? }` returns `204`; social accounts (no password) send only `confirmDeletion`.
 `GET /users/me/deletion-check` (was `GET /auth/deletion-check`) returns `{ upcomingReservations,
-openOrders, liveSubscription, activeSalon, canDelete, requiresPassword }`. `POST /auth/request-deletion`
+openOrders, liveSubscription, activeSalon, lastSuperAdmin, canDelete, requiresPassword }`. `POST /auth/request-deletion`
 (deletion without signing in) is **dropped**: use password reset, sign in, then delete.
-- **Blocked (`409 account.deletion_blocked`)** while the user has an upcoming open reservation (as client,
-  hairdresser or salon owner), an open shop order (as buyer or seller), a live subscription, or a salon
-  that is not closed. The old backend blocked on reservations and orders and cancelled subscriptions
+- **Blocked (`409 account.deletion_blocked`)** while the user has an open reservation that is not over yet (as
+  client, hairdresser or salon owner), an open shop order (as buyer or seller), a live subscription, or a salon
+  that is not closed, or is the last super administrator (`lastSuperAdmin`, new 2026-12-27). The old backend blocked on reservations and orders and cancelled subscriptions
   itself; subscriptions and salons now have to be ended first.
 - **Decision (2026-12-21): anonymise in place.** The user row stays (reservations, reviews and messages
   point at it) with status `deleted` (new value, migration `0004`). Email becomes

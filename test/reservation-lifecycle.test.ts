@@ -45,7 +45,7 @@ const kinds = async (id: string) =>
 const planned = async (id: string) =>
   (
     await t.sql`SELECT name, start_after FROM pgboss.job
-      WHERE data->>'reservationId' = ${id} AND name LIKE 'reservation.%' ORDER BY start_after`
+      WHERE data->>'reservationId' = ${id} AND name LIKE 'reservation.%' ORDER BY start_after, name`
   ).map((row) => [row.name, row.start_after.toISOString()]);
 
 test('booking, accepting and moving an appointment plan the right jobs', async () => {
@@ -132,10 +132,14 @@ test('three missed requests in a row suspend a hairdresser; an answer in between
   expect(days).toBeCloseTo(7, 1);
   expect((await t.get(`hairdressers/${careless.id}`)).statusCode).toBe(404);
 
-  // Back from the suspension, the count starts again.
-  await t.sql`UPDATE users SET status = 'active', suspended_until = NULL WHERE id = ${careless.id}`;
+  // Back from the suspension, which ends by itself, the count starts again.
+  await t.sql`UPDATE users SET suspended_until = '2020-01-01' WHERE id = ${careless.id}`;
+  const isSuspended = async () => (await account(careless))?.suspended_until > new Date();
   await miss(careless, 4);
-  expect((await account(careless))?.status).toBe('active');
+  await miss(careless, 5);
+  expect(await isSuspended()).toBe(false);
+  await miss(careless, 6);
+  expect(await isSuspended()).toBe(true);
 
   const human = await professional();
   await miss(human, 1);

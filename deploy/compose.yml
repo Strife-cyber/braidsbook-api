@@ -22,11 +22,21 @@ services:
     mem_limit: 1g
     logging: *logging
 
-  # Nothing in it has to survive a restart, so nothing is written to disk.
+  # Nothing in it has to survive a restart, so nothing is written to disk. Once full, it forgets what
+  # was not used for the longest time instead of refusing to write.
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '96mb']
+    command:
+      - redis-server
+      - --save
+      - ''
+      - --appendonly
+      - 'no'
+      - --maxmemory
+      - 96mb
+      - --maxmemory-policy
+      - allkeys-lru
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s

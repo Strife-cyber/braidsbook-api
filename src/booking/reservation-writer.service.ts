@@ -9,6 +9,7 @@ import {
   salons,
 } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
+import { keepAccounts } from '../identity/account-lock.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { QuietHours } from '../notifications/quiet-hours.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -33,6 +34,15 @@ export class ReservationWriter {
 
   // A reservation always has its chat, with the salon owner in it when it is at a salon.
   async add(tx: Tx, input: NewReservation): Promise<ReservationRow> {
+    const people = new Set([input.clientId, input.hairdresserId]);
+    if (input.salonId) {
+      const [salon] = await tx
+        .select({ ownerId: salons.ownerId })
+        .from(salons)
+        .where(eq(salons.id, input.salonId));
+      if (salon) people.add(salon.ownerId);
+    }
+    await keepAccounts(tx, input.clientId, [...people]);
     const createdAt = this.clock.now();
     const [reservation] = await tx
       .insert(reservations)
@@ -43,14 +53,6 @@ export class ReservationWriter {
     await tx
       .insert(conversations)
       .values({ id: conversationId, reservationId: reservation.id, createdAt });
-    const people = new Set([input.clientId, input.hairdresserId]);
-    if (input.salonId) {
-      const [salon] = await tx
-        .select({ ownerId: salons.ownerId })
-        .from(salons)
-        .where(eq(salons.id, input.salonId));
-      if (salon) people.add(salon.ownerId);
-    }
     await tx
       .insert(conversationParticipants)
       .values([...people].map((userId) => ({ conversationId, userId })));

@@ -17,6 +17,7 @@ import { loadEnv } from '../src/config/env.js';
 import { DbModule } from '../src/db/db.module.js';
 import * as schema from '../src/db/schema/index.js';
 import { LimitSettingsService } from '../src/rate-limit/limit-settings.service.js';
+import { MAX_WINDOWS, MemoryWindows } from '../src/rate-limit/memory-windows.js';
 import { RateLimit } from '../src/rate-limit/rate-limit.decorator.js';
 import { RateLimitModule } from '../src/rate-limit/rate-limit.module.js';
 import { FALLBACK_LIMITS } from '../src/rate-limit/rate-limit.policies.js';
@@ -116,4 +117,24 @@ test('a signed-in user is counted on their own, apart from the policy of other r
   expect((await get()).statusCode).toBe(200);
   expect((await get()).statusCode).toBe(200);
   expect((await get()).statusCode).toBe(429);
+});
+
+test('a flood of addresses while Redis is down does not fill the memory', () => {
+  const windows = new MemoryWindows();
+  const [minute, start] = [60_000, 1_000_000];
+  for (let i = 0; i < MAX_WINDOWS * 3; i++) windows.hit(`ip:${i}`, minute, start + i / 100);
+  expect(windows.size).toBe(MAX_WINDOWS);
+  // The latest ones are still counted.
+  expect(windows.hit(`ip:${MAX_WINDOWS * 3 - 1}`, minute, start + 2000).count).toBe(2);
+});
+
+test('finished counters make room before running ones do', () => {
+  const windows = new MemoryWindows();
+  windows.hit('long', 3_600_000, 0);
+  for (let i = 0; i < MAX_WINDOWS; i++) windows.hit(`short:${i}`, 1000, 1);
+  // Full: the oldest had to go, but only because nothing had finished.
+  expect(windows.hit('long', 3_600_000, 2).count).toBe(1);
+  windows.hit('new', 1000, 20_000);
+  expect(windows.size).toBe(2);
+  expect(windows.hit('long', 3_600_000, 20_001).count).toBe(2);
 });

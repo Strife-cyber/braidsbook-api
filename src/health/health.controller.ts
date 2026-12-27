@@ -5,6 +5,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { Public } from '../auth/auth.decorators.js';
 import { DB, type Db } from '../db/db.module.js';
+import { NoRateLimit } from '../rate-limit/rate-limit.decorator.js';
 import { RedisService } from '../redis/redis.service.js';
 
 const componentStatus = z.enum(['up', 'down']).meta({ id: 'ComponentStatus' });
@@ -18,6 +19,7 @@ class HealthDto extends createZodDto(
 ) {}
 
 @Public()
+@NoRateLimit()
 @ApiTags('health')
 @Controller('health')
 export class HealthController {

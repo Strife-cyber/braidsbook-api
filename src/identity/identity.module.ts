@@ -18,6 +18,7 @@ import { ProfileService } from './profile.service.js';
 import { RefreshService } from './refresh.service.js';
 import { RegistrationController } from './registration.controller.js';
 import { RegistrationService } from './registration.service.js';
+import { SessionCleanup } from './session-cleanup.service.js';
 import { SocialAuthController } from './social-auth.controller.js';
 import { SocialAuthService } from './social-auth.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
@@ -49,6 +50,7 @@ import { VerificationCodesService } from './verification-codes.service.js';
     PasswordResetService,
     AccountDeletionService,
     ProfileService,
+    SessionCleanup,
     { provide: SocialTokenVerifier, useClass: FirebaseTokenVerifier },
   ],
   exports: [AccountDeletionService, EmailVerificationService, RegistrationService],

@@ -19,9 +19,12 @@ export class RateLimitGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
-    const policy =
-      this.reflector.getAllAndOverride<RateLimitPolicy | undefined>(RATE_LIMIT_POLICY, targets) ??
-      'default';
+    const chosen = this.reflector.getAllAndOverride<RateLimitPolicy | null | undefined>(
+      RATE_LIMIT_POLICY,
+      targets,
+    );
+    if (chosen === null) return true;
+    const policy = chosen ?? 'default';
     const { limit, windowSeconds } = await this.settings.get(policy);
 
     const http = context.switchToHttp();

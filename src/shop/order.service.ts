@@ -7,6 +7,7 @@ import { DB, type Db } from '../db/db.module.js';
 import { orderItems, orders, products, userProfiles } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { PlaceService } from '../geography/place.service.js';
+import { keepAccounts } from '../identity/account-lock.js';
 import type { CreateOrderDto, Order } from './order.contracts.js';
 import { OrderNotices } from './order-notices.service.js';
 import { OrderReader } from './order-reader.service.js';
@@ -35,6 +36,7 @@ export class OrderService {
       const [first] = chosen;
       if (!first) throw new Error('An order has at least one product');
       const { sellerId } = first;
+      await keepAccounts(tx, buyerId, [sellerId]);
       const deliveryPlaceId = await this.deliveryPlace(tx, sellerId, input.deliveryPlace);
       const createdAt = this.clock.now();
       const { fulfillment, note } = input;

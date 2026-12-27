@@ -14370,6 +14370,9 @@
           "activeSalon": {
             "type": "boolean"
           },
+          "lastSuperAdmin": {
+            "type": "boolean"
+          },
           "canDelete": {
             "type": "boolean"
           },
@@ -14382,6 +14385,7 @@
           "openOrders",
           "liveSubscription",
           "activeSalon",
+          "lastSuperAdmin",
           "canDelete",
           "requiresPassword"
         ]
@@ -22974,6 +22978,10 @@
           "auth.forbidden",
           "common.not_found",
           "common.validation_failed",
+          "common.bad_request",
+          "common.method_not_allowed",
+          "common.body_too_large",
+          "common.unsupported_media_type",
           "auth.email_taken",
           "auth.password_incorrect",
           "account.deletion_blocked",
