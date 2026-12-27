@@ -6,7 +6,7 @@ import type { BookableOffer } from '../professionals/offer.service.js';
 import { BookingQuotaService } from '../subscriptions/booking-quota.service.js';
 import { dateIn, overlaps, type Period, type ToInstant, wallClockIn } from './free-times.js';
 import { loadBusy, loadCalendars, loadTimeOff } from './schedule.queries.js';
-import { shiftsOn } from './working-hours.js';
+import { longestShift, shiftsOn } from './working-hours.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -75,6 +75,35 @@ export class ScheduleService {
                 end: at(date, shift.end),
               })),
       };
+    });
+  }
+
+  // Leaves out the services that are longer than every working period. Bookings are not looked at.
+  async thatFit<
+    O extends Pick<
+      BookableOffer,
+      'calendarId' | 'salonCalendarId' | 'timezone' | 'durationMinutes'
+    >,
+  >(db: Db | Tx, offers: O[]): Promise<O[]> {
+    const now = this.clock.now().getTime();
+    // The earliest date it still is somewhere: UTC-12.
+    const from = new Date(now - 12 * HOUR_MS).toISOString().slice(0, 10);
+    const ids = offers.flatMap(({ calendarId, salonCalendarId }) =>
+      salonCalendarId ? [calendarId, salonCalendarId] : [calendarId],
+    );
+    const calendars = await loadCalendars(db, [...new Set(ids)], from);
+    const zones = new Map(
+      [...new Set(offers.map(({ timezone }) => timezone))].map((timezone) => [
+        timezone,
+        { today: dateIn(timezone, now), at: wallClockIn(timezone) },
+      ]),
+    );
+    return offers.filter(({ calendarId, salonCalendarId, timezone, durationMinutes }) => {
+      const zone = zones.get(timezone);
+      const own = calendars.get(calendarId);
+      const salon = salonCalendarId ? calendars.get(salonCalendarId) : undefined;
+      if (!own || !zone) return false;
+      return durationMinutes <= longestShift(zone.today, zone.at, own, salon);
     });
   }
 

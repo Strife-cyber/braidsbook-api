@@ -34,10 +34,13 @@ import {
 import { ratingOf } from './rating.queries.js';
 
 // Suspensions end by themselves, so a past end date counts as active (same rule as sign-in).
-export function isActiveUser(now: Date): SQL | undefined {
+export function isActiveUser(
+  now: Date,
+  user: { status: Column; suspendedUntil: Column } = users,
+): SQL | undefined {
   return or(
-    eq(users.status, 'active'),
-    and(eq(users.status, 'suspended'), lte(users.suspendedUntil, now)),
+    eq(user.status, 'active'),
+    and(eq(user.status, 'suspended'), lte(user.suspendedUntil, now)),
   );
 }
 

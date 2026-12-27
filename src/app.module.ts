@@ -21,6 +21,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { ProfessionalsModule } from './professionals/professionals.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { RecommendationsModule } from './recommendations/recommendations.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { SalonTeamModule } from './salon-team/salon-team.module.js';
@@ -50,6 +51,7 @@ import { WebsiteModule } from './website/website.module.js';
     BookingModule,
     MessagingModule,
     NotificationsModule,
+    RecommendationsModule,
     ReviewsModule,
     SalonTeamModule,
     PlansModule,

@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 import { freeTimes, wallClockIn } from '../src/availability/free-times.js';
-import { type Calendar, datesBetween, shiftsOn } from '../src/availability/working-hours.js';
+import {
+  type Calendar,
+  datesBetween,
+  longestShift,
+  shiftsOn,
+} from '../src/availability/working-hours.js';
 
 const h = (hour: number) => hour * 60;
 const calendar = (input: Partial<Calendar> = {}): Calendar => ({
@@ -41,6 +46,25 @@ test('salon staff work their own hours while the salon is open', () => {
   expect(shiftsOn(monday, nineToFive, calendar())).toHaveLength(1);
   expect(shiftsOn(monday, nineToFive, calendar({ daysOff: new Set([monday]) }))).toEqual([]);
   expect(shiftsOn(monday, calendar({ daysOff: new Set([monday]) }), salon)).toEqual([]);
+});
+
+test('the longest shift is what the hairdresser and the salon ever have in common', () => {
+  const tuesdays = calendar({ weekly: [{ weekday: 'tuesday', start: h(8), end: h(20) }] });
+  const longest = (own: Calendar, salon?: Calendar) =>
+    longestShift(monday, wallClockIn('Europe/Paris'), own, salon);
+  expect(longest(nineToFive)).toBe(h(8));
+  expect(longest(calendar())).toBe(0);
+  expect(longest(nineToFive, tuesdays)).toBe(0);
+  expect(longest(calendar(), tuesdays)).toBe(h(12));
+  // A holiday hides no weekly hours, and one long day counts, however far away.
+  const holiday = new Set(datesBetween(monday, '2030-03-31'));
+  expect(longest({ ...nineToFive, daysOff: holiday })).toBe(h(8));
+  const special = [{ date: '2030-06-05', start: h(6), end: h(20) }];
+  expect(longest({ ...nineToFive, special })).toBe(h(14));
+  expect(longest({ ...nineToFive, special }, tuesdays)).toBe(0);
+  // The clocks move forward on Sunday 2030-03-31: weekly hours are not shorter for it.
+  const nights = calendar({ weekly: [{ weekday: 'sunday', start: 0, end: h(4) }] });
+  expect(longestShift('2030-03-25', wallClockIn('Europe/Paris'), nights)).toBe(h(4));
 });
 
 test('wall-clock times follow the timezone and daylight saving', () => {

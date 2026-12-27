@@ -1,4 +1,5 @@
 import type { weekday } from '../db/schema/index.js';
+import type { ToInstant } from './free-times.js';
 
 type Weekday = (typeof weekday.enumValues)[number];
 
@@ -58,4 +59,30 @@ export function shiftsOn(date: string, own: Calendar, salon?: Calendar): Shift[]
   if (!hasHours(salon)) return openOn(own, date);
   if (!hasHours(own)) return own.daysOff.has(date) ? [] : openOn(salon, date);
   return common(openOn(own, date), openOn(salon, date));
+}
+
+// In minutes, from `today` on; 0 when they never work. The week after the last special hours and
+// days off shows the plain weekly hours, without the one night a year that is an hour longer.
+export function longestShift(
+  today: string,
+  at: ToInstant,
+  own: Calendar,
+  salon?: Calendar,
+): number {
+  const calendars = salon ? [own, salon] : [own];
+  const special = calendars
+    .flatMap((calendar) => calendar.special.map(({ date }) => date))
+    .filter((date) => date >= today);
+  const daysOff = calendars.flatMap((calendar) => [...calendar.daysOff]);
+  const last = [...special, ...daysOff].reduce((a, b) => (a > b ? a : b), today);
+  const dayAfter = (days: number) =>
+    new Date(Date.parse(last) + days * DAY_MS).toISOString().slice(0, 10);
+  const weekly = datesBetween(dayAfter(1), dayAfter(7))
+    .flatMap((date) => shiftsOn(date, own, salon))
+    .map(({ start, end }) => end - start);
+  // On a real date the clocks may change during the shift.
+  const dated = [...new Set(special)].flatMap((date) =>
+    shiftsOn(date, own, salon).map(({ start, end }) => (at(date, end) - at(date, start)) / 60_000),
+  );
+  return Math.max(0, ...weekly, ...dated);
 }
