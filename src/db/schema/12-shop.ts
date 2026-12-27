@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   foreignKey,
+  index,
   integer,
   pgTable,
   primaryKey,
@@ -21,20 +22,29 @@ export const productCategories = pgTable('product_categories', {
   name: text().notNull().unique(),
 });
 
-export const orders = pgTable('orders', {
-  id: uuid().primaryKey(),
-  buyerId: uuid('buyer_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'restrict' }),
-  sellerId: uuid('seller_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'restrict' }),
-  fulfillment: fulfillment().notNull(),
-  deliveryPlaceId: uuid('delivery_place_id').references(() => places.id, { onDelete: 'restrict' }),
-  note: text().default('').notNull(),
-  status: orderStatus().default('pending').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid().primaryKey(),
+    buyerId: uuid('buyer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    sellerId: uuid('seller_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    fulfillment: fulfillment().notNull(),
+    deliveryPlaceId: uuid('delivery_place_id').references(() => places.id, {
+      onDelete: 'restrict',
+    }),
+    note: text().default('').notNull(),
+    status: orderStatus().default('pending').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('orders_buyer_id_idx').on(table.buyerId),
+    index('orders_seller_id_idx').on(table.sellerId),
+  ],
+);
 
 export const announcements = pgTable('announcements', {
   id: uuid().primaryKey(),
@@ -63,7 +73,10 @@ export const products = pgTable(
     status: productStatus().default('active').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (_table) => [check('products_values', sql`(price >= 0) AND (stock_quantity >= 0)`)],
+  (table) => [
+    index('products_seller_id_idx').on(table.sellerId),
+    check('products_values', sql`(price >= 0) AND (stock_quantity >= 0)`),
+  ],
 );
 
 export const productFavorites = pgTable(

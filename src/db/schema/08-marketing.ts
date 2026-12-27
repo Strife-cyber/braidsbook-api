@@ -4,6 +4,7 @@ import {
   boolean,
   char,
   check,
+  index,
   integer,
   pgTable,
   smallint,
@@ -19,16 +20,22 @@ import { discountType, pointReason } from './enums.js';
 // Only a plain percentage works in every currency; any amount needs one.
 const needsCurrency = sql`(currency_code IS NOT NULL) OR (discount_type = 'percentage' AND min_amount = 0 AND max_discount IS NULL)`;
 
-export const loyaltyPointEntries = pgTable('loyalty_point_entries', {
-  id: uuid().primaryKey(),
-  clientId: uuid('client_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  points: integer().notNull(),
-  reason: pointReason().notNull(),
-  reservationId: uuid('reservation_id').references(() => reservations.id, { onDelete: 'set null' }),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const loyaltyPointEntries = pgTable(
+  'loyalty_point_entries',
+  {
+    id: uuid().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    points: integer().notNull(),
+    reason: pointReason().notNull(),
+    reservationId: uuid('reservation_id').references(() => reservations.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('loyalty_point_entries_client_id_idx').on(table.clientId)],
+);
 
 export const couponRedemptions = pgTable('coupon_redemptions', {
   couponId: uuid('coupon_id')
@@ -64,16 +71,20 @@ export const promoCodes = pgTable(
   (_table) => [check('promo_codes_currency', needsCurrency)],
 );
 
-export const promoCodeRedemptions = pgTable('promo_code_redemptions', {
-  reservationId: uuid('reservation_id')
-    .primaryKey()
-    .references(() => reservations.id, { onDelete: 'cascade' }),
-  promoCodeId: uuid('promo_code_id')
-    .notNull()
-    .references(() => promoCodes.id, { onDelete: 'restrict' }),
-  // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-  amount: bigint({ mode: 'number' }).notNull(),
-});
+export const promoCodeRedemptions = pgTable(
+  'promo_code_redemptions',
+  {
+    reservationId: uuid('reservation_id')
+      .primaryKey()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
+    promoCodeId: uuid('promo_code_id')
+      .notNull()
+      .references(() => promoCodes.id, { onDelete: 'restrict' }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    amount: bigint({ mode: 'number' }).notNull(),
+  },
+  (table) => [index('promo_code_redemptions_promo_code_id_idx').on(table.promoCodeId)],
+);
 
 export const referralCodes = pgTable('referral_codes', {
   clientId: uuid('client_id')
@@ -110,7 +121,9 @@ export const coupons = pgTable(
     validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
     validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
   },
-  (_table) => [
+  (table) => [
+    index('coupons_client_id_idx').on(table.clientId),
+
     check('coupons_dates', sql`valid_until > valid_from`),
     check('coupons_currency', needsCurrency),
   ],

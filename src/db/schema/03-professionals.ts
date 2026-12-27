@@ -1,5 +1,6 @@
 import {
   bigint,
+  index,
   pgTable,
   primaryKey,
   smallint,
@@ -53,19 +54,23 @@ export const salons = pgTable('salons', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const salonMembers = pgTable('salon_members', {
-  hairdresserId: uuid('hairdresser_id')
-    .primaryKey()
-    .references(() => hairdressers.userId, { onDelete: 'cascade' }),
-  salonId: uuid('salon_id')
-    .notNull()
-    .references(() => salons.id, { onDelete: 'cascade' }),
-  staffRoleId: smallint('staff_role_id')
-    .notNull()
-    .references(() => staffRoles.id, { onDelete: 'restrict' }),
-  status: memberStatus().default('active').notNull(),
-  joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const salonMembers = pgTable(
+  'salon_members',
+  {
+    hairdresserId: uuid('hairdresser_id')
+      .primaryKey()
+      .references(() => hairdressers.userId, { onDelete: 'cascade' }),
+    salonId: uuid('salon_id')
+      .notNull()
+      .references(() => salons.id, { onDelete: 'cascade' }),
+    staffRoleId: smallint('staff_role_id')
+      .notNull()
+      .references(() => staffRoles.id, { onDelete: 'restrict' }),
+    status: memberStatus().default('active').notNull(),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('salon_members_salon_id_idx').on(table.salonId)],
+);
 
 export const staffRoles = pgTable('staff_roles', {
   id: smallint().primaryKey(),
