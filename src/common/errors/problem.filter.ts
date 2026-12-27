@@ -1,4 +1,11 @@
-import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpException,
+  Logger,
+} from '@nestjs/common';
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodValidationException } from 'nestjs-zod';
 import type { $ZodIssue } from 'zod/v4/core';
@@ -35,11 +42,25 @@ function codeForHttpStatus(status: number): ErrorCode {
       return 'auth.forbidden';
     case 404:
       return 'common.not_found';
+    case 405:
+      return 'common.method_not_allowed';
+    case 413:
+      return 'common.body_too_large';
+    case 415:
+      return 'common.unsupported_media_type';
     case 429:
       return 'common.too_many_requests';
     default:
-      return 'common.internal';
+      return status >= 400 && status < 500 ? 'common.bad_request' : 'common.internal';
   }
+}
+
+// The values of a failed query may be personal (emails, codes), so only its text is kept.
+function traceOf(error: unknown): string {
+  if (error instanceof DrizzleQueryError) {
+    return `Failed query: ${error.query}\n${traceOf(error.cause)}`;
+  }
+  return error instanceof Error ? (error.stack ?? error.message) : String(error);
 }
 
 function describeError(exception: unknown, language: Language): ProblemDescription {
@@ -66,6 +87,8 @@ function describeError(exception: unknown, language: Language): ProblemDescripti
 
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ProblemFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const request = http.getRequest<FastifyRequest>();
@@ -73,6 +96,11 @@ export class ProblemFilter implements ExceptionFilter {
     const language = languageOfRequest(request);
     const problem = describeError(exception, language);
     const status = ERROR_CODES[problem.code].status;
+    if (problem.code === 'common.internal') {
+      // The route, not the address: that one may hold a code or an email.
+      const route = `${request.method} ${request.routeOptions.url ?? 'unknown route'}`;
+      this.logger.error(`${route} failed (request ${request.id})`, traceOf(exception));
+    }
 
     const body: Problem = {
       type: `urn:braidsbook:problem:${problem.code}`,

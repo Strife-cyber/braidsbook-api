@@ -29,6 +29,8 @@ export const deletionCheckSchema = z.object({
   openOrders: z.number().int(),
   liveSubscription: z.boolean(),
   activeSalon: z.boolean(),
+  // Nobody could name another one.
+  lastSuperAdmin: z.boolean(),
   canDelete: z.boolean(),
   requiresPassword: z.boolean(),
 });

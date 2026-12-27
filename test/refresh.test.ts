@@ -5,6 +5,8 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from '../src/app.js';
 import { RefreshTokenService } from '../src/auth/refresh-token.service.js';
+import { removeExpiredSessions } from '../src/identity/session-cleanup.service.js';
+import { JobService } from '../src/jobs/jobs.service.js';
 
 let app: NestFastifyApplication;
 let sql: postgres.Sql;
@@ -118,4 +120,14 @@ async function userEmail(id: string): Promise<string> {
 test('refresh with a malformed body is a validation problem', async () => {
   const res = await send('refresh', {});
   expect(res.statusCode).toBe(422);
+});
+
+test('sessions that ran out are removed at night, the others stay', async () => {
+  const [old, live] = [await newSession(), await newSession()];
+  await sql`UPDATE login_sessions SET expires_at = now() - interval '1 day'
+    WHERE user_id = ${old.user.id}`;
+  await app.get(JobService).run(removeExpiredSessions, {});
+  const left = await sql`SELECT user_id FROM login_sessions
+    WHERE user_id IN (${old.user.id}, ${live.user.id})`;
+  expect(left.map((row) => row.user_id)).toEqual([live.user.id]);
 });

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, count, desc, eq, gt, lte } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
@@ -48,6 +48,8 @@ const shown = {
 // hairdresser account they have. Only invitations waiting for an answer exist.
 @Injectable()
 export class EmailInvitationService {
+  private readonly logger = new Logger(EmailInvitationService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
@@ -61,10 +63,13 @@ export class EmailInvitationService {
     private readonly fileUrls: FileUrls,
   ) {}
 
-  // Asked again for the same email, the new code replaces the old one.
+  // Asked again for the same email, the new code replaces the old one. The mail leaves before that is
+  // saved: when it fails, the link they have keeps working. No transaction is open meanwhile, so a
+  // slow mail server does not keep the database waiting.
   async invite(ownerId: string, salonId: string, email: string): Promise<EmailInvitationDto> {
     await this.access.requireOwner(ownerId, salonId);
-    return this.db.transaction(async (tx) => {
+    const code = newInvitationCode();
+    const { days, content } = await this.db.transaction(async (tx) => {
       const [salon] = await tx
         .select({ name: salons.name, language: userProfiles.language })
         .from(salons)
@@ -73,15 +78,19 @@ export class EmailInvitationService {
       if (!salon) throw new AppError('auth.forbidden');
       const invited = await this.requireInvitable(tx, email);
       await this.members.requireSeat(tx, ownerId, salonId);
-      const code = newInvitationCode();
       const days = await this.settings.get(invitationDays, tx);
-      const invitation = await this.save(tx, { salonId, email, invitedBy: ownerId }, code, days);
       const mail = { salon: salon.name, link: joinLink(this.env, code), days };
-      const content = teamInvitationEmail(invited?.language ?? salon.language, mail);
-      // Last: a mail that does not leave undoes all this, and the link they have keeps working.
-      await this.mailer.send({ to: email, ...content });
-      return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
+      return { days, content: teamInvitationEmail(invited?.language ?? salon.language, mail) };
     });
+    await this.mailer.send({ to: email, ...content }).catch(() => {
+      // The mail server's own error may hold the address.
+      this.logger.error(`Could not send an invitation mail of salon ${salonId}`);
+      throw new AppError('common.internal');
+    });
+    const invitation = await this.db.transaction((tx) =>
+      this.save(tx, { salonId, email, invitedBy: ownerId }, code, days),
+    );
+    return { ...invitation, expiresAt: invitation.expiresAt.toISOString() };
   }
 
   private async save(

@@ -11,6 +11,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { AccountNotices } from '../notifications/account-notice.service.js';
+import { isActiveUser } from '../professionals/hairdresser.queries.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { unansweredPenalty } from './reservation-jobs.js';
 
@@ -36,7 +37,7 @@ export class PenaltyService {
       const [user] = await tx
         .update(users)
         .set({ status: 'suspended', suspendedUntil: until })
-        .where(and(eq(users.id, hairdresserId), eq(users.status, 'active')))
+        .where(and(eq(users.id, hairdresserId), isActiveUser(now)))
         .returning({ id: users.id });
       if (!user) return;
       await tx.insert(auditLog).values({

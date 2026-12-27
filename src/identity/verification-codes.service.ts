@@ -49,7 +49,8 @@ export class VerificationCodesService {
     return code;
   }
 
-  // Counts the attempt first (atomically), so parallel guesses cannot exceed the limit.
+  // Counts the attempt first (atomically), so parallel guesses cannot exceed the limit. Whoever
+  // deletes the row used the code: the same code sent twice at once works once.
   async consume(userId: string, purpose: CodePurpose, code: string): Promise<boolean> {
     const live = and(
       eq(verificationCodes.userId, userId),
@@ -69,11 +70,18 @@ export class VerificationCodesService {
     const expected = Buffer.from(row.secretHash);
     const given = Buffer.from(this.hash(userId, purpose, code));
     const matches = expected.length === given.length && timingSafeEqual(expected, given);
-    if (matches || row.attempts >= MAX_WRONG_ATTEMPTS) {
-      await this.db
-        .delete(verificationCodes)
-        .where(and(eq(verificationCodes.userId, userId), eq(verificationCodes.purpose, purpose)));
-    }
-    return matches;
+    if (!matches && row.attempts < MAX_WRONG_ATTEMPTS) return false;
+    const used = await this.db
+      .delete(verificationCodes)
+      .where(
+        and(
+          eq(verificationCodes.userId, userId),
+          eq(verificationCodes.purpose, purpose),
+          // Not a newer code sent meanwhile.
+          eq(verificationCodes.secretHash, row.secretHash),
+        ),
+      )
+      .returning({ userId: verificationCodes.userId });
+    return matches && used.length > 0;
   }
 }

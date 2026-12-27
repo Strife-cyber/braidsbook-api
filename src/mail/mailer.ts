@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import type { Env } from '../config/env.js';
 import { ENV } from '../db/db.module.js';
@@ -15,8 +15,11 @@ export abstract class Mailer {
   abstract send(message: MailMessage): Promise<void>;
 }
 
+// Without these, nodemailer waits minutes for a server that does not answer.
+const SMTP_TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
+
 @Injectable()
-export class SmtpMailer extends Mailer {
+export class SmtpMailer extends Mailer implements OnApplicationShutdown {
   private readonly transport: Transporter;
   private readonly from: string;
 
@@ -29,11 +32,16 @@ export class SmtpMailer extends Mailer {
       secure: env.SMTP_PORT === 465,
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
       pool: true,
+      ...SMTP_TIMEOUTS,
     });
   }
 
   async send(message: MailMessage): Promise<void> {
     await this.transport.sendMail({ from: this.from, ...message });
+  }
+
+  onApplicationShutdown(): void {
+    this.transport.close();
   }
 }
 

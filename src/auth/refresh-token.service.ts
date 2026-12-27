@@ -5,6 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { Clock } from '../common/clock/clock.js';
 import { DB, type Db } from '../db/db.module.js';
 import { loginSessions } from '../db/schema/index.js';
+import type { Tx } from '../db/tx.js';
 
 export const REFRESH_TOKEN_DAYS = 30;
 
@@ -60,7 +61,7 @@ export class RefreshTokenService {
       .where(userId ? and(sameToken, eq(loginSessions.userId, userId)) : sameToken);
   }
 
-  async revokeAll(userId: string): Promise<void> {
-    await this.db.delete(loginSessions).where(eq(loginSessions.userId, userId));
+  async revokeAll(userId: string, db: Db | Tx = this.db): Promise<void> {
+    await db.delete(loginSessions).where(eq(loginSessions.userId, userId));
   }
 }

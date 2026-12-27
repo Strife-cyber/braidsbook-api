@@ -151,6 +151,46 @@ test('a code works once', async () => {
   expect(await codes.consume(user.id, 'password_reset', code)).toBe(false);
 });
 
+test('a code used several times at once works once', async () => {
+  const codes = app.get(VerificationCodesService);
+  const user = await newUser();
+  for (let round = 0; round < 10; round++) {
+    const code = await codes.issue(user.id, 'password_reset');
+    const answers = await Promise.all(
+      [1, 2, 3, 4].map(() => codes.consume(user.id, 'password_reset', code)),
+    );
+    expect(answers.filter(Boolean)).toHaveLength(1);
+  }
+});
+
+test('a suspended or blocked account cannot reset its password until it is back', async () => {
+  const user = await newUser();
+  const set = (status: string, until: string | null) =>
+    sql`UPDATE users SET status = ${status}, suspended_until = ${until} WHERE id = ${user.id}`;
+  const request = () => send('POST', 'password-reset/request', { email: user.email });
+  const newPassword = 'a brand new password';
+  const confirm = (code: string) =>
+    send('POST', 'password-reset/confirm', { email: user.email, code, newPassword });
+  await request();
+  const code = codeOf(user.email);
+  mailer.sent.length = 0;
+
+  await set('suspended', '2099-01-01');
+  // The same answer as for anyone, but no mail.
+  expect((await request()).statusCode).toBe(204);
+  expect(mailer.sent).toHaveLength(0);
+  expect((await confirm(code)).json().code).toBe('auth.account_suspended');
+  await set('blocked', null);
+  expect((await request()).statusCode).toBe(204);
+  expect(mailer.sent).toHaveLength(0);
+
+  // A suspension ends by itself.
+  await set('suspended', '2020-01-01');
+  expect((await send('POST', 'login', { email: user.email, password })).statusCode).toBe(200);
+  await request();
+  expect((await confirm(codeOf(user.email))).statusCode).toBe(204);
+});
+
 test('an expired code is refused', async () => {
   const user = await newUser();
   const code = codeOf(user.email);

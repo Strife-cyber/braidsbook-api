@@ -120,6 +120,57 @@ test('a mail that does not leave changes nothing', async () => {
   expect((await t.call('GET', url, owner)).json().total).toBe(1);
 });
 
+test('the database waits for no mail server', async () => {
+  const { salon, invite } = await newSalon();
+  const email = newEmail();
+  await invite(email);
+  const seen: number[] = [];
+  vi.spyOn(t.app.get(Mailer), 'send').mockImplementation(async () => {
+    // Fails when a transaction still holds the invitation.
+    const rows = await t.sql`SELECT 1 FROM email_invitations WHERE salon_id = ${salon.id}
+      FOR UPDATE NOWAIT`;
+    seen.push(rows.length);
+  });
+  expect((await invite(email)).statusCode).toBe(201);
+  expect(seen).toEqual([1]);
+});
+
+test('several mails that fail together leave the link they have', async () => {
+  const { invite } = await newSalon();
+  const email = newEmail();
+  await invite(email);
+  const code = codeSentTo(email);
+  // Both are on their way before the first one fails.
+  let waiting = 0;
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  vi.spyOn(t.app.get(Mailer), 'send').mockImplementation(async () => {
+    const turn = ++waiting;
+    if (turn === 2) open();
+    await gate;
+    await new Promise((done) => setTimeout(done, turn * 50));
+    throw new Error('refused');
+  });
+  const answers = await Promise.all([invite(email), invite(email)]);
+  expect(answers.map((res) => res.statusCode)).toEqual([500, 500]);
+  expect((await find(code)).statusCode).toBe(200);
+});
+
+test('a mail that fails late does not undo a newer invitation', async () => {
+  const { invite } = await newSalon();
+  const email = newEmail();
+  const send = vi.spyOn(t.app.get(Mailer), 'send');
+  send.mockImplementationOnce(async () => {
+    send.mockImplementation((mail) => inbox.send(mail));
+    expect((await invite(email)).statusCode).toBe(201);
+    throw new Error('refused');
+  });
+  expect((await invite(email)).statusCode).toBe(500);
+  expect((await find(codeSentTo(email))).statusCode).toBe(200);
+});
+
 test('someone with an account gets the mail in their language', async () => {
   const { invite } = await newSalon();
   const { id } = await t.fixtures.hairdresser();
