@@ -147,3 +147,13 @@ describe('opening hours', () => {
       );
     }));
 });
+
+test('a search around a point can use the index on places', async () => {
+  await inTransaction(async (tx) => {
+    // The planner reads a small table whole; what matters is that it could use the index.
+    await tx`SET LOCAL enable_seqscan = off`;
+    const plan = await tx`EXPLAIN SELECT id FROM places
+      WHERE ST_DWithin(location, ST_SetSRID(ST_MakePoint(9.7, 4.05), 4326)::geography, 20000)`;
+    expect(JSON.stringify(plan)).toContain('places_location_idx');
+  });
+});

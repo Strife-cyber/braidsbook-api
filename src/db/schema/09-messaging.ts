@@ -96,6 +96,8 @@ export const conversationParticipants = pgTable(
     hidden: boolean().default(false).notNull(),
   },
   (table) => [
+    index('conversation_participants_user_id_idx').on(table.userId),
+
     primaryKey({
       columns: [table.conversationId, table.userId],
       name: 'conversation_participants_pkey',

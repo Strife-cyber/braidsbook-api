@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   check,
+  index,
   pgTable,
   primaryKey,
   smallint,
@@ -59,7 +60,10 @@ export const reservations = pgTable(
     status: reservationStatus().default('pending').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (_table) => [
+  (table) => [
+    index('reservations_client_id_idx').on(table.clientId),
+    index('reservations_salon_id_idx').on(table.salonId),
+    index('reservations_hairdresser_id_starts_at_idx').on(table.hairdresserId, table.startsAt),
     check(
       'reservations_values',
       sql`(duration_minutes > 0) AND (price >= 0) AND (travel_fee >= 0)`,

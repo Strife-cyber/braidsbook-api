@@ -1,6 +1,7 @@
 import {
   boolean,
   char,
+  index,
   pgTable,
   primaryKey,
   smallint,
@@ -56,14 +57,21 @@ export const files = pgTable('files', {
   uploadedAt: timestamp('uploaded_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const loginSessions = pgTable('login_sessions', {
-  id: uuid().primaryKey(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  tokenHash: text('token_hash').notNull().unique(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-});
+export const loginSessions = pgTable(
+  'login_sessions',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('login_sessions_user_id_idx').on(table.userId),
+    index('login_sessions_expires_at_idx').on(table.expiresAt),
+  ],
+);
 
 export const socialLogins = pgTable(
   'social_logins',

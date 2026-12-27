@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, date, pgTable, primaryKey, text, time, uuid } from 'drizzle-orm/pg-core';
+import { check, date, index, pgTable, primaryKey, text, time, uuid } from 'drizzle-orm/pg-core';
 import { users } from './01-identity.js';
 import { hairdressers } from './03-professionals.js';
 import { timeOffStatus, timeOffType, weekday } from './enums.js';
@@ -22,7 +22,10 @@ export const timeOff = pgTable(
     status: timeOffStatus().default('pending').notNull(),
     reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
   },
-  (_table) => [check('time_off_order', sql`to_date >= from_date`)],
+  (table) => [
+    index('time_off_hairdresser_id_idx').on(table.hairdresserId),
+    check('time_off_order', sql`to_date >= from_date`),
+  ],
 );
 
 export const calendarDaysOff = pgTable(
