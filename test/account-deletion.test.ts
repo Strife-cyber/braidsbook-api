@@ -207,13 +207,72 @@ test('a hairdresser loses bio, photos and salon links on deletion', async () => 
   expect(await sql`SELECT 1 FROM files WHERE id = ${fileId}`).toHaveLength(0);
 });
 
-test('a salon owner must close the salon first', async () => {
+// A salon with one hairdresser, both kinds of invitation and a paid plan.
+async function salonWithTeam() {
   const owner = await register('salon-owner');
+  const member = await register('hairdresser');
+  const invited = await register('hairdresser');
+  const [salon] = await sql`SELECT id FROM salons WHERE owner_id = ${owner.id}`;
+  const salonId = salon?.id as string;
+  await sql`INSERT INTO salon_members (hairdresser_id, salon_id, staff_role_id)
+    SELECT ${member.id}, ${salonId}, id FROM staff_roles WHERE name = 'junior_stylist'`;
+  await sql`INSERT INTO salon_invitations (salon_id, hairdresser_id, invited_by, expires_at)
+    VALUES (${salonId}, ${invited.id}, ${owner.id}, '2040-01-01')`;
+  await sql`INSERT INTO email_invitations (id, salon_id, email, code_hash, invited_by, expires_at)
+    VALUES (${uuidv7()}, ${salonId}, ${`${uuidv7()}@example.com`}, ${uuidv7()}, ${owner.id},
+      '2040-01-01')`;
+  const plan = uuidv7();
+  await sql`INSERT INTO plans (id, code, price, currency) VALUES (${plan}, ${plan}, 900, 'EUR')`;
+  await sql`INSERT INTO billing_customers (user_id, stripe_customer_id)
+    VALUES (${owner.id}, ${owner.id})`;
+  await sql`INSERT INTO subscriptions (id, user_id, plan_id, stripe_subscription_id, status,
+      current_period_start, current_period_end)
+    VALUES (${uuidv7()}, ${owner.id}, ${plan}, ${`sub_${owner.id}`}, 'active', '2020-01-01',
+      '2040-01-01')`;
+  return { owner, member, salonId };
+}
+
+test('deleting a salon owner closes the salon, empties its team and ends the plan', async () => {
+  const { owner, member, salonId } = await salonWithTeam();
   const check = await call('GET', 'users/me/deletion-check', undefined, owner.token);
-  expect(check.json()).toMatchObject({ activeSalon: true, canDelete: false });
-  expect((await remove(owner)).json().code).toBe('account.deletion_blocked');
-  await sql`UPDATE salons SET status = 'closed' WHERE owner_id = ${owner.id}`;
+  expect(check.json()).toMatchObject({
+    activeSalon: true,
+    liveSubscription: true,
+    canDelete: true,
+  });
   expect((await remove(owner)).statusCode).toBe(204);
+
+  const [salon] = await sql`SELECT status, phone, email, description FROM salons
+    WHERE id = ${salonId}`;
+  expect(salon).toEqual({
+    status: 'closed',
+    phone: '',
+    email: `deleted-${salonId}@deleted.invalid`,
+    description: '',
+  });
+  for (const table of ['salon_members', 'salon_invitations', 'email_invitations']) {
+    expect(await sql`SELECT 1 FROM ${sql(table)} WHERE salon_id = ${salonId}`).toHaveLength(0);
+  }
+  const [plan] = await sql`SELECT status FROM subscriptions WHERE user_id = ${owner.id}`;
+  expect(plan?.status).toBe('canceled');
+  // Nothing calls Stripe yet: what was paid for is written down, to be stopped there.
+  const [log] = await sql`SELECT details FROM audit_log
+    WHERE action = 'account.deleted' AND entity_id = ${owner.id}`;
+  expect(log?.details.stripeSubscriptions).toEqual([`sub_${owner.id}`]);
+  const notices = await sql`SELECT data->'notice'->>'kind' AS kind FROM pgboss.job
+    WHERE name = 'account.notice' AND data->>'userId' = ${member.id}`;
+  expect(notices.map(({ kind }) => kind)).toContain('salon_member_removed');
+});
+
+test('a booking at the salon keeps the owner, the salon and the team as they are', async () => {
+  const { owner, member, salonId } = await salonWithTeam();
+  const client = await register('client');
+  await bookingBetween(client.id, member.id, '2040-01-01T10:00:00Z');
+  await sql`UPDATE reservations SET salon_id = ${salonId} WHERE hairdresser_id = ${member.id}`;
+  expect((await remove(owner)).json().code).toBe('account.deletion_blocked');
+  const [salon] = await sql`SELECT status FROM salons WHERE id = ${salonId}`;
+  expect(salon?.status).toBe('active');
+  expect(await sql`SELECT 1 FROM salon_members WHERE salon_id = ${salonId}`).toHaveLength(1);
 });
 
 test('an open order blocks deletion', async () => {

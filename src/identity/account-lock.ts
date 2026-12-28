@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or } from 'drizzle-orm';
 import { AppError } from '../common/errors/app-error.js';
-import { hairdressers, products, users } from '../db/schema/index.js';
+import { hairdressers, products, salonMembers, salons, users } from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 
 // Deleting an account and tying it to a new booking or order take turns. Everyone locks in the same
@@ -28,10 +28,17 @@ export async function lockForDeletion(tx: Tx, userId: string): Promise<void> {
     .where(eq(products.sellerId, userId))
     .orderBy(asc(products.id))
     .for('update');
+  // The team of an owner too: nobody books them at the salon while it closes.
+  const team = tx
+    .select({ id: salonMembers.hairdresserId })
+    .from(salonMembers)
+    .innerJoin(salons, eq(salons.id, salonMembers.salonId))
+    .where(eq(salons.ownerId, userId));
   await tx
     .select({ id: hairdressers.userId })
     .from(hairdressers)
-    .where(eq(hairdressers.userId, userId))
+    .where(or(eq(hairdressers.userId, userId), inArray(hairdressers.userId, team)))
+    .orderBy(asc(hairdressers.userId))
     .for('update');
   const [user] = await tx
     .select({ id: users.id })

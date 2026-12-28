@@ -158,10 +158,12 @@ details? }` returns `204`; social accounts (no password) send only `confirmDelet
 openOrders, liveSubscription, activeSalon, lastSuperAdmin, canDelete, requiresPassword }`. `POST /auth/request-deletion`
 (deletion without signing in) is **dropped**: use password reset, sign in, then delete.
 - **Blocked (`409 account.deletion_blocked`)** while the user has an open reservation that is not over yet (as
-  client, hairdresser or salon owner), an open shop order (as buyer or seller), a live subscription, or a salon
-  that is not closed, or is the last super administrator (`lastSuperAdmin`, new 2026-12-27). The old backend
-  blocked on reservations and orders and cancelled subscriptions itself; subscriptions and salons now have to be
-  ended first.
+  client, hairdresser or salon owner), an open shop order (as buyer or seller), or
+  is the last super administrator (`lastSuperAdmin`, new 2026-12-27). A salon and a live subscription no
+  longer block (decided 2026-12-28, as in the old backend): deleting an owner closes the salon, removes its team
+  and pending invitations, erases its contact details and pictures, and ends the subscription. `activeSalon` and
+  `liveSubscription` stay in the check so the app can warn. Nothing calls Stripe yet: the ids to stop there are
+  in the audit entry `account.deleted` (`stripeSubscriptions`). To build with Stripe.
 - **Decision (2026-12-21): anonymise in place.** The user row stays (reservations, reviews and messages
   point at it) with status `deleted` (new value, migration `0004`). Email becomes
   `deleted-<id>@deleted.invalid` (the real email can register again), password, name and phone are

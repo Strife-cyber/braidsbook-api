@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, count, eq, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { PasswordService } from '../auth/password.service.js';
+import { TimeOffService } from '../availability/time-off.service.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -38,6 +39,7 @@ import type { Tx } from '../db/tx.js';
 import { FileService } from '../files/file.service.js';
 import { Mailer } from '../mail/mailer.js';
 import { accountDeletedEmail } from '../mail/templates.js';
+import { SalonClosureService } from '../professionals/salon-closure.service.js';
 import type { DeleteAccountDto, DeletionCheckDto } from './account-deletion.contracts.js';
 import { lockForDeletion } from './account-lock.js';
 import { type AuthUser, findAuthUser } from './auth-user.js';
@@ -52,6 +54,8 @@ export class AccountDeletionService {
     private readonly mailer: Mailer,
     private readonly clock: Clock,
     private readonly files: FileService,
+    private readonly salonClosure: SalonClosureService,
+    private readonly timeOff: TimeOffService,
   ) {}
 
   // What still stands in the way of deleting this account.
@@ -104,12 +108,9 @@ export class AccountDeletionService {
       lastSuperAdmin: await this.isLastSuperAdmin(db, found),
       requiresPassword: found.user.passwordHash !== null,
     };
+    // A salon and a plan do not block: deleting closes the one and ends the other.
     const blocked =
-      result.upcomingReservations > 0 ||
-      result.openOrders > 0 ||
-      result.liveSubscription ||
-      result.activeSalon ||
-      result.lastSuperAdmin;
+      result.upcomingReservations > 0 || result.openOrders > 0 || result.lastSuperAdmin;
     return { ...result, canDelete: !blocked };
   }
 
@@ -136,7 +137,11 @@ export class AccountDeletionService {
       await lockForDeletion(tx, userId);
       await this.dropAdminGrant(tx, userId);
       if (!(await this.check(userId, tx)).canDelete) throw new AppError('account.deletion_blocked');
-      await this.anonymise(tx, userId, input);
+      const stripeSubscriptions = await this.endPlan(tx, userId);
+      for (const memberId of await this.salonClosure.closeAllOf(tx, userId)) {
+        await this.timeOff.dropRequests(tx, memberId);
+      }
+      await this.anonymise(tx, userId, input, stripeSubscriptions);
     });
 
     const content = accountDeletedEmail(found.profile.language, found.profile.firstName);
@@ -158,8 +163,23 @@ export class AccountDeletionService {
     await tx.delete(administrators).where(eq(administrators.userId, userId));
   }
 
+  // Nothing calls Stripe yet, so the audit keeps what has to be stopped there.
+  private async endPlan(tx: Tx, userId: string): Promise<string[]> {
+    const ended = await tx
+      .update(subscriptions)
+      .set({ status: 'canceled' })
+      .where(and(eq(subscriptions.userId, userId), ne(subscriptions.status, 'canceled')))
+      .returning({ id: subscriptions.stripeSubscriptionId });
+    return ended.map(({ id }) => id);
+  }
+
   // The user row stays (bookings, reviews and messages point at it); the person does not.
-  private async anonymise(tx: Tx, userId: string, input: DeleteAccountDto): Promise<void> {
+  private async anonymise(
+    tx: Tx,
+    userId: string,
+    input: DeleteAccountDto,
+    stripeSubscriptions: string[],
+  ): Promise<void> {
     const [profile] = await tx
       .select({ avatar: userProfiles.avatarFileId })
       .from(userProfiles)
@@ -231,7 +251,11 @@ export class AccountDeletionService {
       action: 'account.deleted',
       entityType: 'user',
       entityId: userId,
-      details: { reason: input.reason ?? null, details: input.details ?? null },
+      details: {
+        reason: input.reason ?? null,
+        details: input.details ?? null,
+        ...(stripeSubscriptions.length > 0 && { stripeSubscriptions }),
+      },
     });
   }
 }

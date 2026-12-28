@@ -22,6 +22,7 @@ import { SalonController } from './salon.controller.js';
 import { SalonService } from './salon.service.js';
 import { SalonAccessService } from './salon-access.service.js';
 import { SalonCatalogueService } from './salon-catalogue.service.js';
+import { SalonClosureService } from './salon-closure.service.js';
 import { SalonServiceController } from './salon-service.controller.js';
 import { SalonServiceService } from './salon-service.service.js';
 import { SalonServiceStaffService } from './salon-service-staff.service.js';
@@ -57,6 +58,7 @@ import { WorkplaceService } from './workplace.service.js';
     OfferService,
     SalonService,
     SalonCatalogueService,
+    SalonClosureService,
     WeeklyHoursService,
     WorkplaceService,
     MyServiceService,
@@ -73,6 +75,7 @@ import { WorkplaceService } from './workplace.service.js';
     HairdresserService,
     OfferService,
     SalonAccessService,
+    SalonClosureService,
     SalonService,
     ServiceProposalService,
     WeeklyHoursService,

@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AvailabilityModule } from '../availability/availability.module.js';
 import { FilesModule } from '../files/files.module.js';
 import { FirebaseTokenVerifier, SocialTokenVerifier } from '../firebase/social-token-verifier.js';
 import { GeographyModule } from '../geography/geography.module.js';
 import { MarketingModule } from '../marketing/marketing.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { ProfessionalsModule } from '../professionals/professionals.module.js';
 import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { AccountCodesController } from './account-codes.controller.js';
@@ -31,6 +33,9 @@ import { VerificationCodesService } from './verification-codes.service.js';
     MarketingModule,
     NotificationsModule,
     SubscriptionsModule,
+    // Last: the order of the modules is the order of the docs.
+    ProfessionalsModule,
+    AvailabilityModule,
   ],
   controllers: [
     RegistrationController,
