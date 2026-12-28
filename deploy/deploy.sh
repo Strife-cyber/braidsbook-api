@@ -18,9 +18,10 @@ ALLOWED+='|STORAGE_ACCESS_KEY|STORAGE_SECRET_KEY|LIVEKIT_URL|LIVEKIT_API_KEY|LIV
 
 SETTINGS=""
 [ -t 0 ] || SETTINGS="$(timeout 30 cat)"
-# Values are written between single quotes, which compose reads literally.
-if [ -n "$SETTINGS" ] && grep -qvE "^($ALLOWED)=[^']*$" <<<"$SETTINGS"; then
-  echo "Refused: a setting is unknown, spans several lines or contains a quote" >&2
+# Values are written between single quotes, which compose reads literally, except that a final
+# backslash would escape the closing one.
+if [ -n "$SETTINGS" ] && grep -qvE "^($ALLOWED)=([^']*[^'\\])?$" <<<"$SETTINGS"; then
+  echo "Refused: a setting is unknown, spans several lines, contains a quote or ends with a backslash" >&2
   exit 2
 fi
 

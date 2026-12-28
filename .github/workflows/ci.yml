@@ -44,7 +44,6 @@ jobs:
           WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
           SMTP_HOST: ${{ vars.SMTP_HOST }}
           SMTP_PORT: ${{ vars.SMTP_PORT }}
-          MAIL_FROM: ${{ vars.MAIL_FROM }}
           FILES_PUBLIC_URL: ${{ vars.FILES_PUBLIC_URL }}
           STORAGE_ENDPOINT: ${{ vars.STORAGE_ENDPOINT }}
           STORAGE_REGION: ${{ vars.STORAGE_REGION }}
@@ -52,6 +51,7 @@ jobs:
           STORAGE_PRIVATE_BUCKET: ${{ vars.STORAGE_PRIVATE_BUCKET }}
           LIVEKIT_URL: ${{ vars.LIVEKIT_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           STORAGE_ACCESS_KEY: ${{ secrets.STORAGE_ACCESS_KEY }}
