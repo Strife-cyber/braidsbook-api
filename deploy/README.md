@@ -43,6 +43,7 @@ The repository is public, so the key can do nothing else:
 - `/etc/sudoers.d/braidsbook-api-deploy`: `deploy-api ALL=(root) NOPASSWD: /usr/local/sbin/braidsbook-api-deploy *`
 - `/usr/local/sbin/braidsbook-api-deploy` is a copy of `deploy.sh` owned by root. After changing
   `deploy.sh`, install it again by hand (`install -o root -g root -m 755 deploy.sh /usr/local/sbin/braidsbook-api-deploy`).
+  It needs `jq` on the server.
 - Repository secrets: `STAGING_SSH_KEY` (the private key), `STAGING_SSH_HOST`, `STAGING_SSH_KNOWN_HOSTS`
   (`ssh-keyscan` of the host). Without them the job only prints a notice.
 

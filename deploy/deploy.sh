@@ -28,10 +28,10 @@ fi
 FIREBASE="$(sed -n 's/^FIREBASE_SERVICE_ACCOUNT_B64=//p' <<<"$SETTINGS")"
 if [ -n "$FIREBASE" ]; then
   KEY_JSON="$(base64 -d <<<"$FIREBASE" 2>/dev/null)" || KEY_JSON=""
-  for field in project_id client_email private_key; do
-    grep -qE "\"$field\": *\"[^\"]+\"" <<<"$KEY_JSON" ||
-      { echo "Refused: the Firebase service account has no $field" >&2; exit 2; }
-  done
+  # Exactly one JSON object: a truncated or padded file would only fail later, inside the API.
+  jq -es 'length == 1 and (.[0] | [.project_id, .client_email, .private_key]
+    | all(type == "string" and . != ""))' <<<"$KEY_JSON" >/dev/null 2>&1 ||
+    { echo "Refused: the Firebase service account is not a complete key file" >&2; exit 2; }
   SETTINGS="$(grep -v '^FIREBASE_SERVICE_ACCOUNT_B64=' <<<"$SETTINGS" || true)"
   SETTINGS+="${SETTINGS:+$'\n'}FIREBASE_SERVICE_ACCOUNT_PATH=/run/firebase/service-account.json"
 fi
@@ -75,11 +75,16 @@ restore_env() {
   [ ! -f "$OLD_KEY" ] || mv "$OLD_KEY" "$KEY_FILE"
 }
 trap '[ $? -eq 0 ] || restore_env' EXIT
+# A backup takes its name only once complete: restore_env must never put half a file back.
+backup() {
+  cp -p "$1" "$2.part"
+  mv "$2.part" "$2"
+}
 
 if [ -n "$SETTINGS" ]; then
   (
     umask 077
-    cp .env "$OLD_ENV"
+    backup .env "$OLD_ENV"
     KEYS="$(cut -d= -f1 <<<"$SETTINGS" | paste -sd'|')"
     {
       grep -vE "^($KEYS)=" "$OLD_ENV" || true
@@ -88,7 +93,7 @@ if [ -n "$SETTINGS" ]; then
   )
   if [ -n "$FIREBASE" ]; then
     install -d -m 755 secrets
-    if [ -f "$KEY_FILE" ]; then cp -p "$KEY_FILE" "$OLD_KEY"; else NEW_KEY=1; fi
+    if [ -f "$KEY_FILE" ]; then backup "$KEY_FILE" "$OLD_KEY"; else NEW_KEY=1; fi
     (umask 077 && base64 -d <<<"$FIREBASE" >"$KEY_FILE.new")
     chown 1000:1000 "$KEY_FILE.new" # the container runs as node
     chmod 400 "$KEY_FILE.new"
@@ -103,6 +108,7 @@ docker compose run --rm -T tools pnpm db:migrate
 if docker compose up -d --force-recreate --wait --wait-timeout 120 api && curl -fsS "http://127.0.0.1:$PORT/api/v2/health"; then
   echo "$SHA" >"$STATE/deployed"
   rm -f "$OLD_ENV" "$OLD_KEY" # healthy: the new settings stay, whatever the cleanup does
+  NEW_KEY=""
   echo
   # Keep the images of this version and the previous one, for the next rollback.
   docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^braidsbook-api(-tools)?:' |
