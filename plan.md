@@ -163,7 +163,8 @@ openOrders, liveSubscription, activeSalon, lastSuperAdmin, canDelete, requiresPa
   longer block (decided 2026-12-28, as in the old backend): deleting an owner closes the salon, removes its team
   and pending invitations, erases its contact details and pictures, and ends the subscription. `activeSalon` and
   `liveSubscription` stay in the check so the app can warn. Nothing calls Stripe yet: the ids to stop there are
-  in the audit entry `account.deleted` (`stripeSubscriptions`). To build with Stripe.
+  in the audit entry `account.deleted` (`stripeSubscriptions`). To build with Stripe. A booking made at a
+  salon can only be moved while the hairdresser still works there (`reservation.time_unavailable`).
 - **Decision (2026-12-21): anonymise in place.** The user row stays (reservations, reviews and messages
   point at it) with status `deleted` (new value, migration `0004`). Email becomes
   `deleted-<id>@deleted.invalid` (the real email can register again), password, name and phone are

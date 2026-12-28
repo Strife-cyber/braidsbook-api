@@ -175,3 +175,28 @@ test('strangers get 404, the wrong side 403, visitors 401', async () => {
   expect((await t.call('POST', 'reservations/nope/accept', s.hairdresser)).statusCode).toBe(422);
   expect((await s.act(s.client, 'cancel', { reason: 'x'.repeat(501) })).statusCode).toBe(422);
 });
+
+test('a booking of a salon is not moved once they are gone from it, or it has closed', async () => {
+  const s = await scene('accepted');
+  const salon = await t.fixtures.salon();
+  await t.sql`UPDATE reservations SET salon_id = ${salon.id} WHERE id = ${s.id}`;
+  const propose = () =>
+    s.act(s.hairdresser, 'reschedule-proposal', { startsAt: TUESDAY_9, reason: 'Late' });
+  const join = async () => {
+    await t.fixtures.member(salon.id, s.hairdresser.userId);
+    await t.fixtures.salonService(salon.id, braids, [s.hairdresser.userId]);
+  };
+
+  expect((await propose()).json().code).toBe('reservation.time_unavailable');
+  await join();
+  expect((await propose()).statusCode).toBe(200);
+  await t.sql`UPDATE salons SET status = 'closed' WHERE id = ${salon.id}`;
+  expect(await code(s.act(s.client, 'reschedule-proposal/accept'))).toBe(
+    'reservation.time_unavailable',
+  );
+  await t.sql`UPDATE salons SET status = 'active' WHERE id = ${salon.id}`;
+  await t.sql`DELETE FROM salon_members WHERE hairdresser_id = ${s.hairdresser.userId}`;
+  expect(await code(s.act(s.client, 'reschedule-proposal/accept'))).toBe(
+    'reservation.time_unavailable',
+  );
+});

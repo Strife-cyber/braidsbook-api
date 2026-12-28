@@ -67,21 +67,23 @@ export class SalonClosureService {
     ownerId: string,
     owned: { id: string; name: string }[],
   ): Promise<string[]> {
+    const inOwned = inArray(
+      salonMembers.salonId,
+      owned.map(({ id }) => id),
+    );
     const members = await tx
-      .delete(salonMembers)
-      .where(
-        inArray(
-          salonMembers.salonId,
-          owned.map(({ id }) => id),
-        ),
-      )
-      .returning({ hairdresserId: salonMembers.hairdresserId, salonId: salonMembers.salonId });
+      .select({ hairdresserId: salonMembers.hairdresserId, salonId: salonMembers.salonId })
+      .from(salonMembers)
+      .where(inOwned);
     const others = members.filter(({ hairdresserId }) => hairdresserId !== ownerId);
-    for (const { hairdresserId, salonId } of others) {
+    for (const { hairdresserId, salonId } of members) {
+      // Before they leave: their proposals go with the membership, and nothing would clean up.
       await this.proposals.dropAll(tx, hairdresserId);
+      if (hairdresserId === ownerId) continue;
       const name = owned.find(({ id }) => id === salonId)?.name ?? '';
       await this.notices.plan(tx, hairdresserId, { kind: 'salon_member_removed', name });
     }
+    await tx.delete(salonMembers).where(inOwned);
     return others.map(({ hairdresserId }) => hairdresserId);
   }
 }

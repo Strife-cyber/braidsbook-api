@@ -264,6 +264,19 @@ test('deleting a salon owner closes the salon, empties its team and ends the pla
   expect(notices.map(({ kind }) => kind)).toContain('salon_member_removed');
 });
 
+test('a style a member had proposed goes with the salon, and so do its pictures', async () => {
+  const { owner, member } = await salonWithTeam();
+  const styleId = uuidv7();
+  const fileId = uuidv7();
+  await sql`INSERT INTO hairstyles (id, created_by, name) VALUES (${styleId}, ${member.id}, ${styleId})`;
+  await sql`INSERT INTO files (id, storage_key, mime_type) VALUES (${fileId}, ${`k-${fileId}`}, 'image/jpeg')`;
+  await sql`INSERT INTO hairstyle_images (hairstyle_id, file_id) VALUES (${styleId}, ${fileId})`;
+  await sql`INSERT INTO service_proposals (id, hairdresser_id, hairstyle_id, price, duration_minutes)
+    VALUES (${uuidv7()}, ${member.id}, ${styleId}, 5000, 60)`;
+  expect((await remove(owner)).statusCode).toBe(204);
+  expect(await sql`SELECT 1 FROM hairstyles WHERE id = ${styleId}`).toHaveLength(0);
+});
+
 test('a booking at the salon keeps the owner, the salon and the team as they are', async () => {
   const { owner, member, salonId } = await salonWithTeam();
   const client = await register('client');
