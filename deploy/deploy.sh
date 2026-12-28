@@ -27,8 +27,11 @@ if [ -n "$SETTINGS" ] && grep -qvE "^($ALLOWED)=([^']*[^'\\])?$" <<<"$SETTINGS";
 fi
 FIREBASE="$(sed -n 's/^FIREBASE_SERVICE_ACCOUNT_B64=//p' <<<"$SETTINGS")"
 if [ -n "$FIREBASE" ]; then
-  base64 -d <<<"$FIREBASE" 2>/dev/null | grep -q '"private_key"' ||
-    { echo "Refused: the Firebase service account is not a key file" >&2; exit 2; }
+  KEY_JSON="$(base64 -d <<<"$FIREBASE" 2>/dev/null)" || KEY_JSON=""
+  for field in project_id client_email private_key; do
+    grep -qE "\"$field\": *\"[^\"]+\"" <<<"$KEY_JSON" ||
+      { echo "Refused: the Firebase service account has no $field" >&2; exit 2; }
+  done
   SETTINGS="$(grep -v '^FIREBASE_SERVICE_ACCOUNT_B64=' <<<"$SETTINGS" || true)"
   SETTINGS+="${SETTINGS:+$'\n'}FIREBASE_SERVICE_ACCOUNT_PATH=/run/firebase/service-account.json"
 fi
@@ -64,8 +67,10 @@ echo "Backup: $BACKUP"
 OLD_ENV="$STATE/env.previous"
 KEY_FILE=secrets/service-account.json
 OLD_KEY="$STATE/firebase.previous"
+NEW_KEY="" # set when a key is installed where there was none
 rm -f "$OLD_ENV" "$OLD_KEY"
 restore_env() {
+  [ -z "$NEW_KEY" ] || rm -f "$KEY_FILE"
   [ ! -f "$OLD_ENV" ] || mv "$OLD_ENV" .env
   [ ! -f "$OLD_KEY" ] || mv "$OLD_KEY" "$KEY_FILE"
 }
@@ -83,7 +88,7 @@ if [ -n "$SETTINGS" ]; then
   )
   if [ -n "$FIREBASE" ]; then
     install -d -m 755 secrets
-    [ ! -f "$KEY_FILE" ] || cp -p "$KEY_FILE" "$OLD_KEY"
+    if [ -f "$KEY_FILE" ]; then cp -p "$KEY_FILE" "$OLD_KEY"; else NEW_KEY=1; fi
     (umask 077 && base64 -d <<<"$FIREBASE" >"$KEY_FILE.new")
     chown 1000:1000 "$KEY_FILE.new" # the container runs as node
     chmod 400 "$KEY_FILE.new"
@@ -94,7 +99,8 @@ fi
 
 docker compose run --rm -T tools pnpm db:migrate
 
-if docker compose up -d --wait --wait-timeout 120 api && curl -fsS "http://127.0.0.1:$PORT/api/v2/health"; then
+# Recreated every time: compose does not see a change inside the mounted key, which is read once.
+if docker compose up -d --force-recreate --wait --wait-timeout 120 api && curl -fsS "http://127.0.0.1:$PORT/api/v2/health"; then
   echo "$SHA" >"$STATE/deployed"
   rm -f "$OLD_ENV" "$OLD_KEY" # healthy: the new settings stay, whatever the cleanup does
   echo
@@ -108,6 +114,6 @@ else
   docker compose logs --tail=80 api >&2 || true
   restore_env
   [ "$PREV" = local ] || git -C "$DIR" checkout -q --detach "$PREV"
-  API_IMAGE="$PREV_IMAGE" docker compose up -d --wait --wait-timeout 120 api
+  API_IMAGE="$PREV_IMAGE" docker compose up -d --force-recreate --wait --wait-timeout 120 api
   exit 1
 fi

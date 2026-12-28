@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+const PARTIAL_KEY = Buffer.from('{"private_key": "x"}').toString('base64');
+
 // Only the settings check of deploy.sh: the script is stopped at its first write (mkdir).
 describe('deploy.sh settings', () => {
   let bin: string;
@@ -28,6 +30,7 @@ describe('deploy.sh settings', () => {
     ['a quote', "SMTP_PASSWORD=a'b"],
     ['a key the server decides', 'DATABASE_URL=x'],
     ['a Firebase value that is not a key file', 'FIREBASE_SERVICE_ACCOUNT_B64=aGVsbG8='],
+    ['a Firebase key file with fields missing', `FIREBASE_SERVICE_ACCOUNT_B64=${PARTIAL_KEY}`],
   ])('refuses %s', (_, settings) => {
     const result = run(`${settings}\n`);
     expect(result.status).toBe(2);
