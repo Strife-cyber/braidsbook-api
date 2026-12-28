@@ -24,11 +24,13 @@ jobs:
       - run: pnpm openapi && git diff --exit-code openapi.json
 
   # After the checks pass on main: the staging VPS builds and runs this commit (deploy/deploy.sh).
-  # The key can only start that script, with this commit's id.
+  # The key can only start that script, with this commit's id and the settings of the "staging"
+  # environment on standard input.
   deploy-staging:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: staging
     concurrency: { group: deploy-staging, cancel-in-progress: false }
     timeout-minutes: 20
     steps:
@@ -37,6 +39,25 @@ jobs:
           SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
           KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          # An empty one is not sent: the server keeps what it has.
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          FILES_PUBLIC_URL: ${{ vars.FILES_PUBLIC_URL }}
+          STORAGE_ENDPOINT: ${{ vars.STORAGE_ENDPOINT }}
+          STORAGE_REGION: ${{ vars.STORAGE_REGION }}
+          STORAGE_BUCKET: ${{ vars.STORAGE_BUCKET }}
+          STORAGE_PRIVATE_BUCKET: ${{ vars.STORAGE_PRIVATE_BUCKET }}
+          LIVEKIT_URL: ${{ vars.LIVEKIT_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          STORAGE_ACCESS_KEY: ${{ secrets.STORAGE_ACCESS_KEY }}
+          STORAGE_SECRET_KEY: ${{ secrets.STORAGE_SECRET_KEY }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
         run: |
           if [ -z "$SSH_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$KNOWN_HOSTS" ]; then
             echo "::notice::Staging deployment is not configured yet (secrets missing)"
@@ -45,4 +66,8 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes "deploy-api@$SSH_HOST" "$GITHUB_SHA"
+          for name in PUBLIC_URL WEB_ORIGINS SMTP_HOST SMTP_PORT MAIL_FROM FILES_PUBLIC_URL \
+            STORAGE_ENDPOINT STORAGE_REGION STORAGE_BUCKET STORAGE_PRIVATE_BUCKET LIVEKIT_URL JWT_SECRET \
+            SMTP_USER SMTP_PASSWORD STORAGE_ACCESS_KEY STORAGE_SECRET_KEY LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+            [ -z "${!name}" ] || printf '%s=%s\n' "$name" "${!name}"
+          done | ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes "deploy-api@$SSH_HOST" "$GITHUB_SHA"
