@@ -15,6 +15,7 @@ SHA="${1:-}"
 ALLOWED='PUBLIC_URL|WEB_ORIGINS|JWT_SECRET|SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASSWORD|MAIL_FROM'
 ALLOWED+='|FILES_PUBLIC_URL|STORAGE_ENDPOINT|STORAGE_REGION|STORAGE_BUCKET|STORAGE_PRIVATE_BUCKET'
 ALLOWED+='|STORAGE_ACCESS_KEY|STORAGE_SECRET_KEY|LIVEKIT_URL|LIVEKIT_API_KEY|LIVEKIT_API_SECRET'
+ALLOWED+='|FIREBASE_SERVICE_ACCOUNT_B64' # written to a file, not to .env
 
 SETTINGS=""
 [ -t 0 ] || SETTINGS="$(timeout 30 cat)"
@@ -23,6 +24,13 @@ SETTINGS=""
 if [ -n "$SETTINGS" ] && grep -qvE "^($ALLOWED)=([^']*[^'\\])?$" <<<"$SETTINGS"; then
   echo "Refused: a setting is unknown, spans several lines, contains a quote or ends with a backslash" >&2
   exit 2
+fi
+FIREBASE="$(sed -n 's/^FIREBASE_SERVICE_ACCOUNT_B64=//p' <<<"$SETTINGS")"
+if [ -n "$FIREBASE" ]; then
+  base64 -d <<<"$FIREBASE" 2>/dev/null | grep -q '"private_key"' ||
+    { echo "Refused: the Firebase service account is not a key file" >&2; exit 2; }
+  SETTINGS="$(grep -v '^FIREBASE_SERVICE_ACCOUNT_B64=' <<<"$SETTINGS" || true)"
+  SETTINGS+="${SETTINGS:+$'\n'}FIREBASE_SERVICE_ACCOUNT_PATH=/run/firebase/service-account.json"
 fi
 
 DIR="${DEPLOY_DIR:-/var/www/braidsbook-api-staging}"
@@ -54,9 +62,12 @@ ls -1t "$BACKUPS"/*.dump | tail -n +11 | xargs -r rm --
 echo "Backup: $BACKUP"
 
 OLD_ENV="$STATE/env.previous"
-rm -f "$OLD_ENV"
+KEY_FILE=secrets/service-account.json
+OLD_KEY="$STATE/firebase.previous"
+rm -f "$OLD_ENV" "$OLD_KEY"
 restore_env() {
   [ ! -f "$OLD_ENV" ] || mv "$OLD_ENV" .env
+  [ ! -f "$OLD_KEY" ] || mv "$OLD_KEY" "$KEY_FILE"
 }
 trap '[ $? -eq 0 ] || restore_env' EXIT
 
@@ -70,6 +81,14 @@ if [ -n "$SETTINGS" ]; then
       sed -E "s/^([A-Z_]+)=(.*)$/\1='\2'/" <<<"$SETTINGS"
     } >.env
   )
+  if [ -n "$FIREBASE" ]; then
+    install -d -m 755 secrets
+    [ ! -f "$KEY_FILE" ] || cp -p "$KEY_FILE" "$OLD_KEY"
+    (umask 077 && base64 -d <<<"$FIREBASE" >"$KEY_FILE.new")
+    chown 1000:1000 "$KEY_FILE.new" # the container runs as node
+    chmod 400 "$KEY_FILE.new"
+    mv "$KEY_FILE.new" "$KEY_FILE"
+  fi
   echo "Settings applied: $(cut -d= -f1 <<<"$SETTINGS" | paste -sd' ')"
 fi
 
@@ -77,7 +96,7 @@ docker compose run --rm -T tools pnpm db:migrate
 
 if docker compose up -d --wait --wait-timeout 120 api && curl -fsS "http://127.0.0.1:$PORT/api/v2/health"; then
   echo "$SHA" >"$STATE/deployed"
-  rm -f "$OLD_ENV" # healthy: the new settings stay, whatever the cleanup does
+  rm -f "$OLD_ENV" "$OLD_KEY" # healthy: the new settings stay, whatever the cleanup does
   echo
   # Keep the images of this version and the previous one, for the next rollback.
   docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^braidsbook-api(-tools)?:' |

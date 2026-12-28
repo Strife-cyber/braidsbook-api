@@ -58,6 +58,7 @@ jobs:
           STORAGE_SECRET_KEY: ${{ secrets.STORAGE_SECRET_KEY }}
           LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
           LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }} # the whole JSON file
         run: |
           if [ -z "$SSH_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$KNOWN_HOSTS" ]; then
             echo "::notice::Staging deployment is not configured yet (secrets missing)"
@@ -66,8 +67,12 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          for name in PUBLIC_URL WEB_ORIGINS SMTP_HOST SMTP_PORT MAIL_FROM FILES_PUBLIC_URL \
+          { for name in PUBLIC_URL WEB_ORIGINS SMTP_HOST SMTP_PORT MAIL_FROM FILES_PUBLIC_URL \
             STORAGE_ENDPOINT STORAGE_REGION STORAGE_BUCKET STORAGE_PRIVATE_BUCKET LIVEKIT_URL JWT_SECRET \
             SMTP_USER SMTP_PASSWORD STORAGE_ACCESS_KEY STORAGE_SECRET_KEY LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
             [ -z "${!name}" ] || printf '%s=%s\n' "$name" "${!name}"
-          done | ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes "deploy-api@$SSH_HOST" "$GITHUB_SHA"
+          done
+          # The file has several lines: it travels as one, in base64.
+          [ -z "$FIREBASE_SERVICE_ACCOUNT" ] ||
+            printf 'FIREBASE_SERVICE_ACCOUNT_B64=%s\n' "$(printf %s "$FIREBASE_SERVICE_ACCOUNT" | base64 -w0)"
+          } | ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes "deploy-api@$SSH_HOST" "$GITHUB_SHA"

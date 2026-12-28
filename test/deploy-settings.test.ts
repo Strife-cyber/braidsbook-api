@@ -27,6 +27,7 @@ describe('deploy.sh settings', () => {
     ['a value that is one backslash', 'SMTP_PASSWORD=\\'],
     ['a quote', "SMTP_PASSWORD=a'b"],
     ['a key the server decides', 'DATABASE_URL=x'],
+    ['a Firebase value that is not a key file', 'FIREBASE_SERVICE_ACCOUNT_B64=aGVsbG8='],
   ])('refuses %s', (_, settings) => {
     const result = run(`${settings}\n`);
     expect(result.status).toBe(2);

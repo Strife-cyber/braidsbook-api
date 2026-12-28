@@ -29,7 +29,8 @@ the backup with `pg_restore` if one broke something.
 The app's settings live in the GitHub environment `staging` (only `main` can use it): secrets for keys and
 passwords, variables for addresses and names. Variables show in the public logs. Each deployment writes them
 into `deploy/.env`, replacing only those keys; an empty or deleted one leaves the server's line as it is.
-To apply a change without a new commit, re-run the last `deploy-staging` job.
+The secret `FIREBASE_SERVICE_ACCOUNT` holds the whole service-account file; it is written to
+`deploy/secrets/`, which the API reads. To apply a change without a new commit, re-run the last `deploy-staging` job.
 
 `COMPOSE_PROJECT_NAME`, `API_PORT`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `NODE_ENV` and `TRUST_PROXY_HOPS`
 are set on the server only. A new setting is added to `ci.yml` and to `ALLOWED` in `deploy.sh`.
