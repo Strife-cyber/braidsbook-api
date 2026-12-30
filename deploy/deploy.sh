@@ -27,10 +27,11 @@ if [ -n "$SETTINGS" ] && grep -qvE "^($ALLOWED)=([^']*[^'\\])?$" <<<"$SETTINGS";
 fi
 FIREBASE="$(sed -n 's/^FIREBASE_SERVICE_ACCOUNT_B64=//p' <<<"$SETTINGS")"
 if [ -n "$FIREBASE" ]; then
-  KEY_JSON="$(base64 -d <<<"$FIREBASE" 2>/dev/null)" || KEY_JSON=""
   # Exactly one JSON object: a truncated or padded file would only fail later, inside the API.
-  jq -es 'length == 1 and (.[0] | [.project_id, .client_email, .private_key]
-    | all(type == "string" and . != ""))' <<<"$KEY_JSON" >/dev/null 2>&1 ||
+  # jq reads the very bytes that get installed; a shell variable would drop any NUL byte first.
+  [ "$(base64 -d <<<"$FIREBASE" 2>/dev/null | tr -d '\0' | wc -c)" = "$(base64 -d <<<"$FIREBASE" 2>/dev/null | wc -c)" ] &&
+    base64 -d <<<"$FIREBASE" 2>/dev/null | jq -es 'length == 1 and (.[0] | [.project_id, .client_email, .private_key]
+    | all(type == "string" and . != ""))' >/dev/null 2>&1 ||
     { echo "Refused: the Firebase service account is not a complete key file" >&2; exit 2; }
   SETTINGS="$(grep -v '^FIREBASE_SERVICE_ACCOUNT_B64=' <<<"$SETTINGS" || true)"
   SETTINGS+="${SETTINGS:+$'\n'}FIREBASE_SERVICE_ACCOUNT_PATH=/run/firebase/service-account.json"
@@ -41,6 +42,7 @@ BRANCH="${DEPLOY_BRANCH:-main}"
 STATE="/var/lib/$(basename "$DIR")"
 BACKUPS="/var/backups/$(basename "$DIR")"
 mkdir -p "$STATE" "$BACKUPS"
+chmod 700 "$STATE" # it holds copies of the secrets
 
 exec 9>"$STATE/lock"
 flock -n 9 || { echo "Another deployment is running" >&2; exit 1; }
@@ -68,16 +70,16 @@ OLD_ENV="$STATE/env.previous"
 KEY_FILE=secrets/service-account.json
 OLD_KEY="$STATE/firebase.previous"
 NEW_KEY="" # set when a key is installed where there was none
-rm -f "$OLD_ENV" "$OLD_KEY"
 restore_env() {
   [ -z "$NEW_KEY" ] || rm -f "$KEY_FILE"
   [ ! -f "$OLD_ENV" ] || mv "$OLD_ENV" .env
   [ ! -f "$OLD_KEY" ] || mv "$OLD_KEY" "$KEY_FILE"
 }
+restore_env # a run that was killed left its copies: nothing it applied was kept
 trap '[ $? -eq 0 ] || restore_env' EXIT
 # A backup takes its name only once complete: restore_env must never put half a file back.
 backup() {
-  cp -p "$1" "$2.part"
+  cp -p "$1" "$2.part" || { rm -f "$2.part"; return 1; }
   mv "$2.part" "$2"
 }
 
@@ -91,24 +93,26 @@ if [ -n "$SETTINGS" ]; then
       sed -E "s/^([A-Z_]+)=(.*)$/\1='\2'/" <<<"$SETTINGS"
     } >.env
   )
-  if [ -n "$FIREBASE" ]; then
-    install -d -m 755 secrets
-    if [ -f "$KEY_FILE" ]; then backup "$KEY_FILE" "$OLD_KEY"; else NEW_KEY=1; fi
-    (umask 077 && base64 -d <<<"$FIREBASE" >"$KEY_FILE.new")
-    chown 1000:1000 "$KEY_FILE.new" # the container runs as node
-    chmod 400 "$KEY_FILE.new"
-    mv "$KEY_FILE.new" "$KEY_FILE"
-  fi
   echo "Settings applied: $(cut -d= -f1 <<<"$SETTINGS" | paste -sd' ')"
 fi
 
 docker compose run --rm -T tools pnpm db:migrate
 
+# Only now: the running API reads the key at its first use, so it must not see one that is dropped.
+if [ -n "$FIREBASE" ]; then
+  install -d -m 755 secrets
+  if [ -f "$KEY_FILE" ]; then backup "$KEY_FILE" "$OLD_KEY"; else NEW_KEY=1; fi
+  (umask 077 && base64 -d <<<"$FIREBASE" >"$KEY_FILE.new")
+  chown 1000:1000 "$KEY_FILE.new" # the container runs as node
+  chmod 400 "$KEY_FILE.new"
+  mv "$KEY_FILE.new" "$KEY_FILE"
+fi
+
 # Recreated every time: compose does not see a change inside the mounted key, which is read once.
 if docker compose up -d --force-recreate --wait --wait-timeout 120 api && curl -fsS "http://127.0.0.1:$PORT/api/v2/health"; then
+  trap - EXIT # healthy: the new settings stay, whatever fails from here
+  rm -f "$OLD_ENV" "$OLD_KEY"
   echo "$SHA" >"$STATE/deployed"
-  rm -f "$OLD_ENV" "$OLD_KEY" # healthy: the new settings stay, whatever the cleanup does
-  NEW_KEY=""
   echo
   # Keep the images of this version and the previous one, for the next rollback.
   docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^braidsbook-api(-tools)?:' |

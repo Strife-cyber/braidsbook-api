@@ -42,6 +42,7 @@ describe('deploy.sh settings', () => {
     ['a Firebase value that is not a key file', 'FIREBASE_SERVICE_ACCOUNT_B64=aGVsbG8='],
     ['a Firebase key file with fields missing', `FIREBASE_SERVICE_ACCOUNT_B64=${PARTIAL_KEY}`],
     ['a truncated Firebase key file', `FIREBASE_SERVICE_ACCOUNT_B64=${encoded(KEY.slice(0, -1))}`],
+    ['a Firebase key file with a NUL byte', `FIREBASE_SERVICE_ACCOUNT_B64=${encoded(`${KEY}\0`)}`],
   ])('refuses %s', (_, settings) => {
     const result = run(`${settings}\n`);
     expect(result.status).toBe(2);
@@ -106,4 +107,54 @@ exec /bin/cp "$@"`,
       expect(read(file)).toBe(before);
     },
   );
+
+  const key = () => path('app/deploy/secrets/service-account.json');
+
+  it('leaves the key of the running API alone when a migration fails', () => {
+    writeFileSync(key(), 'previous key');
+    const seen = path('seen');
+    stub('docker', `case "$*" in *db:migrate*) /bin/cat '${key()}' >'${seen}'; exit 1 ;; esac`);
+    expect(deploy().status).not.toBe(0);
+    expect(readFileSync(seen, 'utf8')).toBe('previous key');
+  });
+
+  it('keeps a first Firebase key when a backup cannot be removed after a healthy start', () => {
+    stub(
+      'rm',
+      `case "$*" in *firebase.previous*) [ -f '${key()}' ] && exit 1 ;; esac
+exec /bin/rm "$@"`,
+    );
+    deploy();
+    expect(existsSync(key())).toBe(true);
+    expect(read('.env')).toContain("JWT_SECRET='new'");
+  });
+
+  it('keeps the settings backup out of the reach of other users', () => {
+    const seen = path('mode');
+    stub(
+      'docker',
+      `case "$*" in *db:migrate*) stat -c %a '${root}/lib/app' >'${seen}' ;; images*) echo braidsbook-api:older ;; esac`,
+    );
+    expect(deploy().status).toBe(0);
+    expect(readFileSync(seen, 'utf8').trim()).toBe('700');
+  });
+
+  it('leaves no partial copy behind when a backup fails', () => {
+    stub(
+      'cp',
+      `for last; do :; done
+printf part >"$last"; exit 1`,
+    );
+    expect(deploy().status).not.toBe(0);
+    expect(existsSync(path('lib/app/env.previous.part'))).toBe(false);
+  });
+
+  it('puts back what an interrupted deployment saved before starting over', () => {
+    mkdirSync(path('lib/app'), { recursive: true });
+    writeFileSync(key(), 'interrupted key');
+    writeFileSync(path('lib/app/firebase.previous'), 'previous key');
+    stub('docker', 'case "$*" in *db:migrate*) exit 1 ;; esac');
+    expect(deploy().status).not.toBe(0);
+    expect(readFileSync(key(), 'utf8')).toBe('previous key');
+  });
 });
