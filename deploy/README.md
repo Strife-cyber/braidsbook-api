@@ -29,7 +29,8 @@ the backup with `pg_restore` if one broke something.
 The app's settings live in the GitHub environment `staging` (only `main` can use it): secrets for keys and
 passwords, variables for addresses and names. Variables show in the public logs. Each deployment writes them
 into `deploy/.env`, replacing only those keys; an empty or deleted one leaves the server's line as it is.
-To apply a change without a new commit, re-run the last `deploy-staging` job.
+The secret `FIREBASE_SERVICE_ACCOUNT` holds the whole service-account file; it is written to
+`deploy/secrets/`, which the API reads. To apply a change without a new commit, re-run the last `deploy-staging` job.
 
 `COMPOSE_PROJECT_NAME`, `API_PORT`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `NODE_ENV` and `TRUST_PROXY_HOPS`
 are set on the server only. A new setting is added to `ci.yml` and to `ALLOWED` in `deploy.sh`.
@@ -42,6 +43,7 @@ The repository is public, so the key can do nothing else:
 - `/etc/sudoers.d/braidsbook-api-deploy`: `deploy-api ALL=(root) NOPASSWD: /usr/local/sbin/braidsbook-api-deploy *`
 - `/usr/local/sbin/braidsbook-api-deploy` is a copy of `deploy.sh` owned by root. After changing
   `deploy.sh`, install it again by hand (`install -o root -g root -m 755 deploy.sh /usr/local/sbin/braidsbook-api-deploy`).
+  It needs `jq` on the server.
 - Repository secrets: `STAGING_SSH_KEY` (the private key), `STAGING_SSH_HOST`, `STAGING_SSH_KNOWN_HOSTS`
   (`ssh-keyscan` of the host). Without them the job only prints a notice.
 
