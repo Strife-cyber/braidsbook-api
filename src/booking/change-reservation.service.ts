@@ -1,12 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
 import type { CurrentUserData } from '../auth/auth.decorators.js';
 import { ScheduleService } from '../availability/schedule.service.js';
 import { Clock } from '../common/clock/clock.js';
 import { AppError } from '../common/errors/app-error.js';
 import { DB, type Db } from '../db/db.module.js';
 import { EXCLUSION_VIOLATION, isDbError } from '../db/errors.js';
-import { rescheduleProposals, reservationCancellations, reservations } from '../db/schema/index.js';
+import {
+  hairdressers,
+  rescheduleProposals,
+  reservationCancellations,
+  reservations,
+  salonMembers,
+  salons,
+} from '../db/schema/index.js';
 import type { Tx } from '../db/tx.js';
 import { JobService } from '../jobs/jobs.service.js';
 import { DiscountService } from '../marketing/discount.service.js';
@@ -97,6 +104,7 @@ export class ChangeReservationService {
   propose(user: CurrentUserData, id: string, input: ProposeTimeDto): Promise<Reservation> {
     const proposedStartsAt = new Date(input.startsAt);
     return this.run(user, id, 'propose', async (tx, reservation) => {
+      await this.requireStillThere(tx, reservation);
       await this.requireFree(tx, reservation, proposedStartsAt);
       await tx
         .insert(rescheduleProposals)
@@ -108,7 +116,8 @@ export class ChangeReservationService {
 
   // The hairdresser's own proposal, so working hours are not checked again; other bookings are.
   acceptProposal(user: CurrentUserData, id: string): Promise<Reservation> {
-    return this.run(user, id, 'acceptProposal', async (_tx, _reservation, proposedStartsAt) => {
+    return this.run(user, id, 'acceptProposal', async (tx, reservation, proposedStartsAt) => {
+      await this.requireStillThere(tx, reservation);
       if (!proposedStartsAt) throw new AppError('reservation.status_conflict');
       if (proposedStartsAt <= this.clock.now()) throw new AppError('reservation.already_started');
       return { startsAt: proposedStartsAt };
@@ -191,6 +200,23 @@ export class ChangeReservationService {
     const hasStarted = reservation.startsAt <= this.clock.now();
     if (rule.when === 'before' && hasStarted) throw new AppError('reservation.already_started');
     if (rule.when === 'after' && !hasStarted) throw new AppError('reservation.not_started');
+  }
+
+  // A booking made at a salon stays there, so it only moves while they still work at it.
+  private async requireStillThere(tx: Tx, { salonId, hairdresserId }: ReservationRow) {
+    if (!salonId) return;
+    // Takes turns with a salon that is closing for good.
+    await tx
+      .select({ id: hairdressers.userId })
+      .from(hairdressers)
+      .where(eq(hairdressers.userId, hairdresserId))
+      .for('key share');
+    const [member] = await tx
+      .select({ salonId: salons.id })
+      .from(salonMembers)
+      .innerJoin(salons, and(eq(salons.id, salonMembers.salonId), ne(salons.status, 'closed')))
+      .where(and(eq(salonMembers.hairdresserId, hairdresserId), eq(salons.id, salonId)));
+    if (!member) throw new AppError('reservation.time_unavailable');
   }
 
   private async requireFree(tx: Tx, reservation: ReservationRow, startsAt: Date): Promise<void> {
